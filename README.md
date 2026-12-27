@@ -81,8 +81,9 @@ The normalized document contains these top-level sections:
   `rect` (`position`, `width`, `length`, `rotation_deg`) or `drip`; each has a
   `flow_lpm` and optional `area_id`. If emitters are present, the sum of their
   flows is used for the zone and an explicit `flow_lpm` must match it.
-- `areas` — `id`, `name`, shape (`rect`, `circle` or `polygon`) and optional
-  `target_mm_per_day`. Used for layout drawing and precipitation metrics.
+- `areas` — `id`, `name`, optional `color` (hex, used in the layout preview),
+  shape (`rect`, `circle` or `polygon`) and optional `target_mm_per_day`. Used
+  for layout drawing and precipitation metrics.
 - `controllers` — `id`, `name`, optional `master_valve`, `supply_node`,
   `preamble_s`, `postamble_s`, `inter_zone_delay_s` and
   `max_parallel_zones`.

@@ -15,6 +15,7 @@ CONFIG_VERSION = 1
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 _ENTITY_ID_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 _TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
 _MONTHS = {
     "jan": 1,
@@ -295,9 +296,18 @@ def _normalize_zone(value: Any, path: list[str]) -> dict[str, Any]:
     }
 
 
+def _color(obj: dict[str, Any], key: str, path: list[str]) -> str | None:
+    value = obj.get(key, _UNSET)
+    if value is _UNSET or value is None:
+        return None
+    if not isinstance(value, str) or not _COLOR_RE.match(value):
+        _fail([*path, key], "must be a hex colour like '#1565c0'")
+    return value.lower()
+
+
 def _normalize_area(value: Any, path: list[str]) -> dict[str, Any]:
     obj = _object(value, path)
-    _check_keys(obj, {"id", "name", "shape", "target_mm_per_day"}, path)
+    _check_keys(obj, {"id", "name", "color", "shape", "target_mm_per_day"}, path)
     area_id = _id(obj, "id", path)
     name = _string(obj, "name", path, default=area_id)
     shape_obj = _object(obj.get("shape"), [*path, "shape"])
@@ -358,6 +368,7 @@ def _normalize_area(value: Any, path: list[str]) -> dict[str, Any]:
     return {
         "id": area_id,
         "name": name,
+        "color": _color(obj, "color", path),
         "shape": shape,
         "target_mm_per_day": _number(
             obj, "target_mm_per_day", path, exclusive_minimum=0, maximum=1000

@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, svg, type TemplateResult } from "lit";
 
 import {
   areaSize,
@@ -64,6 +64,10 @@ const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
 const AREA_COLORS = ["#1565c0", "#2e7d32", "#6a1b9a", "#ef6c00", "#00838f", "#ad1457", "#4527a0"];
+
+function areaColor(area: Area, index: number): string {
+  return area.color || AREA_COLORS[index % AREA_COLORS.length];
+}
 
 const KIND_COLORS: Record<string, string> = {
   source: "#1565c0",
@@ -233,6 +237,14 @@ function checkboxInput(
     />
     <span>${label}</span>
   </label>`;
+}
+
+function colorInput(value: string, onChange: (value: string) => void): TemplateResult {
+  return html`<input
+    type="color"
+    .value=${value}
+    @change=${(event: Event) => onChange((event.target as HTMLInputElement).value)}
+  />`;
 }
 
 function field(label: string, control: TemplateResult, hint?: string): TemplateResult {
@@ -1218,6 +1230,20 @@ export class IrrigateConfigurator extends LitElement {
           ),
         )}
         ${field(
+          "Colour",
+          html`<div class="color-field">
+            ${colorInput(areaColor(area, index), (value) =>
+              this.setField([...base, "color"], value),
+            )}
+            ${area.color
+              ? html`<button class="small" @click=${() => this.setField([...base, "color"], undefined)}>
+                  Auto
+                </button>`
+              : nothing}
+          </div>`,
+          "Used for the layout preview.",
+        )}
+        ${field(
           "Target (mm/day)",
           numberInput(
             area.target_mm_per_day,
@@ -1294,7 +1320,7 @@ export class IrrigateConfigurator extends LitElement {
     const height = padded.maxY - padded.minY;
     const viewBox = `${padded.minX} ${padded.minY} ${width} ${height}`;
     const areaColors = new Map(
-      config.areas.map((area, index) => [area.id, AREA_COLORS[index % AREA_COLORS.length]]),
+      config.areas.map((area, index) => [area.id, areaColor(area, index)]),
     );
 
     return html`<svg viewBox=${viewBox} preserveAspectRatio="xMidYMid meet" class="layout-svg">
@@ -1321,17 +1347,17 @@ export class IrrigateConfigurator extends LitElement {
     const shape = area.shape;
     const style = `fill:${color};fill-opacity:0.22;stroke:${color};stroke-width:0.05;vector-effect:non-scaling-stroke`;
     if (shape.type === "rect") {
-      return html`<rect x=${shape.x} y=${shape.y} width=${shape.width} height=${shape.height} style=${style}>
+      return svg`<rect x=${shape.x} y=${shape.y} width=${shape.width} height=${shape.height} style=${style}>
         <title>${area.name || area.id}</title>
       </rect>`;
     }
     if (shape.type === "circle") {
-      return html`<circle cx=${shape.x} cy=${shape.y} r=${shape.radius} style=${style}>
+      return svg`<circle cx=${shape.x} cy=${shape.y} r=${shape.radius} style=${style}>
         <title>${area.name || area.id}</title>
       </circle>`;
     }
     const points = shape.points.map(([x, y]) => `${x},${y}`).join(" ");
-    return html`<polygon points=${points} style=${style}>
+    return svg`<polygon points=${points} style=${style}>
       <title>${area.name || area.id}</title>
     </polygon>`;
   }
@@ -1350,7 +1376,7 @@ export class IrrigateConfigurator extends LitElement {
 
     if (emitter.type === "sector") {
       const radius = emitter.radius ?? 1;
-      return html`<path
+      return svg`<path
         d=${sectorPath(x, y, radius, emitter.sweep_deg ?? 360, emitter.azimuth_deg ?? 0)}
         style=${style}
       >
@@ -1360,7 +1386,7 @@ export class IrrigateConfigurator extends LitElement {
 
     const width = emitter.width ?? 1;
     const length = emitter.length ?? 1;
-    return html`<rect
+    return svg`<rect
       x=${x - width / 2}
       y=${y - length / 2}
       width=${width}
@@ -2094,14 +2120,14 @@ export class IrrigateConfigurator extends LitElement {
         const y2 = to.y + nodeHeight / 2;
         const midX = (x1 + x2) / 2;
         const midY = (y1 + y2) / 2;
-        return html`<g>
+        return svg`<g>
           <line x1=${x1} y1=${y1} x2=${x2} y2=${y2} stroke="#78909c" stroke-width="2" />
           <polygon
             points="${x2 - 8},${y2 - 5} ${x2},${y2} ${x2 - 8},${y2 + 5}"
             fill="#78909c"
           />
           ${edge.max_flow_lpm !== undefined
-            ? html`<text x=${midX} y=${midY - 8} text-anchor="middle" class="svg-label">
+            ? svg`<text x=${midX} y=${midY - 8} text-anchor="middle" class="svg-label">
                 ${formatNumber(edge.max_flow_lpm, 1)} L/min
               </text>`
             : nothing}
@@ -2113,7 +2139,7 @@ export class IrrigateConfigurator extends LitElement {
           return nothing;
         }
         const color = KIND_COLORS[node.kind] ?? "#607d8b";
-        return html`<g>
+        return svg`<g>
           <rect
             x=${position.x}
             y=${position.y}
@@ -2669,6 +2695,22 @@ export class IrrigateConfigurator extends LitElement {
     textarea {
       resize: vertical;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .color-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .color-field input[type="color"] {
+      width: 52px;
+      height: 36px;
+      padding: 2px;
+      border: 1px solid var(--divider-color, #d0d0d0);
+      border-radius: 6px;
+      background: var(--card-background-color, #fff);
+      cursor: pointer;
     }
 
     .check {

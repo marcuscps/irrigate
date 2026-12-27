@@ -52,6 +52,7 @@ export type AreaShape = RectShape | CircleShape | PolygonShape;
 export interface Area {
   id: string;
   name?: string;
+  color?: string;
   shape: AreaShape;
   target_mm_per_day?: number;
 }

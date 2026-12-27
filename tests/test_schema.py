@@ -196,6 +196,38 @@ def test_hydraulic_validation_errors() -> None:
     assert "cycle" in exc_info.value.msg
 
 
+def test_area_color_optional_and_validated() -> None:
+    """Area colours are optional hex values and normalised to lowercase."""
+    config = validate_config(
+        {
+            "areas": [
+                {
+                    "id": "lawn",
+                    "color": "#1565C0",
+                    "shape": {"type": "rect", "width": 5, "height": 5},
+                }
+            ]
+        }
+    )
+    assert config["areas"][0]["color"] == "#1565c0"
+    assert validate_config(config) == config
+
+    for bad_color in ("blue", "#12345", "#gggggg", 123):
+        with pytest.raises(probatio.Invalid) as exc_info:
+            validate_config(
+                {
+                    "areas": [
+                        {
+                            "id": "lawn",
+                            "color": bad_color,
+                            "shape": {"type": "rect", "width": 5, "height": 5},
+                        }
+                    ]
+                }
+            )
+        assert exc_info.value.path == ["areas", "0", "color"]
+
+
 def test_emitters_and_flow_consistency() -> None:
     """Emitters and flow consistency."""
     config = validate_config(
