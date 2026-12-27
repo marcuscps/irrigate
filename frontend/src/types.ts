@@ -1,0 +1,185 @@
+export type Point = [number, number];
+
+export type EmitterType = "sector" | "rect" | "drip";
+
+export interface Emitter {
+  type: EmitterType;
+  flow_lpm: number;
+  area_id?: string;
+  position?: Point;
+  radius?: number;
+  sweep_deg?: number;
+  azimuth_deg?: number;
+  width?: number;
+  length?: number;
+  rotation_deg?: number;
+}
+
+export interface Zone {
+  id: string;
+  name?: string;
+  entity_id: string;
+  controller_id?: string;
+  supply_node?: string;
+  allow_manual?: boolean;
+  max_runtime_s?: number;
+  flow_lpm?: number;
+  emitters?: Emitter[];
+}
+
+export interface RectShape {
+  type: "rect";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface CircleShape {
+  type: "circle";
+  x: number;
+  y: number;
+  radius: number;
+}
+
+export interface PolygonShape {
+  type: "polygon";
+  points: Point[];
+}
+
+export type AreaShape = RectShape | CircleShape | PolygonShape;
+
+export interface Area {
+  id: string;
+  name?: string;
+  shape: AreaShape;
+  target_mm_per_day?: number;
+}
+
+export interface Controller {
+  id: string;
+  name?: string;
+  master_valve?: string;
+  supply_node?: string;
+  max_parallel_zones?: number;
+  preamble_s?: number;
+  postamble_s?: number;
+  inter_zone_delay_s?: number;
+}
+
+export interface ZoneStep {
+  kind: "zone";
+  zone_id: string;
+  duration_s: number;
+}
+
+export interface GroupStep {
+  kind: "serial" | "parallel";
+  steps: Step[];
+}
+
+export type Step = ZoneStep | GroupStep;
+
+export interface Sequence {
+  id: string;
+  name?: string;
+  root: Step;
+}
+
+export type ScheduleWhen =
+  | { type: "time"; time: string }
+  | { type: "sun"; event: "sunrise" | "sunset"; offset_s?: number };
+
+export type RuntimePolicy =
+  | { type: "fixed" }
+  | { type: "scale"; factor?: number }
+  | { type: "duration"; duration_s?: number };
+
+export interface Schedule {
+  id: string;
+  name?: string;
+  enabled?: boolean;
+  sequence_id: string;
+  when?: ScheduleWhen;
+  months?: number[];
+  weekdays?: number[];
+  anchor?: "start" | "finish";
+  runtime?: RuntimePolicy;
+}
+
+export type HydraulicKind = "source" | "reservoir" | "pump" | "manifold";
+
+export interface HydraulicNode {
+  id: string;
+  name?: string;
+  kind: HydraulicKind;
+  max_flow_lpm?: number;
+  pressure_bar?: number;
+  max_pressure_bar?: number;
+  volume_l?: number;
+}
+
+export interface HydraulicEdge {
+  from: string;
+  to: string;
+  max_flow_lpm?: number;
+  length_m?: number;
+  diameter_mm?: number;
+}
+
+export interface Hydraulics {
+  nodes: HydraulicNode[];
+  edges: HydraulicEdge[];
+}
+
+export interface Config {
+  version: number;
+  zones: Zone[];
+  areas: Area[];
+  controllers: Controller[];
+  sequences: Sequence[];
+  schedules: Schedule[];
+  hydraulics: Hydraulics;
+}
+
+export interface GetConfigResponse {
+  entry_id: string;
+  title: string;
+  config: Config;
+  warnings: string[];
+}
+
+export interface SaveConfigResponse {
+  config: Config;
+  warnings: string[];
+}
+
+export interface PlanLeaf {
+  zone_id: string;
+  zone_name: string;
+  start_s: number;
+  end_s: number;
+  duration_s: number;
+}
+
+export interface ZoneMetric {
+  flow_lpm: number | null;
+  area_ids: string[];
+  area_m2: number | null;
+  precip_mm_h: number | null;
+}
+
+export interface TimelinePlan {
+  sequence_id: string;
+  sequence_name: string;
+  scale: number;
+  total_duration_s: number;
+  leaves: PlanLeaf[];
+  zone_totals: Record<string, number>;
+  zone_metrics: Record<string, ZoneMetric>;
+  analysis: {
+    errors: string[];
+    warnings: string[];
+  };
+  config_warnings: string[];
+}

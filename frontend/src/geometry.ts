@@ -1,0 +1,93 @@
+import type { AreaShape } from "./types";
+
+export interface Bounds {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+export function shapeBounds(shape: AreaShape): Bounds {
+  if (shape.type === "rect") {
+    return {
+      minX: Math.min(shape.x, shape.x + shape.width),
+      minY: Math.min(shape.y, shape.y + shape.height),
+      maxX: Math.max(shape.x, shape.x + shape.width),
+      maxY: Math.max(shape.y, shape.y + shape.height),
+    };
+  }
+  if (shape.type === "circle") {
+    return {
+      minX: shape.x - shape.radius,
+      minY: shape.y - shape.radius,
+      maxX: shape.x + shape.radius,
+      maxY: shape.y + shape.radius,
+    };
+  }
+  const xs = shape.points.map(([x]) => x);
+  const ys = shape.points.map(([, y]) => y);
+  if (xs.length === 0) {
+    return { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  }
+  return {
+    minX: Math.min(...xs),
+    minY: Math.min(...ys),
+    maxX: Math.max(...xs),
+    maxY: Math.max(...ys),
+  };
+}
+
+export function mergeBounds(current: Bounds | null, next: Bounds): Bounds {
+  if (current === null) {
+    return { ...next };
+  }
+  return {
+    minX: Math.min(current.minX, next.minX),
+    minY: Math.min(current.minY, next.minY),
+    maxX: Math.max(current.maxX, next.maxX),
+    maxY: Math.max(current.maxY, next.maxY),
+  };
+}
+
+export function expandBounds(bounds: Bounds, margin: number): Bounds {
+  return {
+    minX: bounds.minX - margin,
+    minY: bounds.minY - margin,
+    maxX: bounds.maxX + margin,
+    maxY: bounds.maxY + margin,
+  };
+}
+
+export interface Point2 {
+  x: number;
+  y: number;
+}
+
+/**
+ * Build an SVG sector path.
+ *
+ * Azimuth 0 points north (negative y), angles increase clockwise, matching
+ * the convention used by the backend schema.
+ */
+export function sectorPath(
+  x: number,
+  y: number,
+  radius: number,
+  sweepDeg: number,
+  azimuthDeg: number,
+): string {
+  const sweep = Math.max(0, Math.min(360, sweepDeg));
+  if (sweep >= 359.999) {
+    // Full circle as two arcs so the path is valid for all renderers.
+    const rx = radius;
+    return `M ${x - rx} ${y} A ${rx} ${rx} 0 1 0 ${x + rx} ${y} A ${rx} ${rx} 0 1 0 ${x - rx} ${y} Z`;
+  }
+  const start = ((azimuthDeg - sweep / 2) * Math.PI) / 180;
+  const end = ((azimuthDeg + sweep / 2) * Math.PI) / 180;
+  const sx = x + radius * Math.sin(start);
+  const sy = y - radius * Math.cos(start);
+  const ex = x + radius * Math.sin(end);
+  const ey = y - radius * Math.cos(end);
+  const largeArc = sweep > 180 ? 1 : 0;
+  return `M ${x} ${y} L ${sx} ${sy} A ${radius} ${radius} 0 ${largeArc} 1 ${ex} ${ey} Z`;
+}

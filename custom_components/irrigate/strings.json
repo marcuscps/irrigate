@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Irrigate",
+        "description": "Add Irrigate to start configuring zones, sequences and schedules in the Irrigate panel in the sidebar."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Irrigate is already configured. Only one instance is supported."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Irrigate",
+        "description": "Zones, sequences, schedules and hydraulics are edited in the Irrigate panel in the sidebar."
+      }
+    },
+    "abort": {
+      "open_panel": "Irrigate is configured in the Irrigate panel in the sidebar."
+    }
+  }
+}

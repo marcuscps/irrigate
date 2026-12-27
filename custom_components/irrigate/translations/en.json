@@ -1,53 +1,24 @@
 {
-  "title": "Irrigate",
   "config": {
     "step": {
       "user": {
-        "title": "Irrigate Configuration",
-        "name": "Irrigate Configuration",
-        "main_valve_entity_id": "Main Valve Entity ID"
+        "title": "Irrigate",
+        "description": "Add Irrigate to start configuring zones, sequences and schedules in the Irrigate panel in the sidebar."
       }
     },
-    "error": {
-      "register_failed": "Failed to register, please try again"
-    },
     "abort": {
-      "already_configured": "Bridge is already configured"
+      "single_instance_allowed": "Irrigate is already configured. Only one instance is supported."
     }
   },
   "options": {
-    "error": {
-    },
     "step": {
       "init": {
-        "title": "Configure Irrigate",
-        "name": "Configure Irrigate",
-        "description": "Configure the Irrigate integration options"
-      },
-      "zones": {
-        "title": "Zones",
-        "name": "Zones",
-        "description": "Define watering zones",
-        "data": {
-          "save_and_close": "Save and Close"
-        }
-      },
-      "sequences": {
-        "title": "Sequences",
-        "name": "Sequences",
-        "description": "Define sequences of watering zones and durations",
-        "data": {
-          "save_and_close": "Save and Close"
-        }
-      },
-      "schedules": {
-        "title": "Schedules",
-        "name": "Schedules",
-        "description": "Define when sequences should run",
-        "data": {
-          "save_and_close": "Save and Close"
-        }
+        "title": "Irrigate",
+        "description": "Zones, sequences, schedules and hydraulics are edited in the Irrigate panel in the sidebar."
       }
+    },
+    "abort": {
+      "open_panel": "Irrigate is configured in the Irrigate panel in the sidebar."
     }
   }
 }

@@ -1,77 +1,61 @@
+"""The Irrigate integration."""
+
 from dataclasses import dataclass
 import logging
-from typing import TYPE_CHECKING, Self
+from typing import Any
 
-from integrationhelper.const import CC_STARTUP_VERSION
+import probatio
 
-from homeassistant.core import HomeAssistant, ServiceCall, callback
-from homeassistant.helpers.typing import ConfigType
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, ISSUE_URL, PLATFORMS, STARTUP_MESSAGE, VERSION
+from .const import CONF_CONFIG, DOMAIN, NAME
+from .panel import async_register_panel, async_unregister_panel
+from .schema import empty_config, validate_config
+from .websocket_api import async_register_websocket_api
 
-if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
-
-type IrrigateConfigEntry = ConfigEntry[IrrigateData]
-
-
-_LOGGER = logging.getLogger(__package__)
-
-
-@dataclass
-class IrrigateZoneData:
-    """Holds data for a single zone."""
-
-    id: str
-    name: str
-    entity_id: str
-    zones: [Self]
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass
 class IrrigateData:
-    """Holds global data for Irrigate."""
+    """Runtime data for a configured Irrigate system."""
 
-    # zones: [IrrigateZoneData] = []
+    entry_id: str
+    config: dict[str, Any]
 
 
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    @callback
-    def handle_run(call: ServiceCall) -> None:
-        """Handle the service action call."""
-        name = call.data.get("name", "default_name")
-
-        hass.states.async_set("irrigate.run", name)
-
-    """Set up this component using YAML."""
-    if config.get(DOMAIN) is None:
-        # Config flow setup if no YAML config exists
-        return True
-
-    # Log startup message
-    _LOGGER.info(
-        CC_STARTUP_VERSION.format(name=DOMAIN, version=VERSION, issue_link=ISSUE_URL)
-    )
-
-    hass.services.async_register(DOMAIN, "run", handle_run)
-
-    return True
+type IrrigateConfigEntry = ConfigEntry[IrrigateData]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: IrrigateConfigEntry) -> bool:
-    """Set up this integration using UI."""
-    if hass.data.get(DOMAIN) is None:
-        _LOGGER.info(STARTUP_MESSAGE)
+    """Set up Irrigate from a config entry."""
+    raw_config = entry.options.get(CONF_CONFIG, empty_config())
+    try:
+        config = validate_config(raw_config)
+    except probatio.Invalid as err:
+        _LOGGER.error(
+            "Stored Irrigate configuration is invalid (%s); starting with empty config",
+            err,
+        )
+        config = validate_config(empty_config())
 
-    entry.runtime_data = IrrigateData()
+    entry.runtime_data = IrrigateData(entry_id=entry.entry_id, config=config)
 
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
-    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
-
+    await async_register_panel(hass)
+    async_register_websocket_api(hass)
     return True
 
 
-async def async_reload_entry(hass: HomeAssistant, entry: IrrigateConfigEntry) -> None:
-    """Reload config entry."""
-    hass.config_entries.async_schedule_reload(entry.entry_id)
+async def async_unload_entry(hass: HomeAssistant, entry: IrrigateConfigEntry) -> bool:
+    """Unload a config entry."""
+    return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove the configurator panel when the entry is deleted."""
+    if not hass.config_entries.async_entries(DOMAIN):
+        async_unregister_panel(hass)
+
+
+__all__ = ["NAME", "IrrigateData", "async_setup_entry", "async_unload_entry"]

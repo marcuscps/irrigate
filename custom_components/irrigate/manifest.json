@@ -1,20 +1,21 @@
 {
   "domain": "irrigate",
   "name": "Irrigate",
-  "codeowners": ["@marcuscps"],
+  "codeowners": [
+    "@marcuscps"
+  ],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": [
+    "http",
+    "websocket_api",
+    "panel_custom"
+  ],
   "documentation": "https://github.com/marcuscps/irrigate/blob/main/README.md",
   "integration_type": "hub",
-  "iot_class": "cloud_polling",
+  "iot_class": "calculated",
   "issue_tracker": "https://github.com/marcuscps/irrigate/issues",
   "loggers": [
-    "irrigate",
-    "irrigate.config_flow"
-  ],
-  "requirements": [
-    "integrationhelper>=0.2.2",
-    "voluptuous>=0.12.1"
+    "irrigate"
   ],
   "version": "0.1.0"
 }
