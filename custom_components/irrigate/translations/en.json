@@ -1,0 +1,53 @@
+{
+  "title": "Irrigate",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Irrigate Configuration",
+        "name": "Irrigate Configuration",
+        "main_valve_entity_id": "Main Valve Entity ID"
+      }
+    },
+    "error": {
+      "register_failed": "Failed to register, please try again"
+    },
+    "abort": {
+      "already_configured": "Bridge is already configured"
+    }
+  },
+  "options": {
+    "error": {
+    },
+    "step": {
+      "init": {
+        "title": "Configure Irrigate",
+        "name": "Configure Irrigate",
+        "description": "Configure the Irrigate integration options"
+      },
+      "zones": {
+        "title": "Zones",
+        "name": "Zones",
+        "description": "Define watering zones",
+        "data": {
+          "save_and_close": "Save and Close"
+        }
+      },
+      "sequences": {
+        "title": "Sequences",
+        "name": "Sequences",
+        "description": "Define sequences of watering zones and durations",
+        "data": {
+          "save_and_close": "Save and Close"
+        }
+      },
+      "schedules": {
+        "title": "Schedules",
+        "name": "Schedules",
+        "description": "Define when sequences should run",
+        "data": {
+          "save_and_close": "Save and Close"
+        }
+      }
+    }
+  }
+}
