@@ -1385,9 +1385,16 @@ var $ = class extends L {
         </div>
         <button class="danger small" @click=${() => this.removeArea(t)}>Delete</button>
       </div>
-      <div class="grid">
-        ${Q("Name", J(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
-        ${Q("Shape", Z(r.type, [
+      <div class="area-fields">
+        <div class="field-row">
+          ${Q("Name", J(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
+          ${Q("Target (mm/day)", Y(e.target_mm_per_day, (e) => this.setField([...n, "target_mm_per_day"], e), {
+			min: 0,
+			placeholder: "Optional"
+		}), "Used later for ET-driven runtime targets.")}
+        </div>
+        <div class="field-row">
+          ${Q("Shape", Z(r.type, [
 			{
 				value: "rect",
 				label: "Rectangle"
@@ -1401,40 +1408,44 @@ var $ = class extends L {
 				label: "Polygon"
 			}
 		], (e) => this.setAreaShapeType(t, e)))}
-        ${Q("Colour", D`<div class="color-field">
-            ${function(e, t) {
+          ${Q("Colour", D`<div class="color-field">
+              ${function(e, t) {
 			return D`<input
     type="color"
     .value=${e}
     @change=${(e) => t(e.target.value)}
   />`;
 		}(dn(e, t), (e) => this.setField([...n, "color"], e))}
-            ${e.color ? D`<button class="small" @click=${() => this.setField([...n, "color"], void 0)}>
-                  Auto
-                </button>` : A}
-          </div>`, "Used for the layout preview.")}
-        ${Q("Target (mm/day)", Y(e.target_mm_per_day, (e) => this.setField([...n, "target_mm_per_day"], e), {
-			min: 0,
-			placeholder: "Optional"
-		}), "Used later for ET-driven runtime targets.")}
+              ${e.color ? D`<button class="small" @click=${() => this.setField([...n, "color"], void 0)}>
+                    Auto
+                  </button>` : A}
+            </div>`, "Used for the layout preview.")}
+        </div>
         ${r.type === "rect" ? D`
-              ${Q("X (m)", Y(r.x, (e) => i("x", e ?? 0)))}
-              ${Q("Y (m)", Y(r.y, (e) => i("y", e ?? 0)))}
-              ${Q("Width (m)", Y(r.width, (e) => i("width", e ?? 1), { min: 0 }))}
-              ${Q("Height (m)", Y(r.height, (e) => i("height", e ?? 1), { min: 0 }))}
+              <div class="field-row">
+                ${Q("X (m)", Y(r.x, (e) => i("x", e ?? 0)))}
+                ${Q("Y (m)", Y(r.y, (e) => i("y", e ?? 0)))}
+              </div>
+              <div class="field-row">
+                ${Q("Width (m)", Y(r.width, (e) => i("width", e ?? 1), { min: 0 }))}
+                ${Q("Height (m)", Y(r.height, (e) => i("height", e ?? 1), { min: 0 }))}
+              </div>
             ` : A}
         ${r.type === "circle" ? D`
-              ${Q("Centre X (m)", Y(r.x, (e) => i("x", e ?? 0)))}
-              ${Q("Centre Y (m)", Y(r.y, (e) => i("y", e ?? 0)))}
-              ${Q("Radius (m)", Y(r.radius, (e) => i("radius", e ?? 1), { min: 0 }))}
+              <div class="field-row">
+                ${Q("X (m)", Y(r.x, (e) => i("x", e ?? 0)))}
+                ${Q("Y (m)", Y(r.y, (e) => i("y", e ?? 0)))}
+              </div>
+              <div class="field-row">
+                ${Q("Radius (m)", Y(r.radius, (e) => i("radius", e ?? 1), { min: 0 }))}
+              </div>
             ` : A}
-      </div>
-      ${r.type === "polygon" ? D`<label class="field">
-            <span class="label">Polygon points (one x, y pair per line, metres)</span>
-            <textarea
-              rows="5"
-              .value=${r.points.map(([e, t]) => `${e}, ${t}`).join("\n")}
-              @change=${(e) => i("points", function(e) {
+        ${r.type === "polygon" ? D`<label class="field">
+              <span class="label">Polygon points (one x, y pair per line, metres)</span>
+              <textarea
+                rows="5"
+                .value=${r.points.map(([e, t]) => `${e}, ${t}`).join("\n")}
+                @change=${(e) => i("points", function(e) {
 			let t = [];
 			for (let n of e.split(/\n|;/)) {
 				let e = n.trim();
@@ -1446,8 +1457,9 @@ var $ = class extends L {
 			}
 			return t;
 		}(e.target.value))}
-            ></textarea>
-          </label>` : A}
+              ></textarea>
+            </label>` : A}
+      </div>
     </article>`;
 	}
 	layoutBounds(e) {
@@ -2492,6 +2504,19 @@ U = $, U.properties = {
       align-items: start;
     }
 
+    .area-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      align-items: start;
+    }
+
     .field {
       display: flex;
       flex-direction: column;
@@ -2934,6 +2959,12 @@ U = $, U.properties = {
 
       .gantt-row {
         grid-template-columns: 86px minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 560px) {
+      .field-row {
+        grid-template-columns: minmax(0, 1fr);
       }
     }
   `, customElements.get("irrigate-configurator") || customElements.define("irrigate-configurator", $);

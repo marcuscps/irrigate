@@ -1210,75 +1210,96 @@ export class IrrigateConfigurator extends LitElement {
         </div>
         <button class="danger small" @click=${() => this.removeArea(index)}>Delete</button>
       </div>
-      <div class="grid">
-        ${field(
-          "Name",
-          textInput(area.name, (value) => this.setField([...base, "name"], value || undefined), {
-            placeholder: "e.g. Back lawn",
-          }),
-        )}
-        ${field(
-          "Shape",
-          selectInput(
-            shape.type,
-            [
-              { value: "rect", label: "Rectangle" },
-              { value: "circle", label: "Circle" },
-              { value: "polygon", label: "Polygon" },
-            ],
-            (value) => this.setAreaShapeType(index, value),
-          ),
-        )}
-        ${field(
-          "Colour",
-          html`<div class="color-field">
-            ${colorInput(areaColor(area, index), (value) =>
-              this.setField([...base, "color"], value),
-            )}
-            ${area.color
-              ? html`<button class="small" @click=${() => this.setField([...base, "color"], undefined)}>
-                  Auto
-                </button>`
-              : nothing}
-          </div>`,
-          "Used for the layout preview.",
-        )}
-        ${field(
-          "Target (mm/day)",
-          numberInput(
-            area.target_mm_per_day,
-            (value) => this.setField([...base, "target_mm_per_day"], value),
-            { min: 0, placeholder: "Optional" },
-          ),
-          "Used later for ET-driven runtime targets.",
-        )}
+      <div class="area-fields">
+        <div class="field-row">
+          ${field(
+            "Name",
+            textInput(area.name, (value) => this.setField([...base, "name"], value || undefined), {
+              placeholder: "e.g. Back lawn",
+            }),
+          )}
+          ${field(
+            "Target (mm/day)",
+            numberInput(
+              area.target_mm_per_day,
+              (value) => this.setField([...base, "target_mm_per_day"], value),
+              { min: 0, placeholder: "Optional" },
+            ),
+            "Used later for ET-driven runtime targets.",
+          )}
+        </div>
+        <div class="field-row">
+          ${field(
+            "Shape",
+            selectInput(
+              shape.type,
+              [
+                { value: "rect", label: "Rectangle" },
+                { value: "circle", label: "Circle" },
+                { value: "polygon", label: "Polygon" },
+              ],
+              (value) => this.setAreaShapeType(index, value),
+            ),
+          )}
+          ${field(
+            "Colour",
+            html`<div class="color-field">
+              ${colorInput(areaColor(area, index), (value) =>
+                this.setField([...base, "color"], value),
+              )}
+              ${area.color
+                ? html`<button class="small" @click=${() => this.setField([...base, "color"], undefined)}>
+                    Auto
+                  </button>`
+                : nothing}
+            </div>`,
+            "Used for the layout preview.",
+          )}
+        </div>
         ${shape.type === "rect"
           ? html`
-              ${field("X (m)", numberInput(shape.x, (value) => setShape("x", value ?? 0)))}
-              ${field("Y (m)", numberInput(shape.y, (value) => setShape("y", value ?? 0)))}
-              ${field("Width (m)", numberInput(shape.width, (value) => setShape("width", value ?? 1), { min: 0 }))}
-              ${field("Height (m)", numberInput(shape.height, (value) => setShape("height", value ?? 1), { min: 0 }))}
+              <div class="field-row">
+                ${field("X (m)", numberInput(shape.x, (value) => setShape("x", value ?? 0)))}
+                ${field("Y (m)", numberInput(shape.y, (value) => setShape("y", value ?? 0)))}
+              </div>
+              <div class="field-row">
+                ${field(
+                  "Width (m)",
+                  numberInput(shape.width, (value) => setShape("width", value ?? 1), { min: 0 }),
+                )}
+                ${field(
+                  "Height (m)",
+                  numberInput(shape.height, (value) => setShape("height", value ?? 1), { min: 0 }),
+                )}
+              </div>
             `
           : nothing}
         ${shape.type === "circle"
           ? html`
-              ${field("Centre X (m)", numberInput(shape.x, (value) => setShape("x", value ?? 0)))}
-              ${field("Centre Y (m)", numberInput(shape.y, (value) => setShape("y", value ?? 0)))}
-              ${field("Radius (m)", numberInput(shape.radius, (value) => setShape("radius", value ?? 1), { min: 0 }))}
+              <div class="field-row">
+                ${field("X (m)", numberInput(shape.x, (value) => setShape("x", value ?? 0)))}
+                ${field("Y (m)", numberInput(shape.y, (value) => setShape("y", value ?? 0)))}
+              </div>
+              <div class="field-row">
+                ${field(
+                  "Radius (m)",
+                  numberInput(shape.radius, (value) => setShape("radius", value ?? 1), { min: 0 }),
+                )}
+              </div>
             `
           : nothing}
+        ${shape.type === "polygon"
+          ? html`<label class="field">
+              <span class="label">Polygon points (one x, y pair per line, metres)</span>
+              <textarea
+                rows="5"
+                .value=${formatPoints(shape.points)}
+                @change=${(event: Event) =>
+                  setShape("points", parsePoints((event.target as HTMLTextAreaElement).value))}
+              ></textarea>
+            </label>`
+          : nothing}
       </div>
-      ${shape.type === "polygon"
-        ? html`<label class="field">
-            <span class="label">Polygon points (one x, y pair per line, metres)</span>
-            <textarea
-              rows="5"
-              .value=${formatPoints(shape.points)}
-              @change=${(event: Event) =>
-                setShape("points", parsePoints((event.target as HTMLTextAreaElement).value))}
-            ></textarea>
-          </label>`
-        : nothing}
     </article>`;
   }
 
@@ -2648,6 +2669,19 @@ export class IrrigateConfigurator extends LitElement {
       align-items: start;
     }
 
+    .area-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      align-items: start;
+    }
+
     .field {
       display: flex;
       flex-direction: column;
@@ -3090,6 +3124,12 @@ export class IrrigateConfigurator extends LitElement {
 
       .gantt-row {
         grid-template-columns: 86px minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 560px) {
+      .field-row {
+        grid-template-columns: minmax(0, 1fr);
       }
     }
   `;
