@@ -76,15 +76,15 @@ function shapeSummary(shape: AreaShape): string {
   if (shape.type === "rect") {
     const rotation = shape.rotation_deg ?? 0;
     const rotationText = rotation ? `, ${formatNumber(rotation, 1)}°` : "";
-    return `Rectangle ${formatNumber(shape.width, 2)} × ${formatNumber(shape.height, 2)} m @ ${formatNumber(shape.x, 2)}, ${formatNumber(shape.y, 2)}${rotationText}`;
+    return `${formatNumber(shape.width, 2)} × ${formatNumber(shape.height, 2)} m @ ${formatNumber(shape.x, 2)}, ${formatNumber(shape.y, 2)}${rotationText}`;
   }
   if (shape.type === "circle") {
     const sweep = shape.sweep_deg ?? 360;
     const azimuth = shape.azimuth_deg ?? 0;
     const shapeText =
       sweep >= 359.999
-        ? `Circle R ${formatNumber(shape.radius, 2)} m`
-        : `Sector ${formatNumber(sweep, 1)}° @ ${formatNumber(azimuth, 1)}° · R ${formatNumber(shape.radius, 2)} m`;
+        ? `R ${formatNumber(shape.radius, 2)} m`
+        : `${formatNumber(sweep, 1)}° @ ${formatNumber(azimuth, 1)}° · R ${formatNumber(shape.radius, 2)} m`;
     return `${shapeText} @ ${formatNumber(shape.x, 2)}, ${formatNumber(shape.y, 2)}`;
   }
   const xs = shape.points.map(([x]) => x);
@@ -93,7 +93,7 @@ function shapeSummary(shape: AreaShape): string {
   const minY = Math.min(...ys);
   const width = Math.max(...xs) - minX;
   const height = Math.max(...ys) - minY;
-  return `Polygon ${shape.points.length} pts · ${formatNumber(width, 2)} × ${formatNumber(height, 2)} m @ ${formatNumber(minX, 2)}, ${formatNumber(minY, 2)}`;
+  return `${shape.points.length} pts · ${formatNumber(width, 2)} × ${formatNumber(height, 2)} m @ ${formatNumber(minX, 2)}, ${formatNumber(minY, 2)}`;
 }
 
 function shapeSummaryIcon(shape: AreaShape): TemplateResult {
@@ -128,7 +128,7 @@ function shapeSummaryIcon(shape: AreaShape): TemplateResult {
         stroke-linejoin="round"
         aria-hidden="true"
       >
-        <path d="M8 8V2.5A5.5 5.5 0 0 1 13.5 8Z" />
+        <path d="M4 8L12.69 5.67A9 9 0 0 1 12.69 10.33Z" />
       </svg>`;
     }
     return svg`<svg
@@ -194,7 +194,7 @@ function emitterSummaryIcon(emitter: Emitter): TemplateResult {
         stroke-linejoin="round"
         aria-hidden="true"
       >
-        <path d="M8 8V2.5A5.5 5.5 0 0 1 13.5 8Z" />
+        <path d="M4 8L12.69 5.67A9 9 0 0 1 12.69 10.33Z" />
       </svg>`;
     }
     return svg`<svg
@@ -238,17 +238,15 @@ function emitterSummary(config: Config, emitter: Emitter): string {
     const azimuth = emitter.azimuth_deg ?? 0;
     const shapeText =
       sweep >= 359.999
-        ? `Circle R ${formatNumber(emitter.radius ?? 1, 2)} m`
-        : `Sector ${formatNumber(sweep, 1)}° @ ${formatNumber(azimuth, 1)}° · R ${formatNumber(emitter.radius ?? 1, 2)} m`;
+        ? `R ${formatNumber(emitter.radius ?? 1, 2)} m`
+        : `${formatNumber(sweep, 1)}° @ ${formatNumber(azimuth, 1)}° · R ${formatNumber(emitter.radius ?? 1, 2)} m`;
     parts.push(`${shapeText}${position}`);
   } else if (emitter.type === "rect") {
     const rotation = emitter.rotation_deg ?? 0;
     const rotationText = rotation ? `, ${formatNumber(rotation, 1)}°` : "";
     parts.push(
-      `Rectangle ${formatNumber(emitter.width ?? 1, 2)} × ${formatNumber(emitter.length ?? 1, 2)} m${position}${rotationText}`,
+      `${formatNumber(emitter.width ?? 1, 2)} × ${formatNumber(emitter.length ?? 1, 2)} m${position}${rotationText}`,
     );
-  } else {
-    parts.push("Drip");
   }
   parts.push(`${formatNumber(emitter.flow_lpm, 2)} L/min`);
   if (emitter.area_id) {

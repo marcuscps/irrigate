@@ -747,14 +747,14 @@ function nr(e, t) {
 function rr(e) {
 	if (e.type === "rect") {
 		let t = e.rotation_deg ?? 0, n = t ? `, ${U(t, 1)}°` : "";
-		return `Rectangle ${U(e.width, 2)} × ${U(e.height, 2)} m @ ${U(e.x, 2)}, ${U(e.y, 2)}${n}`;
+		return `${U(e.width, 2)} × ${U(e.height, 2)} m @ ${U(e.x, 2)}, ${U(e.y, 2)}${n}`;
 	}
 	if (e.type === "circle") {
 		let t = e.sweep_deg ?? 360, n = e.azimuth_deg ?? 0;
-		return `${t >= 359.999 ? `Circle R ${U(e.radius, 2)} m` : `Sector ${U(t, 1)}° @ ${U(n, 1)}° · R ${U(e.radius, 2)} m`} @ ${U(e.x, 2)}, ${U(e.y, 2)}`;
+		return `${t >= 359.999 ? `R ${U(e.radius, 2)} m` : `${U(t, 1)}° @ ${U(n, 1)}° · R ${U(e.radius, 2)} m`} @ ${U(e.x, 2)}, ${U(e.y, 2)}`;
 	}
 	let t = e.points.map(([e]) => e), n = e.points.map(([, e]) => e), r = Math.min(...t), i = Math.min(...n), a = Math.max(...t) - r, o = Math.max(...n) - i;
-	return `Polygon ${e.points.length} pts · ${U(a, 2)} × ${U(o, 2)} m @ ${U(r, 2)}, ${U(i, 2)}`;
+	return `${e.points.length} pts · ${U(a, 2)} × ${U(o, 2)} m @ ${U(r, 2)}, ${U(i, 2)}`;
 }
 function ir(e) {
 	return e.type === "rect" ? O`<svg
@@ -782,7 +782,7 @@ function ir(e) {
         stroke-linejoin="round"
         aria-hidden="true"
       >
-        <path d="M8 8V2.5A5.5 5.5 0 0 1 13.5 8Z" />
+        <path d="M4 8L12.69 5.67A9 9 0 0 1 12.69 10.33Z" />
       </svg>` : O`<svg
       class="summary-icon"
       width="14"
@@ -1575,12 +1575,12 @@ var $ = class extends L {
 		], s = `emitter:${a.id}:${n}`, c = function(e, t) {
 			let n = [], r = t.position ? ` @ ${U(t.position[0], 2)}, ${U(t.position[1], 2)}` : "";
 			if (t.type === "sector") {
-				let e = t.sweep_deg ?? 360, i = t.azimuth_deg ?? 0, a = e >= 359.999 ? `Circle R ${U(t.radius ?? 1, 2)} m` : `Sector ${U(e, 1)}° @ ${U(i, 1)}° · R ${U(t.radius ?? 1, 2)} m`;
+				let e = t.sweep_deg ?? 360, i = t.azimuth_deg ?? 0, a = e >= 359.999 ? `R ${U(t.radius ?? 1, 2)} m` : `${U(e, 1)}° @ ${U(i, 1)}° · R ${U(t.radius ?? 1, 2)} m`;
 				n.push(`${a}${r}`);
 			} else if (t.type === "rect") {
 				let e = t.rotation_deg ?? 0, i = e ? `, ${U(e, 1)}°` : "";
-				n.push(`Rectangle ${U(t.width ?? 1, 2)} × ${U(t.length ?? 1, 2)} m${r}${i}`);
-			} else n.push("Drip");
+				n.push(`${U(t.width ?? 1, 2)} × ${U(t.length ?? 1, 2)} m${r}${i}`);
+			}
 			if (n.push(`${U(t.flow_lpm, 2)} L/min`), t.area_id) {
 				let r = e.areas.find((e) => e.id === t.area_id);
 				n.push(r?.name || t.area_id);
@@ -1625,7 +1625,7 @@ var $ = class extends L {
         stroke-linejoin="round"
         aria-hidden="true"
       >
-        <path d="M8 8V2.5A5.5 5.5 0 0 1 13.5 8Z" />
+        <path d="M4 8L12.69 5.67A9 9 0 0 1 12.69 10.33Z" />
       </svg>` : O`<svg
       class="summary-icon"
       width="14"
