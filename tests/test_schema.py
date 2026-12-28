@@ -136,6 +136,44 @@ def test_unknown_references_rejected() -> None:
         )
 
 
+def test_area_rect_rotation() -> None:
+    """Rectangular areas accept rotation and default it to zero."""
+    config = validate_config(
+        {
+            "areas": [
+                {
+                    "id": "lawn",
+                    "shape": {
+                        "type": "rect",
+                        "x": 1,
+                        "y": 2,
+                        "width": 4,
+                        "height": 3,
+                        "rotation_deg": -30,
+                    },
+                    "cutouts": [
+                        {
+                            "type": "rect",
+                            "width": 1,
+                            "height": 1,
+                            "rotation_deg": 45,
+                        }
+                    ],
+                }
+            ]
+        }
+    )
+    area = config["areas"][0]
+    assert area["shape"]["rotation_deg"] == -30
+    assert area["cutouts"][0]["rotation_deg"] == 45
+    assert validate_config(config) == config
+
+    defaulted = validate_config(
+        {"areas": [{"id": "lawn", "shape": {"type": "rect", "width": 2, "height": 2}}]}
+    )
+    assert defaulted["areas"][0]["shape"]["rotation_deg"] == 0
+
+
 def test_area_circle_sector_and_cutouts() -> None:
     """Circular areas support sweep/azimuth and areas support cutout shapes."""
     config = validate_config(

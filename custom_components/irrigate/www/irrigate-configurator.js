@@ -576,12 +576,30 @@ function U(e, t = 1) {
 }
 // src/geometry.ts
 function an(e) {
-	if (e.type === "rect") return {
-		minX: Math.min(e.x, e.x + e.width),
-		minY: Math.min(e.y, e.y + e.height),
-		maxX: Math.max(e.x, e.x + e.width),
-		maxY: Math.max(e.y, e.y + e.height)
-	};
+	if (e.type === "rect") {
+		let t = (e.rotation_deg ?? 0) * Math.PI / 180;
+		if (Math.abs(e.rotation_deg ?? 0) < 1e-9) return {
+			minX: Math.min(e.x, e.x + e.width),
+			minY: Math.min(e.y, e.y + e.height),
+			maxX: Math.max(e.x, e.x + e.width),
+			maxY: Math.max(e.y, e.y + e.height)
+		};
+		let n = e.x + e.width / 2, r = e.y + e.height / 2, i = Math.cos(t), a = Math.sin(t), o = [
+			[e.x, e.y],
+			[e.x + e.width, e.y],
+			[e.x + e.width, e.y + e.height],
+			[e.x, e.y + e.height]
+		].map(([e, t]) => {
+			let o = e - n, s = t - r;
+			return [n + o * i - s * a, r + o * a + s * i];
+		}), s = o.map(([e]) => e), c = o.map(([, e]) => e);
+		return {
+			minX: Math.min(...s),
+			minY: Math.min(...c),
+			maxX: Math.max(...s),
+			maxY: Math.max(...c)
+		};
+	}
 	if (e.type === "circle") {
 		let t = Math.max(0, Math.min(360, e.sweep_deg ?? 360));
 		if (t >= 359.999) return {
@@ -1549,6 +1567,12 @@ var $ = class extends L {
           ${Q("Width (m)", Y(e.width, (e) => n("width", e ?? 1), { min: 0 }))}
           ${Q("Height (m)", Y(e.height, (e) => n("height", e ?? 1), { min: 0 }))}
         </div>
+        <div class="field-row">
+          ${Q("Rotation (°)", Y(e.rotation_deg ?? 0, (e) => n("rotation_deg", e ?? 0), {
+			min: -360,
+			max: 720
+		}), "Rotates around the rectangle centre, clockwise.")}
+        </div>
       ` : e.type === "circle" ? D`
         <div class="field-row">
           ${Q("X (m)", Y(e.x, (e) => n("x", e ?? 0)))}
@@ -1644,9 +1668,19 @@ var $ = class extends L {
     </svg>`;
 	}
 	renderShapeSvg(e, t, n) {
-		if (e.type === "rect") return O`<rect x=${e.x} y=${e.y} width=${e.width} height=${e.height} style=${t}>
+		if (e.type === "rect") {
+			let r = e.rotation_deg ?? 0, i = r ? `rotate(${r} ${e.x + e.width / 2} ${e.y + e.height / 2})` : A;
+			return O`<rect
+        x=${e.x}
+        y=${e.y}
+        width=${e.width}
+        height=${e.height}
+        transform=${i}
+        style=${t}
+      >
         <title>${n}</title>
       </rect>`;
+		}
 		if (e.type === "circle") {
 			let r = e.sweep_deg ?? 360;
 			return r >= 359.999 ? O`<circle cx=${e.x} cy=${e.y} r=${e.radius} style=${t}>

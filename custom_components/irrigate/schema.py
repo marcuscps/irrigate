@@ -309,7 +309,11 @@ def _normalize_shape(value: Any, path: list[str]) -> dict[str, Any]:
     shape_obj = _object(value, path)
     shape_type = shape_obj.get("type")
     if shape_type == "rect":
-        _check_keys(shape_obj, {"type", "x", "y", "width", "height"}, path)
+        _check_keys(
+            shape_obj,
+            {"type", "x", "y", "width", "height", "rotation_deg"},
+            path,
+        )
         return {
             "type": "rect",
             "x": _number(shape_obj, "x", path, default=0),
@@ -329,6 +333,14 @@ def _normalize_shape(value: Any, path: list[str]) -> dict[str, Any]:
                 required=True,
                 exclusive_minimum=0,
                 maximum=10000,
+            ),
+            "rotation_deg": _number(
+                shape_obj,
+                "rotation_deg",
+                path,
+                default=0,
+                minimum=-360,
+                maximum=720,
             ),
         }
     if shape_type == "circle":

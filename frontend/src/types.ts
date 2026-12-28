@@ -33,6 +33,7 @@ export interface RectShape {
   y: number;
   width: number;
   height: number;
+  rotation_deg?: number;
 }
 
 export interface CircleShape {

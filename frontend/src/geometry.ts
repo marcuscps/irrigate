@@ -9,11 +9,37 @@ export interface Bounds {
 
 export function shapeBounds(shape: AreaShape): Bounds {
   if (shape.type === "rect") {
+    const rotation = ((shape.rotation_deg ?? 0) * Math.PI) / 180;
+    if (Math.abs(shape.rotation_deg ?? 0) < 1e-9) {
+      return {
+        minX: Math.min(shape.x, shape.x + shape.width),
+        minY: Math.min(shape.y, shape.y + shape.height),
+        maxX: Math.max(shape.x, shape.x + shape.width),
+        maxY: Math.max(shape.y, shape.y + shape.height),
+      };
+    }
+    const centerX = shape.x + shape.width / 2;
+    const centerY = shape.y + shape.height / 2;
+    const cos = Math.cos(rotation);
+    const sin = Math.sin(rotation);
+    const corners: [number, number][] = [
+      [shape.x, shape.y],
+      [shape.x + shape.width, shape.y],
+      [shape.x + shape.width, shape.y + shape.height],
+      [shape.x, shape.y + shape.height],
+    ];
+    const rotated = corners.map(([x, y]) => {
+      const dx = x - centerX;
+      const dy = y - centerY;
+      return [centerX + dx * cos - dy * sin, centerY + dx * sin + dy * cos];
+    });
+    const xs = rotated.map(([x]) => x);
+    const ys = rotated.map(([, y]) => y);
     return {
-      minX: Math.min(shape.x, shape.x + shape.width),
-      minY: Math.min(shape.y, shape.y + shape.height),
-      maxX: Math.max(shape.x, shape.x + shape.width),
-      maxY: Math.max(shape.y, shape.y + shape.height),
+      minX: Math.min(...xs),
+      minY: Math.min(...ys),
+      maxX: Math.max(...xs),
+      maxY: Math.max(...ys),
     };
   }
   if (shape.type === "circle") {

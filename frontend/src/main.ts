@@ -1358,6 +1358,17 @@ export class IrrigateConfigurator extends LitElement {
             numberInput(shape.height, (value) => setShape("height", value ?? 1), { min: 0 }),
           )}
         </div>
+        <div class="field-row">
+          ${field(
+            "Rotation (°)",
+            numberInput(
+              shape.rotation_deg ?? 0,
+              (value) => setShape("rotation_deg", value ?? 0),
+              { min: -360, max: 720 },
+            ),
+            "Rotates around the rectangle centre, clockwise.",
+          )}
+        </div>
       `;
     }
     if (shape.type === "circle") {
@@ -1477,7 +1488,18 @@ export class IrrigateConfigurator extends LitElement {
 
   private renderShapeSvg(shape: AreaShape, style: string, title: string): TemplateResult {
     if (shape.type === "rect") {
-      return svg`<rect x=${shape.x} y=${shape.y} width=${shape.width} height=${shape.height} style=${style}>
+      const rotation = shape.rotation_deg ?? 0;
+      const transform = rotation
+        ? `rotate(${rotation} ${shape.x + shape.width / 2} ${shape.y + shape.height / 2})`
+        : nothing;
+      return svg`<rect
+        x=${shape.x}
+        y=${shape.y}
+        width=${shape.width}
+        height=${shape.height}
+        transform=${transform}
+        style=${style}
+      >
         <title>${title}</title>
       </rect>`;
     }
