@@ -136,6 +136,78 @@ def test_unknown_references_rejected() -> None:
         )
 
 
+def test_area_circle_sector_and_cutouts() -> None:
+    """Circular areas support sweep/azimuth and areas support cutout shapes."""
+    config = validate_config(
+        {
+            "areas": [
+                {
+                    "id": "lawn",
+                    "shape": {
+                        "type": "circle",
+                        "x": 2,
+                        "y": 3,
+                        "radius": 4,
+                        "sweep_deg": 90,
+                        "azimuth_deg": 45,
+                    },
+                    "cutouts": [
+                        {"type": "rect", "x": 1, "y": 1, "width": 1, "height": 1},
+                        {
+                            "type": "circle",
+                            "x": 2,
+                            "y": 3,
+                            "radius": 0.5,
+                            "sweep_deg": 180,
+                        },
+                        {
+                            "type": "polygon",
+                            "points": [[0, 0], [1, 0], [0, 1]],
+                        },
+                    ],
+                }
+            ]
+        }
+    )
+    area = config["areas"][0]
+    assert area["shape"]["sweep_deg"] == 90
+    assert area["shape"]["azimuth_deg"] == 45
+    assert len(area["cutouts"]) == 3
+    assert area["cutouts"][1]["sweep_deg"] == 180
+    assert area["cutouts"][1]["azimuth_deg"] == 0
+    assert validate_config(config) == config
+
+    with pytest.raises(probatio.Invalid):
+        validate_config(
+            {
+                "areas": [
+                    {
+                        "id": "lawn",
+                        "shape": {"type": "circle", "radius": 3, "sweep_deg": 0},
+                    }
+                ]
+            }
+        )
+
+
+def test_rainwater_hydraulic_source() -> None:
+    """Rainwater tanks are accepted as a hydraulic source with volume."""
+    config = validate_config(
+        {
+            "hydraulics": {
+                "nodes": [
+                    {"id": "rain", "kind": "rainwater", "volume_l": 5000},
+                    {"id": "m1", "kind": "manifold"},
+                ],
+                "edges": [{"from": "rain", "to": "m1"}],
+            }
+        }
+    )
+    assert config["hydraulics"]["nodes"][0]["kind"] == "rainwater"
+    assert config["hydraulics"]["nodes"][0]["volume_l"] == 5000
+    assert validate_config(config) == config
+
+
 def test_hydraulic_validation_errors() -> None:
     """Hydraulic validation errors."""
     with pytest.raises(probatio.Invalid):

@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, svg, type TemplateResult } from "lit";
 
 import {
+  areaNetSize,
   areaSize,
   clone,
   emitterTotal,
@@ -15,6 +16,7 @@ import {
   newNode,
   newSchedule,
   newSequence,
+  newShape,
   newZone,
   parseNumber,
   parsePoints,
@@ -30,6 +32,7 @@ import {
 } from "./geometry";
 import type {
   Area,
+  AreaShape,
   Config,
   Controller,
   Emitter,
@@ -71,17 +74,21 @@ function areaColor(area: Area, index: number): string {
 
 const KIND_COLORS: Record<string, string> = {
   source: "#1565c0",
-  reservoir: "#00897b",
+  rainwater: "#0097a7",
+  reservoir: "#5d4037",
   pump: "#ef6c00",
   manifold: "#6a1b9a",
 };
 
 const KIND_LABELS: Record<string, string> = {
   source: "Mains source",
+  rainwater: "Rainwater tank",
   reservoir: "Reservoir / tank",
   pump: "Pump",
   manifold: "Manifold / junction",
 };
+
+const STORAGE_KINDS = new Set(["rainwater", "reservoir"]);
 
 const ENTITY_PREFIXES = ["switch.", "valve.", "input_boolean.", "light.", "fan."];
 
@@ -600,13 +607,34 @@ export class IrrigateConfigurator extends LitElement {
       if (!area) {
         return;
       }
-      if (type === "rect") {
-        area.shape = { type: "rect", x: 0, y: 0, width: 5, height: 5 };
-      } else if (type === "circle") {
-        area.shape = { type: "circle", x: 0, y: 0, radius: 3 };
-      } else {
-        area.shape = { type: "polygon", points: [[0, 0], [5, 0], [5, 5], [0, 5]] };
+      area.shape = newShape(type);
+    });
+  }
+
+  private addCutout(areaIndex: number): void {
+    this.mutate((config) => {
+      const area = config.areas[areaIndex];
+      if (!area) {
+        return;
       }
+      area.cutouts = area.cutouts ?? [];
+      area.cutouts.push(newShape("rect"));
+    });
+  }
+
+  private removeCutout(areaIndex: number, cutoutIndex: number): void {
+    this.mutate((config) => {
+      config.areas[areaIndex]?.cutouts?.splice(cutoutIndex, 1);
+    });
+  }
+
+  private setCutoutShapeType(areaIndex: number, cutoutIndex: number, type: string): void {
+    this.mutate((config) => {
+      const area = config.areas[areaIndex];
+      if (!area?.cutouts?.[cutoutIndex]) {
+        return;
+      }
+      area.cutouts[cutoutIndex] = newShape(type);
     });
   }
 
@@ -944,9 +972,20 @@ export class IrrigateConfigurator extends LitElement {
         </div>
         <button class="primary" @click=${this.addZone}>+ Add zone</button>
       </div>
-      ${config.zones.length === 0
-        ? html`<div class="card empty">No zones yet. Add your first valve zone to get started.</div>`
-        : config.zones.map((zone, index) => this.renderZone(zone, index))}
+      <div class="split">
+        <div>
+          ${config.zones.length === 0
+            ? html`<div class="card empty">No zones yet. Add your first valve zone to get started.</div>`
+            : config.zones.map((zone, index) => this.renderZone(zone, index))}
+        </div>
+        <div class="card preview-card">
+          <h3>Layout preview</h3>
+          <p class="muted small">
+            Areas and emitter positions while editing zones. Units are metres.
+          </p>
+          <div class="svg-wrap layout-wrap">${this.renderLayoutSvg()}</div>
+        </div>
+      </div>
     `;
   }
 
@@ -1199,14 +1238,14 @@ export class IrrigateConfigurator extends LitElement {
   private renderArea(area: Area, index: number): TemplateResult {
     const base = ["areas", index] as (string | number)[];
     const shape = area.shape;
-    const setShape = (key: string, value: unknown) => this.setField([...base, "shape", key], value);
+    const cutouts = area.cutouts ?? [];
 
     return html`<article class="card">
       <div class="card-head">
         <div class="card-title">
           <h3>${area.name || area.id}</h3>
           <code class="id-chip">${area.id}</code>
-          <span class="chip">${formatNumber(areaSize(shape), 1)} m²</span>
+          <span class="chip">${formatNumber(areaNetSize(area), 1)} m²</span>
         </div>
         <button class="danger small" @click=${() => this.removeArea(index)}>Delete</button>
       </div>
@@ -1235,7 +1274,7 @@ export class IrrigateConfigurator extends LitElement {
               shape.type,
               [
                 { value: "rect", label: "Rectangle" },
-                { value: "circle", label: "Circle" },
+                { value: "circle", label: "Circle / sector" },
                 { value: "polygon", label: "Polygon" },
               ],
               (value) => this.setAreaShapeType(index, value),
@@ -1256,51 +1295,113 @@ export class IrrigateConfigurator extends LitElement {
             "Used for the layout preview.",
           )}
         </div>
-        ${shape.type === "rect"
-          ? html`
-              <div class="field-row">
-                ${field("X (m)", numberInput(shape.x, (value) => setShape("x", value ?? 0)))}
-                ${field("Y (m)", numberInput(shape.y, (value) => setShape("y", value ?? 0)))}
-              </div>
-              <div class="field-row">
-                ${field(
-                  "Width (m)",
-                  numberInput(shape.width, (value) => setShape("width", value ?? 1), { min: 0 }),
-                )}
-                ${field(
-                  "Height (m)",
-                  numberInput(shape.height, (value) => setShape("height", value ?? 1), { min: 0 }),
-                )}
-              </div>
-            `
-          : nothing}
-        ${shape.type === "circle"
-          ? html`
-              <div class="field-row">
-                ${field("X (m)", numberInput(shape.x, (value) => setShape("x", value ?? 0)))}
-                ${field("Y (m)", numberInput(shape.y, (value) => setShape("y", value ?? 0)))}
-              </div>
-              <div class="field-row">
-                ${field(
-                  "Radius (m)",
-                  numberInput(shape.radius, (value) => setShape("radius", value ?? 1), { min: 0 }),
-                )}
-              </div>
-            `
-          : nothing}
-        ${shape.type === "polygon"
-          ? html`<label class="field">
-              <span class="label">Polygon points (one x, y pair per line, metres)</span>
-              <textarea
-                rows="5"
-                .value=${formatPoints(shape.points)}
-                @change=${(event: Event) =>
-                  setShape("points", parsePoints((event.target as HTMLTextAreaElement).value))}
-              ></textarea>
-            </label>`
-          : nothing}
+        ${this.renderShapeParams(shape, [...base, "shape"])}
+      </div>
+      <div class="subsection">
+        <div class="sub-head">
+          <h4>Cutouts</h4>
+          <button class="small" @click=${() => this.addCutout(index)}>+ Add cutout</button>
+        </div>
+        ${cutouts.length === 0
+          ? html`<p class="muted small">
+              Optional exclusion subshapes subtracted from the area, such as paths, sheds or beds.
+            </p>`
+          : cutouts.map((cutout, cutoutIndex) => this.renderCutout(index, cutoutIndex, cutout))}
       </div>
     </article>`;
+  }
+
+  private renderCutout(areaIndex: number, cutoutIndex: number, cutout: AreaShape): TemplateResult {
+    const base = ["areas", areaIndex, "cutouts", cutoutIndex] as (string | number)[];
+    return html`<div class="subcard">
+      <div class="subcard-head">
+        <strong>Cutout ${cutoutIndex + 1}</strong>
+        <button class="danger small" @click=${() => this.removeCutout(areaIndex, cutoutIndex)}>
+          Remove
+        </button>
+      </div>
+      <div class="area-fields">
+        <div class="field-row single">
+          ${field(
+            "Shape",
+            selectInput(
+              cutout.type,
+              [
+                { value: "rect", label: "Rectangle" },
+                { value: "circle", label: "Circle / sector" },
+                { value: "polygon", label: "Polygon" },
+              ],
+              (value) => this.setCutoutShapeType(areaIndex, cutoutIndex, value),
+            ),
+          )}
+        </div>
+        ${this.renderShapeParams(cutout, base)}
+      </div>
+    </div>`;
+  }
+
+  private renderShapeParams(shape: AreaShape, shapePath: (string | number)[]): TemplateResult {
+    const setShape = (key: string, value: unknown) => this.setField([...shapePath, key], value);
+    if (shape.type === "rect") {
+      return html`
+        <div class="field-row">
+          ${field("X (m)", numberInput(shape.x, (value) => setShape("x", value ?? 0)))}
+          ${field("Y (m)", numberInput(shape.y, (value) => setShape("y", value ?? 0)))}
+        </div>
+        <div class="field-row">
+          ${field(
+            "Width (m)",
+            numberInput(shape.width, (value) => setShape("width", value ?? 1), { min: 0 }),
+          )}
+          ${field(
+            "Height (m)",
+            numberInput(shape.height, (value) => setShape("height", value ?? 1), { min: 0 }),
+          )}
+        </div>
+      `;
+    }
+    if (shape.type === "circle") {
+      return html`
+        <div class="field-row">
+          ${field("X (m)", numberInput(shape.x, (value) => setShape("x", value ?? 0)))}
+          ${field("Y (m)", numberInput(shape.y, (value) => setShape("y", value ?? 0)))}
+        </div>
+        <div class="field-row">
+          ${field(
+            "Radius (m)",
+            numberInput(shape.radius, (value) => setShape("radius", value ?? 1), { min: 0 }),
+          )}
+          ${field(
+            "Sweep (°)",
+            numberInput(
+              shape.sweep_deg ?? 360,
+              (value) => setShape("sweep_deg", value ?? 360),
+              { min: 0, max: 360 },
+            ),
+          )}
+        </div>
+        <div class="field-row">
+          ${field(
+            "Azimuth (°)",
+            numberInput(
+              shape.azimuth_deg ?? 0,
+              (value) => setShape("azimuth_deg", value ?? 0),
+              { min: -360, max: 720 },
+            ),
+            "0° = north, increasing clockwise. 360° sweep is a full circle.",
+          )}
+        </div>
+      `;
+    }
+    return html`<label class="field">
+      <span class="label">Polygon points (one x, y pair per line, metres)</span>
+      <textarea
+        rows="5"
+        .value=${formatPoints(shape.points)}
+        @change=${(event: Event) =>
+          setShape("points", parsePoints((event.target as HTMLTextAreaElement).value))}
+      ></textarea>
+    </label>`;
   }
 
   private layoutBounds(config: Config): Bounds {
@@ -1349,6 +1450,16 @@ export class IrrigateConfigurator extends LitElement {
         <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">
           <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#9e9e9e" stroke-width="0.02" opacity="0.35" />
         </pattern>
+        <pattern
+          id="cutout-hatch"
+          width="0.4"
+          height="0.4"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect width="0.4" height="0.4" fill="var(--card-background-color, #fff)" />
+          <line x1="0" y1="0" x2="0" y2="0.4" stroke="#c62828" stroke-width="0.06" opacity="0.45" />
+        </pattern>
       </defs>
       <rect
         x=${padded.minX}
@@ -1364,23 +1475,42 @@ export class IrrigateConfigurator extends LitElement {
     </svg>`;
   }
 
-  private renderAreaSvg(area: Area, color: string): TemplateResult {
-    const shape = area.shape;
-    const style = `fill:${color};fill-opacity:0.22;stroke:${color};stroke-width:0.05;vector-effect:non-scaling-stroke`;
+  private renderShapeSvg(shape: AreaShape, style: string, title: string): TemplateResult {
     if (shape.type === "rect") {
       return svg`<rect x=${shape.x} y=${shape.y} width=${shape.width} height=${shape.height} style=${style}>
-        <title>${area.name || area.id}</title>
+        <title>${title}</title>
       </rect>`;
     }
     if (shape.type === "circle") {
-      return svg`<circle cx=${shape.x} cy=${shape.y} r=${shape.radius} style=${style}>
-        <title>${area.name || area.id}</title>
-      </circle>`;
+      const sweep = shape.sweep_deg ?? 360;
+      if (sweep >= 359.999) {
+        return svg`<circle cx=${shape.x} cy=${shape.y} r=${shape.radius} style=${style}>
+          <title>${title}</title>
+        </circle>`;
+      }
+      return svg`<path
+        d=${sectorPath(shape.x, shape.y, shape.radius, sweep, shape.azimuth_deg ?? 0)}
+        style=${style}
+      >
+        <title>${title}</title>
+      </path>`;
     }
     const points = shape.points.map(([x, y]) => `${x},${y}`).join(" ");
     return svg`<polygon points=${points} style=${style}>
-      <title>${area.name || area.id}</title>
+      <title>${title}</title>
     </polygon>`;
+  }
+
+  private renderAreaSvg(area: Area, color: string): TemplateResult {
+    const title = area.name || area.id;
+    const outerStyle = `fill:${color};fill-opacity:0.22;stroke:${color};stroke-width:0.05;vector-effect:non-scaling-stroke`;
+    const cutoutStyle = `fill:url(#cutout-hatch);stroke:${color};stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke`;
+    return svg`<g>
+      ${this.renderShapeSvg(area.shape, outerStyle, title)}
+      ${(area.cutouts ?? []).map((cutout, index) =>
+        this.renderShapeSvg(cutout, cutoutStyle, `${title} · cutout ${index + 1}`),
+      )}
+    </g>`;
   }
 
   private renderEmitterSvg(emitter: Emitter, zoneName: string): TemplateResult | typeof nothing {
@@ -1916,8 +2046,8 @@ export class IrrigateConfigurator extends LitElement {
 
       ${nodes.length === 0
         ? html`<div class="card empty">
-            No hydraulic nodes yet. Add a source (and optionally pump, manifold, reservoir) to model supply
-            limits.
+            No hydraulic nodes yet. Add a water source (mains, rainwater tank or reservoir), and optionally a
+            pump or manifold, to model supply limits.
           </div>`
         : html`<div class="card">
             <h3>Network schematic</h3>
@@ -1995,7 +2125,7 @@ export class IrrigateConfigurator extends LitElement {
               ),
             )
           : nothing}
-        ${node.kind === "reservoir"
+        ${STORAGE_KINDS.has(node.kind)
           ? field(
               "Volume (L)",
               numberInput(
@@ -2680,6 +2810,10 @@ export class IrrigateConfigurator extends LitElement {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
       align-items: start;
+    }
+
+    .field-row.single {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .field {

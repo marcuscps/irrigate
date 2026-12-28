@@ -10,7 +10,8 @@ def area_size(shape: dict[str, Any]) -> float:
     if shape_type == "rect":
         return float(shape["width"]) * float(shape["height"])
     if shape_type == "circle":
-        return math.pi * float(shape["radius"]) ** 2
+        sweep = float(shape.get("sweep_deg", 360))
+        return math.pi * float(shape["radius"]) ** 2 * sweep / 360.0
     if shape_type == "polygon":
         points = shape["points"]
         total = 0.0
@@ -19,6 +20,12 @@ def area_size(shape: dict[str, Any]) -> float:
             total += x1 * y2 - x2 * y1
         return abs(total) / 2.0
     raise ValueError(f"unknown shape type: {shape_type}")
+
+
+def area_net_size(area: dict[str, Any]) -> float:
+    """Return the outer area size minus its cutout subshapes."""
+    cutout_area = sum(area_size(cutout) for cutout in area.get("cutouts", []))
+    return max(0.0, area_size(area["shape"]) - cutout_area)
 
 
 def zone_flow_lpm(zone: dict[str, Any]) -> float | None:
@@ -43,7 +50,7 @@ def compute_zone_metrics(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
                 if emitter.get("area_id") is not None
             }
         )
-        area_m2 = sum(area_size(areas_by_id[area_id]["shape"]) for area_id in area_ids)
+        area_m2 = sum(area_net_size(areas_by_id[area_id]) for area_id in area_ids)
         precip = None
         if flow is not None and area_m2 > 0:
             precip = 60.0 * flow / area_m2

@@ -458,6 +458,36 @@ def test_zone_metrics_and_precipitation() -> None:
     assert plan["zone_metrics"]["z1"]["precip_mm_h"] == pytest.approx(12.0)
 
 
+def test_area_sector_and_cutout_metrics() -> None:
+    """Sector area and cutouts are reflected in zone precipitation metrics."""
+    config = make_config(
+        areas=[
+            {
+                "id": "lawn",
+                "shape": {
+                    "type": "circle",
+                    "x": 0,
+                    "y": 0,
+                    "radius": 10,
+                    "sweep_deg": 180,
+                    "azimuth_deg": 90,
+                },
+                "cutouts": [{"type": "rect", "x": 0, "y": 0, "width": 2, "height": 5}],
+            }
+        ],
+        zones=[
+            zone(
+                "z1",
+                emitters=[{"type": "drip", "flow_lpm": 10, "area_id": "lawn"}],
+            )
+        ],
+    )
+    metrics = compute_zone_metrics(config)
+    expected_area = 50 * 3.141592653589793 - 10
+    assert metrics["z1"]["area_m2"] == pytest.approx(expected_area)
+    assert metrics["z1"]["precip_mm_h"] == pytest.approx(600 / expected_area)
+
+
 def test_format_duration() -> None:
     """Format duration."""
     assert format_duration(0) == "0:00"

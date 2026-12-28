@@ -526,31 +526,92 @@ function z(e, t) {
 	}
 	return n;
 }
+function rn(e) {
+	if (e.type === "rect") return Math.max(0, e.width) * Math.max(0, e.height);
+	if (e.type === "circle") {
+		let t = Math.max(0, Math.min(360, e.sweep_deg ?? 360));
+		return Math.PI * e.radius * e.radius * (t / 360);
+	}
+	let t = 0;
+	for (let n = 0; n < e.points.length; n += 1) {
+		let [r, i] = e.points[n], [a, o] = e.points[(n + 1) % e.points.length];
+		t += r * o - a * i;
+	}
+	return Math.abs(t) / 2;
+}
 function B(e) {
-	return e.kind === "zone" ? Number(e.duration_s) || 0 : e.kind === "serial" ? e.steps.reduce((e, t) => e + B(t), 0) : e.steps.reduce((e, t) => Math.max(e, B(t)), 0);
+	return e === "circle" ? {
+		type: "circle",
+		x: 0,
+		y: 0,
+		radius: 3,
+		sweep_deg: 360,
+		azimuth_deg: 0
+	} : e === "polygon" ? {
+		type: "polygon",
+		points: [
+			[0, 0],
+			[5, 0],
+			[5, 5],
+			[0, 5]
+		]
+	} : {
+		type: "rect",
+		x: 0,
+		y: 0,
+		width: 5,
+		height: 5
+	};
 }
 function V(e) {
+	return e.kind === "zone" ? Number(e.duration_s) || 0 : e.kind === "serial" ? e.steps.reduce((e, t) => e + V(t), 0) : e.steps.reduce((e, t) => Math.max(e, V(t)), 0);
+}
+function H(e) {
 	if (e == null || !Number.isFinite(e)) return "—";
 	let t = Math.round(e), n = Math.floor(t / 3600), r = Math.floor(t % 3600 / 60), i = t % 60;
 	return n > 0 ? `${n}h ${String(r).padStart(2, "0")}m` : r > 0 ? `${r}m ${String(i).padStart(2, "0")}s` : `${i}s`;
 }
-function H(e, t = 1) {
+function U(e, t = 1) {
 	return e == null || !Number.isFinite(e) ? "—" : String(Number(e.toFixed(t)));
 }
 // src/geometry.ts
-function rn(e) {
+function an(e) {
 	if (e.type === "rect") return {
 		minX: Math.min(e.x, e.x + e.width),
 		minY: Math.min(e.y, e.y + e.height),
 		maxX: Math.max(e.x, e.x + e.width),
 		maxY: Math.max(e.y, e.y + e.height)
 	};
-	if (e.type === "circle") return {
-		minX: e.x - e.radius,
-		minY: e.y - e.radius,
-		maxX: e.x + e.radius,
-		maxY: e.y + e.radius
-	};
+	if (e.type === "circle") {
+		let t = Math.max(0, Math.min(360, e.sweep_deg ?? 360));
+		if (t >= 359.999) return {
+			minX: e.x - e.radius,
+			minY: e.y - e.radius,
+			maxX: e.x + e.radius,
+			maxY: e.y + e.radius
+		};
+		let n = (e.azimuth_deg ?? 0) - t / 2, r = (t) => {
+			let n = t * Math.PI / 180;
+			return [e.x + e.radius * Math.sin(n), e.y - e.radius * Math.cos(n)];
+		}, i = [
+			[e.x, e.y],
+			r(n),
+			r(n + t)
+		];
+		for (let e of [
+			0,
+			90,
+			180,
+			270
+		]) ((e - n) % 360 + 360) % 360 <= t && i.push(r(e));
+		let a = i.map(([e]) => e), o = i.map(([, e]) => e);
+		return {
+			minX: Math.min(...a),
+			minY: Math.min(...o),
+			maxX: Math.max(...a),
+			maxY: Math.max(...o)
+		};
+	}
 	let t = e.points.map(([e]) => e), n = e.points.map(([, e]) => e);
 	return t.length === 0 ? {
 		minX: 0,
@@ -564,7 +625,7 @@ function rn(e) {
 		maxY: Math.max(...n)
 	};
 }
-function an(e, t) {
+function on(e, t) {
 	return e === null ? { ...t } : {
 		minX: Math.min(e.minX, t.minX),
 		minY: Math.min(e.minY, t.minY),
@@ -572,8 +633,14 @@ function an(e, t) {
 		maxY: Math.max(e.maxY, t.maxY)
 	};
 }
+function sn(e, t, n, r, i) {
+	let a = Math.max(0, Math.min(360, r));
+	if (a >= 359.999) return `M ${e - n} ${t} A ${n} ${n} 0 1 0 ${e + n} ${t} A ${n} ${n} 0 1 0 ${e - n} ${t} Z`;
+	let o = (i - a / 2) * Math.PI / 180, s = (i + a / 2) * Math.PI / 180, c = e + n * Math.sin(o), l = t - n * Math.cos(o), u = e + n * Math.sin(s), d = t - n * Math.cos(s);
+	return `M ${e} ${t} L ${c} ${l} A ${n} ${n} 0 ${+(a > 180)} 1 ${u} ${d} Z`;
+}
 // src/main.ts
-var U, on = [
+var W, cn = [
 	{
 		id: "zones",
 		label: "Zones"
@@ -602,7 +669,7 @@ var U, on = [
 		id: "preview",
 		label: "Timeline preview"
 	}
-], sn = [
+], ln = [
 	"Jan",
 	"Feb",
 	"Mar",
@@ -615,7 +682,7 @@ var U, on = [
 	"Oct",
 	"Nov",
 	"Dec"
-], cn = [
+], un = [
 	"Mon",
 	"Tue",
 	"Wed",
@@ -623,7 +690,7 @@ var U, on = [
 	"Fri",
 	"Sat",
 	"Sun"
-], ln = [
+], dn = [
 	1,
 	2,
 	3,
@@ -636,7 +703,7 @@ var U, on = [
 	10,
 	11,
 	12
-], un = [
+], er = [
 	0,
 	1,
 	2,
@@ -644,7 +711,7 @@ var U, on = [
 	4,
 	5,
 	6
-], W = [
+], G = [
 	"#1565c0",
 	"#2e7d32",
 	"#6a1b9a",
@@ -653,27 +720,29 @@ var U, on = [
 	"#ad1457",
 	"#4527a0"
 ];
-function dn(e, t) {
-	return e.color || W[t % W.length];
+function tr(e, t) {
+	return e.color || G[t % G.length];
 }
-var er = {
+var nr = {
 	source: "#1565c0",
-	reservoir: "#00897b",
+	rainwater: "#0097a7",
+	reservoir: "#5d4037",
 	pump: "#ef6c00",
 	manifold: "#6a1b9a"
-}, G = {
+}, K = {
 	source: "Mains source",
+	rainwater: "Rainwater tank",
 	reservoir: "Reservoir / tank",
 	pump: "Pump",
 	manifold: "Manifold / junction"
-}, tr = [
+}, rr = /* @__PURE__ */ new Set(["rainwater", "reservoir"]), ir = [
 	"switch.",
 	"valve.",
 	"input_boolean.",
 	"light.",
 	"fan."
 ];
-function K(e) {
+function q(e) {
 	if (!e) return "Unknown error";
 	if (typeof e == "string") return e;
 	if (e.message && e.code) return `${e.message} (${e.code})`;
@@ -685,9 +754,9 @@ function K(e) {
 		return String(e);
 	}
 }
-function q(e, t) {
+function ar(e, t) {
 	if (e.kind === "zone") return e.zone_id === t ? null : e;
-	let n = e.steps.map((e) => q(e, t)).filter((e) => e !== null);
+	let n = e.steps.map((e) => ar(e, t)).filter((e) => e !== null);
 	return n.length === 0 ? null : {
 		kind: e.kind,
 		steps: n
@@ -736,7 +805,7 @@ function Z(e, t, n, r = {}) {
     ${t.map((t) => D`<option value=${t.value} ?selected=${e === t.value}>${t.label}</option>`)}
   </select>`;
 }
-function nr(e, t, n) {
+function or(e, t, n) {
 	return D`<label class="check">
     <input
       type="checkbox"
@@ -768,7 +837,7 @@ var $ = class extends L {
 	}
 	get entityIds() {
 		let e = this.hass?.states ?? {};
-		return Object.keys(e).filter((e) => tr.some((t) => e.startsWith(t))).sort();
+		return Object.keys(e).filter((e) => ir.some((t) => e.startsWith(t))).sort();
 	}
 	async callWS(e) {
 		if (!this.hass || typeof this.hass.callWS != "function") throw Error("Home Assistant connection is not available");
@@ -780,7 +849,7 @@ var $ = class extends L {
 			let e = await this.callWS({ type: "irrigate/config/get" });
 			this.entryId = e.entry_id, this.config = e.config, this.warnings = e.warnings ?? [], this.dirty = !1, this.status = null, this.plan = null, this.previewError = null, this.ensurePreviewSequence();
 		} catch (e) {
-			this.error = K(e);
+			this.error = q(e);
 		} finally {
 			this.loading = !1;
 		}
@@ -799,7 +868,7 @@ var $ = class extends L {
 				});
 				this.config = e.config, this.warnings = e.warnings ?? [], this.dirty = !1, this.status = "Configuration saved", this.ensurePreviewSequence();
 			} catch (e) {
-				this.error = K(e);
+				this.error = q(e);
 			} finally {
 				this.saving = !1;
 			}
@@ -861,7 +930,7 @@ var $ = class extends L {
 				});
 			}), this.ensurePreviewSequence(), this.status = "Imported; review and Save to validate";
 		} catch (e) {
-			this.error = `Import failed: ${K(e)}`;
+			this.error = `Import failed: ${q(e)}`;
 		}
 	}
 	async runPreview() {
@@ -876,7 +945,7 @@ var $ = class extends L {
 				};
 				this.previewMode === "scale" ? e.scale = this.previewScale > 0 ? this.previewScale : 1 : e.duration_s = Math.max(0, this.previewDurationMin * 60), this.plan = await this.callWS(e);
 			} catch (e) {
-				this.plan = null, this.previewError = K(e);
+				this.plan = null, this.previewError = q(e);
 			} finally {
 				this.previewLoading = !1;
 			}
@@ -900,7 +969,7 @@ var $ = class extends L {
 			n.zones.splice(e, 1);
 			let i = [];
 			for (let e of n.sequences) {
-				let t = q(e.root, r);
+				let t = ar(e.root, r);
 				t && (e.root = t, i.push(e));
 			}
 			n.sequences = i;
@@ -944,7 +1013,8 @@ var $ = class extends L {
 					y: 0,
 					width: 5,
 					height: 5
-				}
+				},
+				cutouts: []
 			});
 		});
 	}
@@ -959,26 +1029,24 @@ var $ = class extends L {
 	setAreaShapeType(e, t) {
 		this.mutate((n) => {
 			let r = n.areas[e];
-			r && (r.shape = t === "rect" ? {
-				type: "rect",
-				x: 0,
-				y: 0,
-				width: 5,
-				height: 5
-			} : t === "circle" ? {
-				type: "circle",
-				x: 0,
-				y: 0,
-				radius: 3
-			} : {
-				type: "polygon",
-				points: [
-					[0, 0],
-					[5, 0],
-					[5, 5],
-					[0, 5]
-				]
-			});
+			r && (r.shape = B(t));
+		});
+	}
+	addCutout(e) {
+		this.mutate((t) => {
+			let n = t.areas[e];
+			n && (n.cutouts = n.cutouts ?? [], n.cutouts.push(B("rect")));
+		});
+	}
+	removeCutout(e, t) {
+		this.mutate((n) => {
+			n.areas[e]?.cutouts?.splice(t, 1);
+		});
+	}
+	setCutoutShapeType(e, t, n) {
+		this.mutate((r) => {
+			let i = r.areas[e];
+			i?.cutouts?.[t] && (i.cutouts[t] = B(n));
 		});
 	}
 	createController() {
@@ -1158,7 +1226,7 @@ var $ = class extends L {
         ${this.renderTopbar()}
         ${this.renderMessages()}
         <nav class="tabs">
-          ${on.map((e) => D`<button
+          ${cn.map((e) => D`<button
               class="tab ${this.tab === e.id ? "active" : ""}"
               @click=${() => this.selectTab(e.id)}
             >
@@ -1237,7 +1305,18 @@ var $ = class extends L {
         </div>
         <button class="primary" @click=${this.addZone}>+ Add zone</button>
       </div>
-      ${e.zones.length === 0 ? D`<div class="card empty">No zones yet. Add your first valve zone to get started.</div>` : e.zones.map((e, t) => this.renderZone(e, t))}
+      <div class="split">
+        <div>
+          ${e.zones.length === 0 ? D`<div class="card empty">No zones yet. Add your first valve zone to get started.</div>` : e.zones.map((e, t) => this.renderZone(e, t))}
+        </div>
+        <div class="card preview-card">
+          <h3>Layout preview</h3>
+          <p class="muted small">
+            Areas and emitter positions while editing zones. Units are metres.
+          </p>
+          <div class="svg-wrap layout-wrap">${this.renderLayoutSvg()}</div>
+        </div>
+      </div>
     `;
 	}
 	renderZone(e, t) {
@@ -1271,7 +1350,7 @@ var $ = class extends L {
         ${Q("Max runtime (min)", X(e.max_runtime_s, (e) => this.setField([...r, "max_runtime_s"], e), { placeholder: "Unlimited" }), "Safety cap per activation. Blank means unlimited.")}
         <div class="field">
           <span class="label">Manual runs</span>
-          ${nr(e.allow_manual !== !1, (e) => this.setField([...r, "allow_manual"], e), "Allow manual / ad-hoc runs")}
+          ${or(e.allow_manual !== !1, (e) => this.setField([...r, "allow_manual"], e), "Allow manual / ad-hoc runs")}
         </div>
       </div>
 
@@ -1284,7 +1363,7 @@ var $ = class extends L {
               ${Q("Design flow (L/min)", Y(e.flow_lpm, (e) => this.setField([...r, "flow_lpm"], e), { placeholder: "Optional" }), "Total zone flow, or add emitters below to derive it.")}
             </div>` : D`<div class="row wrap">
               <span class="muted small">Design flow from emitters:</span>
-              <strong>${H((e.emitters ?? []).reduce((e, t) => e + (Number(t.flow_lpm) || 0), 0), 2)} L/min</strong>
+              <strong>${U((e.emitters ?? []).reduce((e, t) => e + (Number(t.flow_lpm) || 0), 0), 2)} L/min</strong>
               <span class="muted small">(${s.length} emitter${s.length === 1 ? "" : "s"})</span>
             </div>`}
         ${s.map((e, n) => this.renderEmitter(e, t, n, o))}
@@ -1362,26 +1441,16 @@ var $ = class extends L {
     `;
 	}
 	renderArea(e, t) {
-		let n = ["areas", t], r = e.shape, i = (e, t) => this.setField([
-			...n,
-			"shape",
-			e
-		], t);
+		let n = ["areas", t], r = e.shape, i = e.cutouts ?? [];
 		return D`<article class="card">
       <div class="card-head">
         <div class="card-title">
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
-          <span class="chip">${H(function(e) {
-			if (e.type === "rect") return Math.max(0, e.width) * Math.max(0, e.height);
-			if (e.type === "circle") return Math.PI * e.radius * e.radius;
-			let t = 0;
-			for (let n = 0; n < e.points.length; n += 1) {
-				let [r, i] = e.points[n], [a, o] = e.points[(n + 1) % e.points.length];
-				t += r * o - a * i;
-			}
-			return Math.abs(t) / 2;
-		}(r), 1)} m²</span>
+          <span class="chip">${U(function(e) {
+			let t = (e.cutouts ?? []).reduce((e, t) => e + rn(t), 0);
+			return Math.max(0, rn(e.shape) - t);
+		}(e), 1)} m²</span>
         </div>
         <button class="danger small" @click=${() => this.removeArea(t)}>Delete</button>
       </div>
@@ -1401,7 +1470,7 @@ var $ = class extends L {
 			},
 			{
 				value: "circle",
-				label: "Circle"
+				label: "Circle / sector"
 			},
 			{
 				value: "polygon",
@@ -1415,37 +1484,95 @@ var $ = class extends L {
     .value=${e}
     @change=${(e) => t(e.target.value)}
   />`;
-		}(dn(e, t), (e) => this.setField([...n, "color"], e))}
+		}(tr(e, t), (e) => this.setField([...n, "color"], e))}
               ${e.color ? D`<button class="small" @click=${() => this.setField([...n, "color"], void 0)}>
                     Auto
                   </button>` : A}
             </div>`, "Used for the layout preview.")}
         </div>
-        ${r.type === "rect" ? D`
-              <div class="field-row">
-                ${Q("X (m)", Y(r.x, (e) => i("x", e ?? 0)))}
-                ${Q("Y (m)", Y(r.y, (e) => i("y", e ?? 0)))}
-              </div>
-              <div class="field-row">
-                ${Q("Width (m)", Y(r.width, (e) => i("width", e ?? 1), { min: 0 }))}
-                ${Q("Height (m)", Y(r.height, (e) => i("height", e ?? 1), { min: 0 }))}
-              </div>
-            ` : A}
-        ${r.type === "circle" ? D`
-              <div class="field-row">
-                ${Q("X (m)", Y(r.x, (e) => i("x", e ?? 0)))}
-                ${Q("Y (m)", Y(r.y, (e) => i("y", e ?? 0)))}
-              </div>
-              <div class="field-row">
-                ${Q("Radius (m)", Y(r.radius, (e) => i("radius", e ?? 1), { min: 0 }))}
-              </div>
-            ` : A}
-        ${r.type === "polygon" ? D`<label class="field">
-              <span class="label">Polygon points (one x, y pair per line, metres)</span>
-              <textarea
-                rows="5"
-                .value=${r.points.map(([e, t]) => `${e}, ${t}`).join("\n")}
-                @change=${(e) => i("points", function(e) {
+        ${this.renderShapeParams(r, [...n, "shape"])}
+      </div>
+      <div class="subsection">
+        <div class="sub-head">
+          <h4>Cutouts</h4>
+          <button class="small" @click=${() => this.addCutout(t)}>+ Add cutout</button>
+        </div>
+        ${i.length === 0 ? D`<p class="muted small">
+              Optional exclusion subshapes subtracted from the area, such as paths, sheds or beds.
+            </p>` : i.map((e, n) => this.renderCutout(t, n, e))}
+      </div>
+    </article>`;
+	}
+	renderCutout(e, t, n) {
+		let r = [
+			"areas",
+			e,
+			"cutouts",
+			t
+		];
+		return D`<div class="subcard">
+      <div class="subcard-head">
+        <strong>Cutout ${t + 1}</strong>
+        <button class="danger small" @click=${() => this.removeCutout(e, t)}>
+          Remove
+        </button>
+      </div>
+      <div class="area-fields">
+        <div class="field-row single">
+          ${Q("Shape", Z(n.type, [
+			{
+				value: "rect",
+				label: "Rectangle"
+			},
+			{
+				value: "circle",
+				label: "Circle / sector"
+			},
+			{
+				value: "polygon",
+				label: "Polygon"
+			}
+		], (n) => this.setCutoutShapeType(e, t, n)))}
+        </div>
+        ${this.renderShapeParams(n, r)}
+      </div>
+    </div>`;
+	}
+	renderShapeParams(e, t) {
+		let n = (e, n) => this.setField([...t, e], n);
+		return e.type === "rect" ? D`
+        <div class="field-row">
+          ${Q("X (m)", Y(e.x, (e) => n("x", e ?? 0)))}
+          ${Q("Y (m)", Y(e.y, (e) => n("y", e ?? 0)))}
+        </div>
+        <div class="field-row">
+          ${Q("Width (m)", Y(e.width, (e) => n("width", e ?? 1), { min: 0 }))}
+          ${Q("Height (m)", Y(e.height, (e) => n("height", e ?? 1), { min: 0 }))}
+        </div>
+      ` : e.type === "circle" ? D`
+        <div class="field-row">
+          ${Q("X (m)", Y(e.x, (e) => n("x", e ?? 0)))}
+          ${Q("Y (m)", Y(e.y, (e) => n("y", e ?? 0)))}
+        </div>
+        <div class="field-row">
+          ${Q("Radius (m)", Y(e.radius, (e) => n("radius", e ?? 1), { min: 0 }))}
+          ${Q("Sweep (°)", Y(e.sweep_deg ?? 360, (e) => n("sweep_deg", e ?? 360), {
+			min: 0,
+			max: 360
+		}))}
+        </div>
+        <div class="field-row">
+          ${Q("Azimuth (°)", Y(e.azimuth_deg ?? 0, (e) => n("azimuth_deg", e ?? 0), {
+			min: -360,
+			max: 720
+		}), "0° = north, increasing clockwise. 360° sweep is a full circle.")}
+        </div>
+      ` : D`<label class="field">
+      <span class="label">Polygon points (one x, y pair per line, metres)</span>
+      <textarea
+        rows="5"
+        .value=${e.points.map(([e, t]) => `${e}, ${t}`).join("\n")}
+        @change=${(e) => n("points", function(e) {
 			let t = [];
 			for (let n of e.split(/\n|;/)) {
 				let e = n.trim();
@@ -1457,18 +1584,16 @@ var $ = class extends L {
 			}
 			return t;
 		}(e.target.value))}
-              ></textarea>
-            </label>` : A}
-      </div>
-    </article>`;
+      ></textarea>
+    </label>`;
 	}
 	layoutBounds(e) {
 		let t = null;
-		for (let n of e.areas) t = an(t, rn(n.shape));
+		for (let n of e.areas) t = on(t, an(n.shape));
 		for (let n of e.zones) for (let e of n.emitters ?? []) {
 			if (!e.position) continue;
 			let [n, r] = e.position, i = .5;
-			e.type === "sector" ? i = e.radius ?? 1 : e.type === "rect" && (i = Math.max((e.width ?? 1) / 2, (e.length ?? 1) / 2)), t = an(t, {
+			e.type === "sector" ? i = e.radius ?? 1 : e.type === "rect" && (i = Math.max((e.width ?? 1) / 2, (e.length ?? 1) / 2)), t = on(t, {
 				minX: n - i,
 				minY: r - i,
 				maxX: n + i,
@@ -1490,11 +1615,21 @@ var $ = class extends L {
 				maxX: e.maxX + t,
 				maxY: e.maxY + t
 			};
-		}(t, Math.max(n, r) * .08 + .5), a = i.maxX - i.minX, o = i.maxY - i.minY, s = `${i.minX} ${i.minY} ${a} ${o}`, c = new Map(e.areas.map((e, t) => [e.id, dn(e, t)]));
+		}(t, Math.max(n, r) * .08 + .5), a = i.maxX - i.minX, o = i.maxY - i.minY, s = `${i.minX} ${i.minY} ${a} ${o}`, c = new Map(e.areas.map((e, t) => [e.id, tr(e, t)]));
 		return D`<svg viewBox=${s} preserveAspectRatio="xMidYMid meet" class="layout-svg">
       <defs>
         <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">
           <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#9e9e9e" stroke-width="0.02" opacity="0.35" />
+        </pattern>
+        <pattern
+          id="cutout-hatch"
+          width="0.4"
+          height="0.4"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect width="0.4" height="0.4" fill="var(--card-background-color, #fff)" />
+          <line x1="0" y1="0" x2="0" y2="0.4" stroke="#c62828" stroke-width="0.06" opacity="0.45" />
         </pattern>
       </defs>
       <rect
@@ -1504,30 +1639,41 @@ var $ = class extends L {
         height=${o}
         fill="url(#grid)"
       />
-      ${e.areas.map((e) => this.renderAreaSvg(e, c.get(e.id) ?? W[0]))}
+      ${e.areas.map((e) => this.renderAreaSvg(e, c.get(e.id) ?? G[0]))}
       ${e.zones.map((e) => (e.emitters ?? []).map((t) => this.renderEmitterSvg(t, e.name || e.id)))}
     </svg>`;
 	}
-	renderAreaSvg(e, t) {
-		let n = e.shape, r = `fill:${t};fill-opacity:0.22;stroke:${t};stroke-width:0.05;vector-effect:non-scaling-stroke`;
-		return n.type === "rect" ? O`<rect x=${n.x} y=${n.y} width=${n.width} height=${n.height} style=${r}>
-        <title>${e.name || e.id}</title>
-      </rect>` : n.type === "circle" ? O`<circle cx=${n.x} cy=${n.y} r=${n.radius} style=${r}>
-        <title>${e.name || e.id}</title>
-      </circle>` : O`<polygon points=${n.points.map(([e, t]) => `${e},${t}`).join(" ")} style=${r}>
-      <title>${e.name || e.id}</title>
+	renderShapeSvg(e, t, n) {
+		if (e.type === "rect") return O`<rect x=${e.x} y=${e.y} width=${e.width} height=${e.height} style=${t}>
+        <title>${n}</title>
+      </rect>`;
+		if (e.type === "circle") {
+			let r = e.sweep_deg ?? 360;
+			return r >= 359.999 ? O`<circle cx=${e.x} cy=${e.y} r=${e.radius} style=${t}>
+          <title>${n}</title>
+        </circle>` : O`<path
+        d=${sn(e.x, e.y, e.radius, r, e.azimuth_deg ?? 0)}
+        style=${t}
+      >
+        <title>${n}</title>
+      </path>`;
+		}
+		return O`<polygon points=${e.points.map(([e, t]) => `${e},${t}`).join(" ")} style=${t}>
+      <title>${n}</title>
     </polygon>`;
+	}
+	renderAreaSvg(e, t) {
+		let n = e.name || e.id, r = `fill:${t};fill-opacity:0.22;stroke:${t};stroke-width:0.05;vector-effect:non-scaling-stroke`, i = `fill:url(#cutout-hatch);stroke:${t};stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke`;
+		return O`<g>
+      ${this.renderShapeSvg(e.shape, r, n)}
+      ${(e.cutouts ?? []).map((e, t) => this.renderShapeSvg(e, i, `${n} · cutout ${t + 1}`))}
+    </g>`;
 	}
 	renderEmitterSvg(e, t) {
 		if (e.type === "drip" || !e.position) return A;
-		let [n, r] = e.position, i = `${t} · ${e.type} · ${H(e.flow_lpm, 2)} L/min`, a = "fill:#1565c0;fill-opacity:0.28;stroke:#0d47a1;stroke-width:0.035;vector-effect:non-scaling-stroke";
+		let [n, r] = e.position, i = `${t} · ${e.type} · ${U(e.flow_lpm, 2)} L/min`, a = "fill:#1565c0;fill-opacity:0.28;stroke:#0d47a1;stroke-width:0.035;vector-effect:non-scaling-stroke";
 		if (e.type === "sector") return O`<path
-        d=${function(e, t, n, r, i) {
-			let a = Math.max(0, Math.min(360, r));
-			if (a >= 359.999) return `M ${e - n} ${t} A ${n} ${n} 0 1 0 ${e + n} ${t} A ${n} ${n} 0 1 0 ${e - n} ${t} Z`;
-			let o = (i - a / 2) * Math.PI / 180, s = (i + a / 2) * Math.PI / 180, c = e + n * Math.sin(o), l = t - n * Math.cos(o), u = e + n * Math.sin(s), d = t - n * Math.cos(s);
-			return `M ${e} ${t} L ${c} ${l} A ${n} ${n} 0 ${+(a > 180)} 1 ${u} ${d} Z`;
-		}(n, r, e.radius ?? 1, e.sweep_deg ?? 360, e.azimuth_deg ?? 0)}
+        d=${sn(n, r, e.radius ?? 1, e.sweep_deg ?? 360, e.azimuth_deg ?? 0)}
         style=${a}
       >
         <title>${i}</title>
@@ -1609,13 +1755,13 @@ var $ = class extends L {
     `;
 	}
 	renderSequence(e, t) {
-		let n = B(e.root);
+		let n = V(e.root);
 		return D`<article class="card">
       <div class="card-head">
         <div class="card-title">
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
-          <span class="chip">Total ${V(n)}</span>
+          <span class="chip">Total ${H(n)}</span>
         </div>
         <div class="row">
           <button class="small" @click=${() => this.previewSequence(t)}>Preview</button>
@@ -1680,7 +1826,7 @@ var $ = class extends L {
 			value: "parallel",
 			label: "Parallel — at the same time"
 		}], (e) => this.setField([...s, "kind"], e))}
-        <span class="chip">${V(B(o))}</span>
+        <span class="chip">${H(V(o))}</span>
         <div class="spacer"></div>
         ${i ? D`<button class="danger small" @click=${() => this.removeStep(e, n)}>
               Remove group
@@ -1762,7 +1908,7 @@ var $ = class extends L {
         ${Q("Sequence", Z(e.sequence_id, o, (e) => this.setField([...r, "sequence_id"], e)))}
         <div class="field">
           <span class="label">State</span>
-          ${nr(e.enabled !== !1, (e) => this.setField([...r, "enabled"], e), "Enabled")}
+          ${or(e.enabled !== !1, (e) => this.setField([...r, "enabled"], e), "Enabled")}
         </div>
         <div class="field">
           <span class="label">Anchor</span>
@@ -1819,13 +1965,13 @@ var $ = class extends L {
           <div class="field">
             <span class="label">Months ${e.months === void 0 ? "(all year)" : ""}</span>
             <div class="check-grid">
-              ${sn.map((n, r) => {
+              ${ln.map((n, r) => {
 			let i = r + 1;
 			return D`<label class="check compact">
                   <input
                     type="checkbox"
                     .checked=${e.months === void 0 || e.months.includes(i)}
-                    @change=${() => this.toggleScheduleValue(t, "months", i, ln)}
+                    @change=${() => this.toggleScheduleValue(t, "months", i, dn)}
                   />
                   <span>${n}</span>
                 </label>`;
@@ -1835,11 +1981,11 @@ var $ = class extends L {
           <div class="field">
             <span class="label">Weekdays ${e.weekdays === void 0 ? "(every day)" : ""}</span>
             <div class="check-grid">
-              ${cn.map((n, r) => D`<label class="check compact">
+              ${un.map((n, r) => D`<label class="check compact">
                   <input
                     type="checkbox"
                     .checked=${e.weekdays === void 0 || e.weekdays.includes(r)}
-                    @change=${() => this.toggleScheduleValue(t, "weekdays", r, un)}
+                    @change=${() => this.toggleScheduleValue(t, "weekdays", r, er)}
                   />
                   <span>${n}</span>
                 </label>`)}
@@ -1895,8 +2041,8 @@ var $ = class extends L {
       </div>
 
       ${t.length === 0 ? D`<div class="card empty">
-            No hydraulic nodes yet. Add a source (and optionally pump, manifold, reservoir) to model supply
-            limits.
+            No hydraulic nodes yet. Add a water source (mains, rainwater tank or reservoir), and optionally a
+            pump or manifold, to model supply limits.
           </div>` : D`<div class="card">
             <h3>Network schematic</h3>
             <p class="muted small">
@@ -1927,17 +2073,17 @@ var $ = class extends L {
         <div class="card-title">
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
-          <span class="kind-badge" style="background:${er[e.kind] ?? "#607d8b"}">
-            ${G[e.kind] ?? e.kind}
+          <span class="kind-badge" style="background:${nr[e.kind] ?? "#607d8b"}">
+            ${K[e.kind] ?? e.kind}
           </span>
         </div>
         <button class="danger small" @click=${() => this.removeNode(t)}>Delete</button>
       </div>
       <div class="grid">
         ${Q("Name", J(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Main intake" }))}
-        ${Q("Kind", Z(e.kind, Object.keys(G).map((e) => ({
+        ${Q("Kind", Z(e.kind, Object.keys(K).map((e) => ({
 			value: e,
-			label: G[e]
+			label: K[e]
 		})), (e) => this.setField([...n, "kind"], e)))}
         ${Q("Max flow (L/min)", Y(e.max_flow_lpm, (e) => this.setField([...n, "max_flow_lpm"], e), {
 			min: 0,
@@ -1951,7 +2097,7 @@ var $ = class extends L {
 			min: 0,
 			placeholder: "Optional"
 		})) : A}
-        ${e.kind === "reservoir" ? Q("Volume (L)", Y(e.volume_l, (e) => this.setField([...n, "volume_l"], e), {
+        ${rr.has(e.kind) ? Q("Volume (L)", Y(e.volume_l, (e) => this.setField([...n, "volume_l"], e), {
 			min: 0,
 			placeholder: "Optional"
 		})) : A}
@@ -2030,14 +2176,14 @@ var $ = class extends L {
             fill="#78909c"
           />
           ${e.max_flow_lpm === void 0 ? A : O`<text x=${s} y=${c - 8} text-anchor="middle" class="svg-label">
-                ${H(e.max_flow_lpm, 1)} L/min
+                ${U(e.max_flow_lpm, 1)} L/min
               </text>`}
         </g>`;
 		})}
       ${t.map((e) => {
 			let t = d.get(e.id);
 			if (!t) return A;
-			let n = er[e.kind] ?? "#607d8b";
+			let n = nr[e.kind] ?? "#607d8b";
 			return O`<g>
           <rect
             x=${t.x}
@@ -2061,7 +2207,7 @@ var $ = class extends L {
             text-anchor="middle"
             class="svg-node-sub"
           >
-            ${e.kind}${e.max_flow_lpm === void 0 ? "" : ` · ${H(e.max_flow_lpm, 1)} L/min`}
+            ${e.kind}${e.max_flow_lpm === void 0 ? "" : ` · ${U(e.max_flow_lpm, 1)} L/min`}
           </text>
           <title>${ee.get(e.id)?.id ?? e.id}</title>
         </g>`;
@@ -2143,11 +2289,11 @@ var $ = class extends L {
       <div class="stat-grid">
         <div class="stat">
           <span class="muted small">Total duration</span>
-          <strong>${V(e.total_duration_s)}</strong>
+          <strong>${H(e.total_duration_s)}</strong>
         </div>
         <div class="stat">
           <span class="muted small">Scale factor</span>
-          <strong>×${H(e.scale, 3)}</strong>
+          <strong>×${U(e.scale, 3)}</strong>
         </div>
         <div class="stat">
           <span class="muted small">Activations</span>
@@ -2186,7 +2332,7 @@ var $ = class extends L {
             <div class="gantt-label muted small">Zone</div>
             <div class="gantt-track axis">
               ${i.map((t) => D`<span class="tick" style="left:${t * 100}%">
-                    ${V(e.total_duration_s * t)}
+                    ${H(e.total_duration_s * t)}
                   </span>`)}
             </div>
           </div>
@@ -2194,11 +2340,11 @@ var $ = class extends L {
               <div class="gantt-label">${r.name}</div>
               <div class="gantt-track">
                 ${r.leaves.map((n) => {
-			let i = n.start_s / t * 100, a = Math.max(n.duration_s / t * 100, .8), o = n.duration_s >= e.total_duration_s * .12 ? V(n.duration_s) : "";
+			let i = n.start_s / t * 100, a = Math.max(n.duration_s / t * 100, .8), o = n.duration_s >= e.total_duration_s * .12 ? H(n.duration_s) : "";
 			return D`<div
                     class="gantt-bar"
                     style="left:${i}%;width:${a}%"
-                    title="${r.name}: ${V(n.start_s)} → ${V(n.end_s)} (${V(n.duration_s)})"
+                    title="${r.name}: ${H(n.start_s)} → ${H(n.end_s)} (${H(n.duration_s)})"
                   >
                     ${o}
                   </div>`;
@@ -2224,10 +2370,10 @@ var $ = class extends L {
             <tbody>
               ${Object.entries(e.zone_metrics).map(([t, n]) => D`<tr>
                 <td>${((e) => a.zones.find((t) => t.id === e)?.name || e)(t)}</td>
-                <td>${V(e.zone_totals[t] ?? 0)}</td>
-                <td>${H(n.flow_lpm, 2)}</td>
-                <td>${H(n.area_m2, 1)}</td>
-                <td>${H(n.precip_mm_h, 2)}</td>
+                <td>${H(e.zone_totals[t] ?? 0)}</td>
+                <td>${U(n.flow_lpm, 2)}</td>
+                <td>${U(n.area_m2, 1)}</td>
+                <td>${U(n.precip_mm_h, 2)}</td>
               </tr>`)}
             </tbody>
           </table>
@@ -2236,7 +2382,7 @@ var $ = class extends L {
     `;
 	}
 };
-U = $, U.properties = {
+W = $, W.properties = {
 	hass: { attribute: !1 },
 	config: { state: !0 },
 	loading: { state: !0 },
@@ -2254,7 +2400,7 @@ U = $, U.properties = {
 	previewDurationMin: { state: !0 },
 	previewLoading: { state: !0 },
 	previewError: { state: !0 }
-}, U.styles = e`
+}, W.styles = e`
     :host {
       display: block;
       min-height: 100vh;
@@ -2515,6 +2661,10 @@ U = $, U.properties = {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
       align-items: start;
+    }
+
+    .field-row.single {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .field {

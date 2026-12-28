@@ -98,7 +98,8 @@ export function areaSize(shape: AreaShape): number {
     return Math.max(0, shape.width) * Math.max(0, shape.height);
   }
   if (shape.type === "circle") {
-    return Math.PI * shape.radius * shape.radius;
+    const sweep = Math.max(0, Math.min(360, shape.sweep_deg ?? 360));
+    return Math.PI * shape.radius * shape.radius * (sweep / 360);
   }
   let total = 0;
   for (let index = 0; index < shape.points.length; index += 1) {
@@ -107,6 +108,21 @@ export function areaSize(shape: AreaShape): number {
     total += x1 * y2 - x2 * y1;
   }
   return Math.abs(total) / 2;
+}
+
+export function areaNetSize(area: Area): number {
+  const cutoutArea = (area.cutouts ?? []).reduce((total, shape) => total + areaSize(shape), 0);
+  return Math.max(0, areaSize(area.shape) - cutoutArea);
+}
+
+export function newShape(type: string): AreaShape {
+  if (type === "circle") {
+    return { type: "circle", x: 0, y: 0, radius: 3, sweep_deg: 360, azimuth_deg: 0 };
+  }
+  if (type === "polygon") {
+    return { type: "polygon", points: [[0, 0], [5, 0], [5, 5], [0, 5]] };
+  }
+  return { type: "rect", x: 0, y: 0, width: 5, height: 5 };
 }
 
 export function stepDuration(node: Step): number {
@@ -188,6 +204,7 @@ export function newArea(config: Config): Area {
     id,
     name: `Area ${config.areas.length + 1}`,
     shape: { type: "rect", x: 0, y: 0, width: 5, height: 5 },
+    cutouts: [],
   };
 }
 

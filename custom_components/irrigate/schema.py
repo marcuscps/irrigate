@@ -6,7 +6,7 @@ normalisation rules can be unit tested in isolation.
 
 import math
 import re
-from typing import Any
+from typing import Any, NoReturn
 
 import probatio
 
@@ -58,7 +58,7 @@ def empty_config() -> dict[str, Any]:
     }
 
 
-def _fail(path: list[str], message: str) -> None:
+def _fail(path: list[str], message: str) -> NoReturn:
     raise probatio.Invalid(message, path=path)
 
 
@@ -305,23 +305,19 @@ def _color(obj: dict[str, Any], key: str, path: list[str]) -> str | None:
     return value.lower()
 
 
-def _normalize_area(value: Any, path: list[str]) -> dict[str, Any]:
-    obj = _object(value, path)
-    _check_keys(obj, {"id", "name", "color", "shape", "target_mm_per_day"}, path)
-    area_id = _id(obj, "id", path)
-    name = _string(obj, "name", path, default=area_id)
-    shape_obj = _object(obj.get("shape"), [*path, "shape"])
+def _normalize_shape(value: Any, path: list[str]) -> dict[str, Any]:
+    shape_obj = _object(value, path)
     shape_type = shape_obj.get("type")
     if shape_type == "rect":
-        _check_keys(shape_obj, {"type", "x", "y", "width", "height"}, [*path, "shape"])
-        shape = {
+        _check_keys(shape_obj, {"type", "x", "y", "width", "height"}, path)
+        return {
             "type": "rect",
-            "x": _number(shape_obj, "x", [*path, "shape"], default=0),
-            "y": _number(shape_obj, "y", [*path, "shape"], default=0),
+            "x": _number(shape_obj, "x", path, default=0),
+            "y": _number(shape_obj, "y", path, default=0),
             "width": _number(
                 shape_obj,
                 "width",
-                [*path, "shape"],
+                path,
                 required=True,
                 exclusive_minimum=0,
                 maximum=10000,
@@ -329,47 +325,75 @@ def _normalize_area(value: Any, path: list[str]) -> dict[str, Any]:
             "height": _number(
                 shape_obj,
                 "height",
-                [*path, "shape"],
+                path,
                 required=True,
                 exclusive_minimum=0,
                 maximum=10000,
             ),
         }
-    elif shape_type == "circle":
-        _check_keys(shape_obj, {"type", "x", "y", "radius"}, [*path, "shape"])
-        shape = {
+    if shape_type == "circle":
+        _check_keys(
+            shape_obj,
+            {"type", "x", "y", "radius", "sweep_deg", "azimuth_deg"},
+            path,
+        )
+        return {
             "type": "circle",
-            "x": _number(shape_obj, "x", [*path, "shape"], default=0),
-            "y": _number(shape_obj, "y", [*path, "shape"], default=0),
+            "x": _number(shape_obj, "x", path, default=0),
+            "y": _number(shape_obj, "y", path, default=0),
             "radius": _number(
                 shape_obj,
                 "radius",
-                [*path, "shape"],
+                path,
                 required=True,
                 exclusive_minimum=0,
                 maximum=1000,
             ),
+            "sweep_deg": _number(
+                shape_obj,
+                "sweep_deg",
+                path,
+                default=360,
+                exclusive_minimum=0,
+                maximum=360,
+            ),
+            "azimuth_deg": _number(
+                shape_obj, "azimuth_deg", path, default=0, minimum=-360, maximum=720
+            ),
         }
-    elif shape_type == "polygon":
-        _check_keys(shape_obj, {"type", "points"}, [*path, "shape"])
+    if shape_type == "polygon":
+        _check_keys(shape_obj, {"type", "points"}, path)
         points_raw = shape_obj.get("points")
         if not isinstance(points_raw, list) or len(points_raw) < 3:
-            _fail([*path, "shape", "points"], "must contain at least 3 points")
-        shape = {
+            _fail([*path, "points"], "must contain at least 3 points")
+        return {
             "type": "polygon",
             "points": [
-                _point(point, [*path, "shape", "points", str(index)])
+                _point(point, [*path, "points", str(index)])
                 for index, point in enumerate(points_raw)
             ],
         }
-    else:
-        _fail([*path, "shape", "type"], "must be 'rect', 'circle' or 'polygon'")
+    _fail([*path, "type"], "must be 'rect', 'circle' or 'polygon'")
 
+
+def _normalize_area(value: Any, path: list[str]) -> dict[str, Any]:
+    obj = _object(value, path)
+    _check_keys(
+        obj, {"id", "name", "color", "shape", "cutouts", "target_mm_per_day"}, path
+    )
+    area_id = _id(obj, "id", path)
+    name = _string(obj, "name", path, default=area_id)
+    shape = _normalize_shape(obj.get("shape"), [*path, "shape"])
+    cutouts = [
+        _normalize_shape(cutout, [*path, "cutouts", str(index)])
+        for index, cutout in enumerate(_list(obj.get("cutouts"), [*path, "cutouts"]))
+    ]
     return {
         "id": area_id,
         "name": name,
         "color": _color(obj, "color", path),
         "shape": shape,
+        "cutouts": cutouts,
         "target_mm_per_day": _number(
             obj, "target_mm_per_day", path, exclusive_minimum=0, maximum=1000
         ),
@@ -643,10 +667,10 @@ def _normalize_hydraulics(value: Any, path: list[str]) -> dict[str, Any]:
         )
         node_id = _id(node, "id", node_path)
         kind = node.get("kind")
-        if kind not in ("source", "reservoir", "pump", "manifold"):
+        if kind not in ("source", "rainwater", "reservoir", "pump", "manifold"):
             _fail(
                 [*node_path, "kind"],
-                "must be 'source', 'reservoir', 'pump' or 'manifold'",
+                "must be 'source', 'rainwater', 'reservoir', 'pump' or 'manifold'",
             )
         nodes.append(
             {

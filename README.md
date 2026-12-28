@@ -82,8 +82,11 @@ The normalized document contains these top-level sections:
   `flow_lpm` and optional `area_id`. If emitters are present, the sum of their
   flows is used for the zone and an explicit `flow_lpm` must match it.
 - `areas` — `id`, `name`, optional `color` (hex, used in the layout preview),
-  shape (`rect`, `circle` or `polygon`) and optional `target_mm_per_day`. Used
-  for layout drawing and precipitation metrics.
+  shape (`rect`, `circle` or `polygon`), optional `cutouts` (a list of subshapes
+  excluded from the area) and optional `target_mm_per_day`. A `circle` shape
+  also accepts `sweep_deg` (default 360, full circle) and `azimuth_deg`
+  (default 0, north, clockwise) to define a sector. Areas are used for layout
+  drawing and precipitation metrics.
 - `controllers` — `id`, `name`, optional `master_valve`, `supply_node`,
   `preamble_s`, `postamble_s`, `inter_zone_delay_s` and
   `max_parallel_zones`.
@@ -97,11 +100,12 @@ The normalized document contains these top-level sections:
   (1–12 or `jan`–`dec`), `weekdays` (0–6 or `mon`–`sun`), `anchor`
   (`start` or `finish`) and `runtime` (`fixed`, `scale` with `factor`, or
   `duration` with `duration_s`).
-- `hydraulics` — `nodes` (`source`, `reservoir`, `pump` or `manifold`, with
-  optional `max_flow_lpm`, `pressure_bar`, `max_pressure_bar`, `volume_l`)
-  and directed `edges` (`from`, `to`, optional `max_flow_lpm`, `length_m`,
-  `diameter_mm`). The network must be acyclic and each node may have at most
-  one incoming edge.
+- `hydraulics` — `nodes` (`source`, `rainwater`, `reservoir`, `pump` or
+  `manifold`, with optional `max_flow_lpm`, `pressure_bar`, `max_pressure_bar`,
+  `volume_l`) and directed `edges` (`from`, `to`, optional `max_flow_lpm`,
+  `length_m`, `diameter_mm`). Rainwater tanks and reservoirs are storage nodes
+  with an optional volume. The network must be acyclic and each node may have
+  at most one incoming edge.
 
 ## Panel and WebSocket API
 

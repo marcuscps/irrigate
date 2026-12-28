@@ -17,11 +17,38 @@ export function shapeBounds(shape: AreaShape): Bounds {
     };
   }
   if (shape.type === "circle") {
+    const sweep = Math.max(0, Math.min(360, shape.sweep_deg ?? 360));
+    if (sweep >= 359.999) {
+      return {
+        minX: shape.x - shape.radius,
+        minY: shape.y - shape.radius,
+        maxX: shape.x + shape.radius,
+        maxY: shape.y + shape.radius,
+      };
+    }
+    const az = shape.azimuth_deg ?? 0;
+    const start = az - sweep / 2;
+    const pointAt = (angleDeg: number): [number, number] => {
+      const radians = (angleDeg * Math.PI) / 180;
+      return [
+        shape.x + shape.radius * Math.sin(radians),
+        shape.y - shape.radius * Math.cos(radians),
+      ];
+    };
+    const points: [number, number][] = [[shape.x, shape.y], pointAt(start), pointAt(start + sweep)];
+    for (const cardinal of [0, 90, 180, 270]) {
+      const offset = (((cardinal - start) % 360) + 360) % 360;
+      if (offset <= sweep) {
+        points.push(pointAt(cardinal));
+      }
+    }
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
     return {
-      minX: shape.x - shape.radius,
-      minY: shape.y - shape.radius,
-      maxX: shape.x + shape.radius,
-      maxY: shape.y + shape.radius,
+      minX: Math.min(...xs),
+      minY: Math.min(...ys),
+      maxX: Math.max(...xs),
+      maxY: Math.max(...ys),
     };
   }
   const xs = shape.points.map(([x]) => x);

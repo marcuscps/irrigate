@@ -40,6 +40,8 @@ export interface CircleShape {
   x: number;
   y: number;
   radius: number;
+  sweep_deg?: number;
+  azimuth_deg?: number;
 }
 
 export interface PolygonShape {
@@ -54,6 +56,7 @@ export interface Area {
   name?: string;
   color?: string;
   shape: AreaShape;
+  cutouts?: AreaShape[];
   target_mm_per_day?: number;
 }
 
@@ -108,7 +111,7 @@ export interface Schedule {
   runtime?: RuntimePolicy;
 }
 
-export type HydraulicKind = "source" | "reservoir" | "pump" | "manifold";
+export type HydraulicKind = "source" | "rainwater" | "reservoir" | "pump" | "manifold";
 
 export interface HydraulicNode {
   id: string;
