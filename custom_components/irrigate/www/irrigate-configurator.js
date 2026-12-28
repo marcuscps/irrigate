@@ -747,14 +747,14 @@ function nr(e, t) {
 function rr(e) {
 	if (e.type === "rect") {
 		let t = e.rotation_deg ?? 0, n = t ? `, ${U(t, 1)}°` : "";
-		return `${U(e.width, 2)} × ${U(e.height, 2)} m @ ${U(e.x, 2)}, ${U(e.y, 2)}${n}`;
+		return `${U(e.width, 2)} × ${U(e.height, 2)} m @ (${U(e.x, 2)}, ${U(e.y, 2)})${n}`;
 	}
 	if (e.type === "circle") {
 		let t = e.sweep_deg ?? 360, n = e.azimuth_deg ?? 0;
-		return `${t >= 359.999 ? `R ${U(e.radius, 2)} m` : `${U(t, 1)}° @ ${U(n, 1)}° · R ${U(e.radius, 2)} m`} @ ${U(e.x, 2)}, ${U(e.y, 2)}`;
+		return `${t >= 359.999 ? `R ${U(e.radius, 2)} m` : `${U(t, 1)}° @ ${U(n, 1)}° · R ${U(e.radius, 2)} m`} @ (${U(e.x, 2)}, ${U(e.y, 2)})`;
 	}
 	let t = e.points.map(([e]) => e), n = e.points.map(([, e]) => e), r = Math.min(...t), i = Math.min(...n), a = Math.max(...t) - r, o = Math.max(...n) - i;
-	return `${e.points.length} pts · ${U(a, 2)} × ${U(o, 2)} m @ ${U(r, 2)}, ${U(i, 2)}`;
+	return `${e.points.length} pts · ${U(a, 2)} × ${U(o, 2)} m @ (${U(r, 2)}, ${U(i, 2)})`;
 }
 function ir(e) {
 	return e.type === "rect" ? O`<svg
@@ -1573,7 +1573,7 @@ var $ = class extends L {
 			"emitters",
 			n
 		], s = `emitter:${a.id}:${n}`, c = function(e, t) {
-			let n = [], r = t.position ? ` @ ${U(t.position[0], 2)}, ${U(t.position[1], 2)}` : "";
+			let n = [], r = t.position ? ` @ (${U(t.position[0], 2)}, ${U(t.position[1], 2)})` : "";
 			if (t.type === "sector") {
 				let e = t.sweep_deg ?? 360, i = t.azimuth_deg ?? 0, a = e >= 359.999 ? `R ${U(t.radius ?? 1, 2)} m` : `${U(e, 1)}° @ ${U(i, 1)}° · R ${U(t.radius ?? 1, 2)} m`;
 				n.push(`${a}${r}`);

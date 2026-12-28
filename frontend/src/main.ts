@@ -76,7 +76,7 @@ function shapeSummary(shape: AreaShape): string {
   if (shape.type === "rect") {
     const rotation = shape.rotation_deg ?? 0;
     const rotationText = rotation ? `, ${formatNumber(rotation, 1)}°` : "";
-    return `${formatNumber(shape.width, 2)} × ${formatNumber(shape.height, 2)} m @ ${formatNumber(shape.x, 2)}, ${formatNumber(shape.y, 2)}${rotationText}`;
+    return `${formatNumber(shape.width, 2)} × ${formatNumber(shape.height, 2)} m @ (${formatNumber(shape.x, 2)}, ${formatNumber(shape.y, 2)})${rotationText}`;
   }
   if (shape.type === "circle") {
     const sweep = shape.sweep_deg ?? 360;
@@ -85,7 +85,7 @@ function shapeSummary(shape: AreaShape): string {
       sweep >= 359.999
         ? `R ${formatNumber(shape.radius, 2)} m`
         : `${formatNumber(sweep, 1)}° @ ${formatNumber(azimuth, 1)}° · R ${formatNumber(shape.radius, 2)} m`;
-    return `${shapeText} @ ${formatNumber(shape.x, 2)}, ${formatNumber(shape.y, 2)}`;
+    return `${shapeText} @ (${formatNumber(shape.x, 2)}, ${formatNumber(shape.y, 2)})`;
   }
   const xs = shape.points.map(([x]) => x);
   const ys = shape.points.map(([, y]) => y);
@@ -93,7 +93,7 @@ function shapeSummary(shape: AreaShape): string {
   const minY = Math.min(...ys);
   const width = Math.max(...xs) - minX;
   const height = Math.max(...ys) - minY;
-  return `${shape.points.length} pts · ${formatNumber(width, 2)} × ${formatNumber(height, 2)} m @ ${formatNumber(minX, 2)}, ${formatNumber(minY, 2)}`;
+  return `${shape.points.length} pts · ${formatNumber(width, 2)} × ${formatNumber(height, 2)} m @ (${formatNumber(minX, 2)}, ${formatNumber(minY, 2)})`;
 }
 
 function shapeSummaryIcon(shape: AreaShape): TemplateResult {
@@ -231,7 +231,7 @@ function emitterSummaryIcon(emitter: Emitter): TemplateResult {
 function emitterSummary(config: Config, emitter: Emitter): string {
   const parts: string[] = [];
   const position = emitter.position
-    ? ` @ ${formatNumber(emitter.position[0], 2)}, ${formatNumber(emitter.position[1], 2)}`
+    ? ` @ (${formatNumber(emitter.position[0], 2)}, ${formatNumber(emitter.position[1], 2)})`
     : "";
   if (emitter.type === "sector") {
     const sweep = emitter.sweep_deg ?? 360;
