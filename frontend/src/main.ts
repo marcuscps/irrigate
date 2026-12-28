@@ -39,6 +39,7 @@ import type {
   GroupStep,
   GetConfigResponse,
   HydraulicEdge,
+  HydraulicKind,
   HydraulicNode,
   PlanLeaf,
   SaveConfigResponse,
@@ -329,18 +330,22 @@ function scheduleSummary(config: Config, schedule: Schedule): string {
   return parts.join(" · ");
 }
 
+function isSetNumber(value: number | undefined | null): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
 function nodeSummary(node: HydraulicNode): string {
   const parts: string[] = [];
-  if (node.max_flow_lpm !== undefined) {
+  if (isSetNumber(node.max_flow_lpm)) {
     parts.push(`Max ${formatNumber(node.max_flow_lpm, 2)} L/min`);
   }
-  if (node.pressure_bar !== undefined) {
+  if (isSetNumber(node.pressure_bar)) {
     parts.push(`${formatNumber(node.pressure_bar, 2)} bar`);
   }
-  if (node.max_pressure_bar !== undefined) {
+  if (isSetNumber(node.max_pressure_bar)) {
     parts.push(`Max ${formatNumber(node.max_pressure_bar, 2)} bar`);
   }
-  if (node.volume_l !== undefined) {
+  if (isSetNumber(node.volume_l)) {
     parts.push(`${formatNumber(node.volume_l, 1)} L`);
   }
   return parts.length > 0 ? parts.join(" · ") : "No limits configured";
@@ -348,13 +353,13 @@ function nodeSummary(node: HydraulicNode): string {
 
 function edgeSummary(edge: HydraulicEdge): string {
   const parts: string[] = [];
-  if (edge.max_flow_lpm !== undefined) {
+  if (isSetNumber(edge.max_flow_lpm)) {
     parts.push(`Max ${formatNumber(edge.max_flow_lpm, 2)} L/min`);
   }
-  if (edge.length_m !== undefined) {
+  if (isSetNumber(edge.length_m)) {
     parts.push(`${formatNumber(edge.length_m, 1)} m`);
   }
-  if (edge.diameter_mm !== undefined) {
+  if (isSetNumber(edge.diameter_mm)) {
     parts.push(`${formatNumber(edge.diameter_mm, 1)} mm`);
   }
   return parts.length > 0 ? parts.join(" · ") : "No limits configured";
@@ -377,6 +382,218 @@ const KIND_LABELS: Record<string, string> = {
 };
 
 const STORAGE_KINDS = new Set(["rainwater", "reservoir"]);
+
+const HYDRAULIC_KINDS: HydraulicKind[] = [
+  "source",
+  "rainwater",
+  "reservoir",
+  "pump",
+  "manifold",
+];
+
+const NODE_HEIGHT = 54;
+const NODE_MIN_WIDTH = 142;
+const NODE_MAX_WIDTH = 236;
+const NODE_GAP_X = 72;
+const NODE_GAP_Y = 22;
+const NODE_PAD = 26;
+const NODE_TEXT_LEFT = 44;
+const NODE_TEXT_RIGHT = 24;
+
+function hydraulicKindIcon(kind: HydraulicKind): TemplateResult {
+  switch (kind) {
+    case "source":
+      return svg`<path d="M8 2c2.2 2.8 4.1 4.9 4.1 7.1a4.1 4.1 0 0 1-8.2 0C3.9 6.9 5.8 4.8 8 2z" />`;
+    case "rainwater":
+      return svg`<path d="M4.7 9.2a2.4 2.4 0 0 1-.2-4.8 3.4 3.4 0 0 1 6.4-.7 2.8 2.8 0 0 1 0 5.5z" />
+        <path d="M5.3 11.2 4.6 12.7M8 11.2l-.7 1.5M10.7 11.2l-.7 1.5" />`;
+    case "reservoir":
+      return svg`<ellipse cx="8" cy="4.2" rx="5.3" ry="1.9" />
+        <path d="M2.7 4.2v7c0 1 2.4 1.9 5.3 1.9s5.3-.9 5.3-1.9v-7" />`;
+    case "pump":
+      return svg`<circle cx="8" cy="8" r="5.6" />
+        <path d="M6.7 5.5 10.4 8l-3.7 2.5z" fill="currentColor" stroke="none" />`;
+    case "manifold":
+    default:
+      return svg`<path d="M2.2 8h4M6.2 8 10.5 4.4M6.2 8l4.3 3.6" />
+        <circle cx="2.2" cy="8" r="1.2" />
+        <circle cx="11.8" cy="3.8" r="1.2" />
+        <circle cx="11.8" cy="12.2" r="1.2" />`;
+  }
+}
+
+function hydraulicNodeShape(
+  kind: HydraulicKind,
+  width: number,
+  height: number,
+  color: string,
+): TemplateResult {
+  if (kind === "rainwater") {
+    return svg`<rect width=${width} height=${height} rx=${height / 2} fill=${color} />`;
+  }
+  if (kind === "reservoir") {
+    return svg`<path d="M 12 0 H ${width - 12} C ${width - 2} 0 ${width} ${height * 0.28} ${width} ${height / 2} C ${width} ${height * 0.72} ${width - 2} ${height} ${width - 12} ${height} H 12 C 2 ${height} 0 ${height * 0.72} 0 ${height / 2} C 0 ${height * 0.28} 2 0 12 0 Z" fill=${color} />`;
+  }
+  if (kind === "pump") {
+    const c = 13;
+    return svg`<path d="M ${c} 0 H ${width - c} L ${width} ${c} V ${height - c} L ${width - c} ${height} H ${c} L 0 ${height - c} V ${c} Z" fill=${color} />`;
+  }
+  if (kind === "manifold") {
+    const p = 15;
+    return svg`<path d="M ${p} 0 H ${width - p} L ${width} ${height / 2} L ${width - p} ${height} H ${p} L 0 ${height / 2} Z" fill=${color} />`;
+  }
+  const nose = 14;
+  return svg`<path d="M 12 0 H ${width - nose} L ${width} ${height / 2} L ${width - nose} ${height} H 12 Q 0 ${height} 0 ${height - 12} V 12 Q 0 0 12 0 Z" fill=${color} />`;
+}
+
+function hydraulicNodeDisplay(node: HydraulicNode): {
+  title: string;
+  subtitle: string;
+  width: number;
+} {
+  const title = node.name || node.id;
+  const detailParts = [KIND_LABELS[node.kind] ?? node.kind];
+  if (isSetNumber(node.max_flow_lpm)) {
+    detailParts.push(`${formatNumber(node.max_flow_lpm, 1)} L/min`);
+  } else if (isSetNumber(node.volume_l)) {
+    detailParts.push(`${formatNumber(node.volume_l, 0)} L`);
+  }
+  const subtitle = detailParts.join(" · ");
+  const width = Math.max(
+    NODE_MIN_WIDTH,
+    Math.min(
+      NODE_MAX_WIDTH,
+      Math.ceil(Math.max(title.length * 6.9, subtitle.length * 5.7)) +
+        NODE_TEXT_LEFT +
+        NODE_TEXT_RIGHT,
+    ),
+  );
+  return { title, subtitle, width };
+}
+
+function clipSvgText(text: string, maxWidth: number, charWidth: number): string {
+  const maxChars = Math.max(3, Math.floor(maxWidth / charWidth));
+  return text.length > maxChars ? `${text.slice(0, maxChars - 1)}…` : text;
+}
+
+interface HydraulicNodeBox {
+  node: HydraulicNode;
+  x: number;
+  y: number;
+  width: number;
+  title: string;
+  subtitle: string;
+}
+
+function layoutHydraulicNodes(
+  nodes: HydraulicNode[],
+  edges: HydraulicEdge[],
+): { width: number; height: number; boxes: Map<string, HydraulicNodeBox> } {
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const childIds = new Map<string, string[]>();
+  const incoming = new Set<string>();
+  for (const node of nodes) {
+    childIds.set(node.id, []);
+  }
+  for (const edge of edges) {
+    if (!nodeById.has(edge.from) || !nodeById.has(edge.to)) {
+      continue;
+    }
+    childIds.get(edge.from)!.push(edge.to);
+    incoming.add(edge.to);
+  }
+
+  const roots = nodes.filter((node) => !incoming.has(node.id)).map((node) => node.id);
+  const depth = new Map<string, number>();
+  const visit = (id: string, level: number): void => {
+    if (depth.has(id)) {
+      return;
+    }
+    depth.set(id, level);
+    for (const child of childIds.get(id) ?? []) {
+      visit(child, level + 1);
+    }
+  };
+  for (const root of roots) {
+    visit(root, 0);
+  }
+  for (const node of nodes) {
+    if (!depth.has(node.id)) {
+      roots.push(node.id);
+      visit(node.id, 0);
+    }
+  }
+
+  const maxDepth = Math.max(0, ...depth.values());
+  const columns: string[][] = Array.from({ length: maxDepth + 1 }, () => []);
+  for (const node of nodes) {
+    columns[depth.get(node.id) ?? 0].push(node.id);
+  }
+  const displays = new Map(nodes.map((node) => [node.id, hydraulicNodeDisplay(node)]));
+  const columnWidths = columns.map((ids) =>
+    Math.max(0, ...ids.map((id) => displays.get(id)!.width)),
+  );
+  const columnX: number[] = [];
+  let cursor = NODE_PAD;
+  for (let level = 0; level <= maxDepth; level += 1) {
+    columnX.push(cursor);
+    cursor += columnWidths[level] + NODE_GAP_X;
+  }
+  const width = cursor - NODE_GAP_X + NODE_PAD;
+
+  const tops = new Map<string, number>();
+  const visiting = new Set<string>();
+  let leafCursor = 0;
+  const place = (id: string): number => {
+    const existing = tops.get(id);
+    if (existing !== undefined) {
+      return existing;
+    }
+    if (visiting.has(id)) {
+      return 0;
+    }
+    visiting.add(id);
+    const level = depth.get(id) ?? 0;
+    const children = (childIds.get(id) ?? []).filter(
+      (child) => depth.get(child) === level + 1,
+    );
+    let top: number;
+    if (children.length === 0) {
+      top = leafCursor * (NODE_HEIGHT + NODE_GAP_Y);
+      leafCursor += 1;
+    } else {
+      const childTops = children.map(place);
+      top = (childTops[0] + childTops[childTops.length - 1]) / 2;
+    }
+    visiting.delete(id);
+    tops.set(id, top);
+    return top;
+  };
+  for (const root of roots) {
+    place(root);
+  }
+  for (const node of nodes) {
+    place(node.id);
+  }
+
+  const contentHeight =
+    leafCursor > 0 ? (leafCursor - 1) * (NODE_HEIGHT + NODE_GAP_Y) + NODE_HEIGHT : NODE_HEIGHT;
+  const height = contentHeight + NODE_PAD * 2;
+  const boxes = new Map<string, HydraulicNodeBox>();
+  for (const node of nodes) {
+    const level = depth.get(node.id) ?? 0;
+    const display = displays.get(node.id)!;
+    boxes.set(node.id, {
+      node,
+      x: columnX[level] + (columnWidths[level] - display.width) / 2,
+      y: (tops.get(node.id) ?? 0) + NODE_PAD,
+      width: display.width,
+      title: display.title,
+      subtitle: display.subtitle,
+    });
+  }
+  return { width, height, boxes };
+}
 
 const ENTITY_DOMAINS = ["switch", "valve", "input_boolean", "light", "fan"];
 
@@ -2712,8 +2929,30 @@ export class IrrigateConfigurator extends LitElement {
         : html`<div class="card">
             <h3>Network schematic</h3>
             <p class="muted small">
-              Auto-layout from node connections. Connection labels show configured max flow in L/min.
+              Branches are grouped under their parent node and flow left to right. Connection labels show
+              configured max flow in L/min.
             </p>
+            <div class="hydraulic-legend">
+              ${HYDRAULIC_KINDS.map(
+                (kind) => html`<span class="hydraulic-legend-item">
+                  <span
+                    class="hydraulic-legend-icon"
+                    style="background:${KIND_COLORS[kind] ?? "#607d8b"}"
+                  >
+                    <svg
+                      class="hydraulic-icon"
+                      viewBox="0 0 16 16"
+                      width="13"
+                      height="13"
+                      aria-hidden="true"
+                    >
+                      ${hydraulicKindIcon(kind)}
+                    </svg>
+                  </span>
+                  ${KIND_LABELS[kind] ?? kind}
+                </span>`,
+              )}
+            </div>
             <div class="svg-wrap">${this.renderHydraulicSvg(config)}</div>
           </div>`}
 
@@ -2747,6 +2986,15 @@ export class IrrigateConfigurator extends LitElement {
           <h3>${node.name || node.id}</h3>
           <code class="id-chip">${node.id}</code>
           <span class="kind-badge" style="background:${KIND_COLORS[node.kind] ?? "#607d8b"}">
+            <svg
+              class="hydraulic-icon"
+              viewBox="0 0 16 16"
+              width="13"
+              height="13"
+              aria-hidden="true"
+            >
+              ${hydraulicKindIcon(node.kind)}
+            </svg>
             ${KIND_LABELS[node.kind] ?? node.kind}
           </span>
           <span class="collapsed-summary">${summaryText}</span>
@@ -2890,127 +3138,73 @@ export class IrrigateConfigurator extends LitElement {
       return html``;
     }
 
-    const incoming = new Set(edges.map((edge) => edge.to));
-    const depth = new Map<string, number>();
-    const queue: string[] = [];
-    for (const node of nodes) {
-      if (!incoming.has(node.id)) {
-        depth.set(node.id, 0);
-        queue.push(node.id);
-      }
-    }
-    for (const node of nodes) {
-      if (depth.has(node.id)) {
-        continue;
-      }
-      depth.set(node.id, 0);
-      queue.push(node.id);
-    }
-    for (let cursor = 0; cursor < queue.length; cursor += 1) {
-      const current = queue[cursor];
-      const currentDepth = depth.get(current) ?? 0;
-      for (const edge of edges) {
-        if (edge.from !== current) {
-          continue;
-        }
-        if (!depth.has(edge.to)) {
-          depth.set(edge.to, currentDepth + 1);
-          queue.push(edge.to);
-        }
-      }
-    }
-
-    const layers = new Map<number, string[]>();
-    for (const node of nodes) {
-      const layer = depth.get(node.id) ?? 0;
-      if (!layers.has(layer)) {
-        layers.set(layer, []);
-      }
-      layers.get(layer)!.push(node.id);
-    }
-
-    const nodeWidth = 150;
-    const nodeHeight = 48;
-    const gapX = 70;
-    const gapY = 24;
-    const pad = 24;
-    const maxDepth = Math.max(...Array.from(layers.keys()));
-    const maxRows = Math.max(...Array.from(layers.values()).map((ids) => ids.length));
-    const width = pad * 2 + (maxDepth + 1) * nodeWidth + maxDepth * gapX;
-    const height = pad * 2 + maxRows * nodeHeight + Math.max(0, maxRows - 1) * gapY;
-
-    const positions = new Map<string, { x: number; y: number }>();
-    for (const [layer, ids] of layers) {
-      const layerHeight = ids.length * nodeHeight + Math.max(0, ids.length - 1) * gapY;
-      const offsetY = (height - layerHeight) / 2;
-      ids.forEach((id, rowIndex) => {
-        positions.set(id, {
-          x: pad + layer * (nodeWidth + gapX),
-          y: offsetY + rowIndex * (nodeHeight + gapY),
-        });
-      });
-    }
-
-    const nodeById = new Map(nodes.map((node) => [node.id, node]));
+    const { width, height, boxes } = layoutHydraulicNodes(nodes, edges);
 
     return html`<svg viewBox="0 0 ${width} ${height}" class="hydraulic-svg">
       ${edges.map((edge) => {
-        const from = positions.get(edge.from);
-        const to = positions.get(edge.to);
+        const from = boxes.get(edge.from);
+        const to = boxes.get(edge.to);
         if (!from || !to) {
           return nothing;
         }
-        const x1 = from.x + nodeWidth;
-        const y1 = from.y + nodeHeight / 2;
+        const x1 = from.x + from.width;
+        const y1 = from.y + NODE_HEIGHT / 2;
         const x2 = to.x;
-        const y2 = to.y + nodeHeight / 2;
-        const midX = (x1 + x2) / 2;
+        const y2 = to.y + NODE_HEIGHT / 2;
+        const dx = Math.max(22, (x2 - x1) * 0.55);
+        const midX = (x1 + x2 - 2) / 2;
         const midY = (y1 + y2) / 2;
-        return svg`<g>
-          <line x1=${x1} y1=${y1} x2=${x2} y2=${y2} stroke="#78909c" stroke-width="2" />
+        const fromLabel = from.title;
+        const toLabel = to.title;
+        return svg`<g class="hydraulic-edge">
+          <path
+            d="M ${x1} ${y1} C ${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2 - 2} ${y2}"
+            fill="none"
+            stroke="#78909c"
+            stroke-width="2"
+          />
           <polygon
-            points="${x2 - 8},${y2 - 5} ${x2},${y2} ${x2 - 8},${y2 + 5}"
+            points="${x2 - 10},${y2 - 5} ${x2 - 2},${y2} ${x2 - 10},${y2 + 5}"
             fill="#78909c"
           />
-          ${edge.max_flow_lpm !== undefined
-            ? svg`<text x=${midX} y=${midY - 8} text-anchor="middle" class="svg-label">
+          ${isSetNumber(edge.max_flow_lpm)
+            ? svg`<text x=${midX} y=${midY - 7} text-anchor="middle" class="svg-edge-label">
                 ${formatNumber(edge.max_flow_lpm, 1)} L/min
               </text>`
             : nothing}
+          <title>${fromLabel} → ${toLabel} · ${edgeSummary(edge)}</title>
         </g>`;
       })}
       ${nodes.map((node) => {
-        const position = positions.get(node.id);
-        if (!position) {
+        const box = boxes.get(node.id);
+        if (!box) {
           return nothing;
         }
         const color = KIND_COLORS[node.kind] ?? "#607d8b";
-        return svg`<g>
-          <rect
-            x=${position.x}
-            y=${position.y}
-            width=${nodeWidth}
-            height=${nodeHeight}
-            rx="10"
-            fill=${color}
-          />
-          <text
-            x=${position.x + nodeWidth / 2}
-            y=${position.y + 20}
-            text-anchor="middle"
-            class="svg-node-title"
+        const centerY = box.y + NODE_HEIGHT / 2;
+        const maxTextWidth = box.width - NODE_TEXT_LEFT - NODE_TEXT_RIGHT;
+        const title = clipSvgText(box.title, maxTextWidth, 6.9);
+        const subtitle = clipSvgText(box.subtitle, maxTextWidth, 5.7);
+        return svg`<g class="hydraulic-node">
+          <g transform="translate(${box.x} ${box.y})">
+            ${hydraulicNodeShape(node.kind, box.width, NODE_HEIGHT, color)}
+          </g>
+          <circle cx=${box.x + 24} cy=${centerY} r="12" fill="rgba(255, 255, 255, 0.18)" />
+          <g
+            class="hydraulic-icon hydraulic-node-icon"
+            transform="translate(${box.x + 16} ${box.y + (NODE_HEIGHT - 16) / 2})"
           >
-            ${node.name || node.id}
+            ${hydraulicKindIcon(node.kind)}
+          </g>
+          <text x=${box.x + NODE_TEXT_LEFT} y=${centerY - 2} class="svg-node-title">
+            ${title}
           </text>
-          <text
-            x=${position.x + nodeWidth / 2}
-            y=${position.y + 37}
-            text-anchor="middle"
-            class="svg-node-sub"
-          >
-            ${node.kind}${node.max_flow_lpm !== undefined ? ` · ${formatNumber(node.max_flow_lpm, 1)} L/min` : ""}
+          <text x=${box.x + NODE_TEXT_LEFT} y=${centerY + 12} class="svg-node-sub">
+            ${subtitle}
           </text>
-          <title>${nodeById.get(node.id)?.id ?? node.id}</title>
+          <title>
+            ${box.title} · ${KIND_LABELS[node.kind] ?? node.kind} · ${nodeSummary(node)}
+          </title>
         </g>`;
       })}
     </svg>`;
@@ -3540,6 +3734,16 @@ export class IrrigateConfigurator extends LitElement {
     .kind-badge {
       color: #fff;
       font-weight: 600;
+      gap: 4px;
+    }
+
+    .hydraulic-icon {
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     .grid {
@@ -3770,10 +3974,49 @@ export class IrrigateConfigurator extends LitElement {
       max-height: 520px;
     }
 
+    .hydraulic-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      margin: 8px 0 10px;
+      font-size: 12px;
+      color: var(--secondary-text-color, #616161);
+    }
+
+    .hydraulic-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .hydraulic-legend-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      color: #fff;
+    }
+
+    .hydraulic-node-icon {
+      color: rgba(255, 255, 255, 0.95);
+    }
+
     .svg-label {
       font-size: 11px;
       fill: #455a64;
       font-family: sans-serif;
+    }
+
+    .svg-edge-label {
+      font-size: 10.5px;
+      fill: #455a64;
+      font-family: sans-serif;
+      paint-order: stroke;
+      stroke: var(--secondary-background-color, #f5f5f5);
+      stroke-width: 4px;
+      stroke-linejoin: round;
     }
 
     .svg-node-title {
