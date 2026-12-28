@@ -574,8 +574,11 @@ function H(e) {
 function U(e, t = 1) {
 	return e == null || !Number.isFinite(e) ? "—" : String(Number(e.toFixed(t)));
 }
-// src/geometry.ts
 function an(e) {
+	return (e.emitters ?? []).reduce((e, t) => e + (Number(t.flow_lpm) || 0), 0);
+}
+// src/geometry.ts
+function on(e) {
 	if (e.type === "rect") {
 		let t = (e.rotation_deg ?? 0) * Math.PI / 180;
 		if (Math.abs(e.rotation_deg ?? 0) < 1e-9) return {
@@ -643,7 +646,7 @@ function an(e) {
 		maxY: Math.max(...n)
 	};
 }
-function on(e, t) {
+function sn(e, t) {
 	return e === null ? { ...t } : {
 		minX: Math.min(e.minX, t.minX),
 		minY: Math.min(e.minY, t.minY),
@@ -651,14 +654,14 @@ function on(e, t) {
 		maxY: Math.max(e.maxY, t.maxY)
 	};
 }
-function sn(e, t, n, r, i) {
+function cn(e, t, n, r, i) {
 	let a = Math.max(0, Math.min(360, r));
 	if (a >= 359.999) return `M ${e - n} ${t} A ${n} ${n} 0 1 0 ${e + n} ${t} A ${n} ${n} 0 1 0 ${e - n} ${t} Z`;
 	let o = (i - a / 2) * Math.PI / 180, s = (i + a / 2) * Math.PI / 180, c = e + n * Math.sin(o), l = t - n * Math.cos(o), u = e + n * Math.sin(s), d = t - n * Math.cos(s);
 	return `M ${e} ${t} L ${c} ${l} A ${n} ${n} 0 ${+(a > 180)} 1 ${u} ${d} Z`;
 }
 // src/main.ts
-var W, cn = [
+var W, ln = [
 	{
 		id: "zones",
 		label: "Zones"
@@ -687,7 +690,7 @@ var W, cn = [
 		id: "preview",
 		label: "Timeline preview"
 	}
-], ln = [
+], un = [
 	"Jan",
 	"Feb",
 	"Mar",
@@ -700,7 +703,7 @@ var W, cn = [
 	"Oct",
 	"Nov",
 	"Dec"
-], un = [
+], dn = [
 	"Mon",
 	"Tue",
 	"Wed",
@@ -708,7 +711,7 @@ var W, cn = [
 	"Fri",
 	"Sat",
 	"Sun"
-], dn = [
+], er = [
 	1,
 	2,
 	3,
@@ -721,7 +724,7 @@ var W, cn = [
 	10,
 	11,
 	12
-], er = [
+], tr = [
 	0,
 	1,
 	2,
@@ -738,10 +741,22 @@ var W, cn = [
 	"#ad1457",
 	"#4527a0"
 ];
-function tr(e, t) {
+function nr(e, t) {
 	return e.color || G[t % G.length];
 }
-var nr = {
+function rr(e) {
+	if (e.type === "rect") {
+		let t = e.rotation_deg ?? 0, n = t ? `, ${U(t, 1)}°` : "";
+		return `Rectangle ${U(e.width, 2)} × ${U(e.height, 2)} m @ ${U(e.x, 2)}, ${U(e.y, 2)}${n}`;
+	}
+	if (e.type === "circle") {
+		let t = e.sweep_deg ?? 360, n = e.azimuth_deg ?? 0;
+		return `${t >= 359.999 ? `Circle R ${U(e.radius, 2)} m` : `Sector ${U(t, 1)}° @ ${U(n, 1)}° · R ${U(e.radius, 2)} m`} @ ${U(e.x, 2)}, ${U(e.y, 2)}`;
+	}
+	let t = e.points.map(([e]) => e), n = e.points.map(([, e]) => e), r = Math.min(...t), i = Math.min(...n), a = Math.max(...t) - r, o = Math.max(...n) - i;
+	return `Polygon ${e.points.length} pts · ${U(a, 2)} × ${U(o, 2)} m @ ${U(r, 2)}, ${U(i, 2)}`;
+}
+var ir = {
 	source: "#1565c0",
 	rainwater: "#0097a7",
 	reservoir: "#5d4037",
@@ -753,12 +768,12 @@ var nr = {
 	reservoir: "Reservoir / tank",
 	pump: "Pump",
 	manifold: "Manifold / junction"
-}, rr = /* @__PURE__ */ new Set(["rainwater", "reservoir"]), ir = [
-	"switch.",
-	"valve.",
-	"input_boolean.",
-	"light.",
-	"fan."
+}, ar = /* @__PURE__ */ new Set(["rainwater", "reservoir"]), or = [
+	"switch",
+	"valve",
+	"input_boolean",
+	"light",
+	"fan"
 ];
 function q(e) {
 	if (!e) return "Unknown error";
@@ -772,9 +787,9 @@ function q(e) {
 		return String(e);
 	}
 }
-function ar(e, t) {
+function sr(e, t) {
 	if (e.kind === "zone") return e.zone_id === t ? null : e;
-	let n = e.steps.map((e) => ar(e, t)).filter((e) => e !== null);
+	let n = e.steps.map((e) => sr(e, t)).filter((e) => e !== null);
 	return n.length === 0 ? null : {
 		kind: e.kind,
 		steps: n
@@ -786,10 +801,19 @@ function J(e, t, n = {}) {
     class=${n.mono ? "mono" : ""}
     .value=${e ?? ""}
     placeholder=${n.placeholder ?? ""}
-    list=${n.list ?? A}
     ?disabled=${n.disabled ?? !1}
     @input=${(e) => t(e.target.value)}
   />`;
+}
+function cr(e, t, n, r = {}) {
+	return D`<ha-entity-picker
+    .hass=${e}
+    .value=${t ?? ""}
+    .includeDomains=${r.domains ?? or}
+    .ariaLabel=${r.label ?? ""}
+    allow-custom-entity
+    @value-changed=${(e) => n(e.detail.value || void 0)}
+  ></ha-entity-picker>`;
 }
 function Y(e, t, n = {}) {
 	return D`<input
@@ -823,7 +847,7 @@ function Z(e, t, n, r = {}) {
     ${t.map((t) => D`<option value=${t.value} ?selected=${e === t.value}>${t.label}</option>`)}
   </select>`;
 }
-function or(e, t, n) {
+function lr(e, t, n) {
 	return D`<label class="check">
     <input
       type="checkbox"
@@ -852,10 +876,6 @@ var $ = class extends L {
 	}
 	maybeLoad() {
 		this.hass && !this.loadStarted && (this.loadStarted = !0, this.load());
-	}
-	get entityIds() {
-		let e = this.hass?.states ?? {};
-		return Object.keys(e).filter((e) => ir.some((t) => e.startsWith(t))).sort();
 	}
 	async callWS(e) {
 		if (!this.hass || typeof this.hass.callWS != "function") throw Error("Home Assistant connection is not available");
@@ -966,7 +986,7 @@ var $ = class extends L {
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path d="M3 7l5 5 5-5M3 13l5 5 5-5" />
+            <path d="M3 2l5 5 5-5M3 9l5 5 5-5" />
           </svg>` : O`<svg
             width="14"
             height="14"
@@ -978,7 +998,7 @@ var $ = class extends L {
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path d="M3 9l5-5 5 5M3 15l5-5 5 5" />
+            <path d="M3 7l5-5 5 5M3 14l5-5 5 5" />
           </svg>`;
 			return D`<button
         class="small icon-button"
@@ -1067,7 +1087,7 @@ var $ = class extends L {
 			n.zones.splice(e, 1);
 			let i = [];
 			for (let e of n.sequences) {
-				let t = ar(e.root, r);
+				let t = sr(e.root, r);
 				t && (e.root = t, i.push(e));
 			}
 			n.sequences = i;
@@ -1317,14 +1337,11 @@ var $ = class extends L {
 	}
 	render() {
 		return this.loading ? D`<div class="page"><div class="card empty">Loading Irrigate configuration…</div></div>` : this.config ? D`
-      <datalist id="entity-options">
-        ${this.entityIds.map((e) => D`<option value=${e}></option>`)}
-      </datalist>
       <div class="page">
         ${this.renderTopbar()}
         ${this.renderMessages()}
         <nav class="tabs">
-          ${cn.map((e) => D`<button
+          ${ln.map((e) => D`<button
               class="tab ${this.tab === e.id ? "active" : ""}"
               @click=${() => this.selectTab(e.id)}
             >
@@ -1430,7 +1447,12 @@ var $ = class extends L {
 		})), o = n.areas.map((e) => ({
 			value: e.id,
 			label: e.name || e.id
-		})), s = e.emitters ?? [], c = `zone:${e.id}`;
+		})), s = e.emitters ?? [], c = `zone:${e.id}`, l = function(e, t) {
+			let n = [t.entity_id || "No valve entity"], r = t.emitters ?? [];
+			r.length > 0 ? (n.push(`${r.length} emitter${r.length === 1 ? "" : "s"}`), n.push(`${U(an(t), 2)} L/min`)) : t.flow_lpm !== void 0 && n.push(`${U(t.flow_lpm, 2)} L/min`);
+			let i = e.controllers.find((e) => e.id === t.controller_id);
+			return i && n.push(i.name || i.id), n.join(" · ");
+		}(n, e);
 		return D`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(c)}
@@ -1441,6 +1463,7 @@ var $ = class extends L {
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
+          <span class="collapsed-summary">${l}</span>
         </div>
         <button
           class="danger small"
@@ -1453,17 +1476,13 @@ var $ = class extends L {
       </summary>
       <div class="grid">
         ${Q("Name", J(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
-        ${Q("Valve entity", J(e.entity_id, (e) => this.setField([...r, "entity_id"], e), {
-			placeholder: "switch.valve_back_lawn",
-			list: "entity-options",
-			mono: !0
-		}), "Entity that opens this valve (switch, valve, etc.).")}
+        ${Q("Valve entity", cr(this.hass, e.entity_id, (e) => this.setField([...r, "entity_id"], e ?? ""), { label: "Valve entity" }), "Entity that opens this valve (switch, valve, etc.).")}
         ${Q("Controller", Z(e.controller_id, i, (e) => this.setField([...r, "controller_id"], e || void 0), { placeholder: "None (standalone)" }))}
         ${Q("Supply node", Z(e.supply_node, a, (e) => this.setField([...r, "supply_node"], e || void 0), { placeholder: "From controller or default root" }))}
         ${Q("Max runtime (min)", X(e.max_runtime_s, (e) => this.setField([...r, "max_runtime_s"], e), { placeholder: "Unlimited" }), "Safety cap per activation. Blank means unlimited.")}
         <div class="field">
           <span class="label">Manual runs</span>
-          ${or(e.allow_manual !== !1, (e) => this.setField([...r, "allow_manual"], e), "Allow manual / ad-hoc runs")}
+          ${lr(e.allow_manual !== !1, (e) => this.setField([...r, "allow_manual"], e), "Allow manual / ad-hoc runs")}
         </div>
       </div>
 
@@ -1476,7 +1495,7 @@ var $ = class extends L {
               ${Q("Design flow (L/min)", Y(e.flow_lpm, (e) => this.setField([...r, "flow_lpm"], e), { placeholder: "Optional" }), "Total zone flow, or add emitters below to derive it.")}
             </div>` : D`<div class="row wrap">
               <span class="muted small">Design flow from emitters:</span>
-              <strong>${U((e.emitters ?? []).reduce((e, t) => e + (Number(t.flow_lpm) || 0), 0), 2)} L/min</strong>
+              <strong>${U(an(e), 2)} L/min</strong>
               <span class="muted small">(${s.length} emitter${s.length === 1 ? "" : "s"})</span>
             </div>`}
         ${s.map((e, n) => this.renderEmitter(e, t, n, o))}
@@ -1557,7 +1576,7 @@ var $ = class extends L {
     `;
 	}
 	renderArea(e, t) {
-		let n = ["areas", t], r = e.shape, i = e.cutouts ?? [], a = `area:${e.id}`;
+		let n = ["areas", t], r = e.shape, i = e.cutouts ?? [], a = `area:${e.id}`, o = i.length > 0 ? ` · ${i.length} cutout${i.length === 1 ? "" : "s"}` : "", s = `${rr(r)}${o}`;
 		return D`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(a)}
@@ -1572,6 +1591,7 @@ var $ = class extends L {
 			let t = (e.cutouts ?? []).reduce((e, t) => e + rn(t), 0);
 			return Math.max(0, rn(e.shape) - t);
 		}(e), 1)} m²</span>
+          <span class="collapsed-summary">${s}</span>
         </div>
         <button
           class="danger small"
@@ -1612,7 +1632,7 @@ var $ = class extends L {
     .value=${e}
     @change=${(e) => t(e.target.value)}
   />`;
-		}(tr(e, t), (e) => this.setField([...n, "color"], e))}
+		}(nr(e, t), (e) => this.setField([...n, "color"], e))}
               ${e.color ? D`<button class="small" @click=${() => this.setField([...n, "color"], void 0)}>
                     Auto
                   </button>` : A}
@@ -1643,7 +1663,7 @@ var $ = class extends L {
 			e,
 			"cutouts",
 			t
-		], i = `cutout:${this.config?.areas[e]?.id ?? e}:${t}`;
+		], i = `cutout:${this.config?.areas[e]?.id ?? e}:${t}`, a = rr(n);
 		return D`<details
       class="subcard collapsible"
       ?open=${!this.collapsed.has(i)}
@@ -1653,6 +1673,7 @@ var $ = class extends L {
         <div class="card-title">
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <strong>Cutout ${t + 1}</strong>
+          <span class="collapsed-summary">${a}</span>
         </div>
         <button
           class="danger small"
@@ -1741,11 +1762,11 @@ var $ = class extends L {
 	}
 	layoutBounds(e) {
 		let t = null;
-		for (let n of e.areas) t = on(t, an(n.shape));
+		for (let n of e.areas) t = sn(t, on(n.shape));
 		for (let n of e.zones) for (let e of n.emitters ?? []) {
 			if (!e.position) continue;
 			let [n, r] = e.position, i = .5;
-			e.type === "sector" ? i = e.radius ?? 1 : e.type === "rect" && (i = Math.max((e.width ?? 1) / 2, (e.length ?? 1) / 2)), t = on(t, {
+			e.type === "sector" ? i = e.radius ?? 1 : e.type === "rect" && (i = Math.max((e.width ?? 1) / 2, (e.length ?? 1) / 2)), t = sn(t, {
 				minX: n - i,
 				minY: r - i,
 				maxX: n + i,
@@ -1767,7 +1788,7 @@ var $ = class extends L {
 				maxX: e.maxX + t,
 				maxY: e.maxY + t
 			};
-		}(t, Math.max(n, r) * .08 + .5), a = i.maxX - i.minX, o = i.maxY - i.minY, s = `${i.minX} ${i.minY} ${a} ${o}`, c = new Map(e.areas.map((e, t) => [e.id, tr(e, t)]));
+		}(t, Math.max(n, r) * .08 + .5), a = i.maxX - i.minX, o = i.maxY - i.minY, s = `${i.minX} ${i.minY} ${a} ${o}`, c = new Map(e.areas.map((e, t) => [e.id, nr(e, t)]));
 		return D`<svg viewBox=${s} preserveAspectRatio="xMidYMid meet" class="layout-svg">
       <defs>
         <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">
@@ -1814,7 +1835,7 @@ var $ = class extends L {
 			return r >= 359.999 ? O`<circle cx=${e.x} cy=${e.y} r=${e.radius} style=${t}>
           <title>${n}</title>
         </circle>` : O`<path
-        d=${sn(e.x, e.y, e.radius, r, e.azimuth_deg ?? 0)}
+        d=${cn(e.x, e.y, e.radius, r, e.azimuth_deg ?? 0)}
         style=${t}
       >
         <title>${n}</title>
@@ -1835,7 +1856,7 @@ var $ = class extends L {
 		if (e.type === "drip" || !e.position) return A;
 		let [n, r] = e.position, i = `${t} · ${e.type} · ${U(e.flow_lpm, 2)} L/min`, a = "fill:#1565c0;fill-opacity:0.28;stroke:#0d47a1;stroke-width:0.035;vector-effect:non-scaling-stroke";
 		if (e.type === "sector") return O`<path
-        d=${sn(n, r, e.radius ?? 1, e.sweep_deg ?? 360, e.azimuth_deg ?? 0)}
+        d=${cn(n, r, e.radius ?? 1, e.sweep_deg ?? 360, e.azimuth_deg ?? 0)}
         style=${a}
       >
         <title>${i}</title>
@@ -1874,7 +1895,14 @@ var $ = class extends L {
 		let n = this.config, r = ["controllers", t], i = n.hydraulics.nodes.map((e) => ({
 			value: e.id,
 			label: `${e.name || e.id} (${e.kind})`
-		})), a = `controller:${e.id}`;
+		})), a = `controller:${e.id}`, o = function(e, t) {
+			let n = [];
+			if (t.master_valve && n.push(`Master ${t.master_valve}`), t.max_parallel_zones !== void 0 && n.push(`Max ${t.max_parallel_zones} parallel`), t.supply_node) {
+				let r = e.hydraulics.nodes.find((e) => e.id === t.supply_node);
+				n.push(`Supply ${r?.name || t.supply_node}`);
+			}
+			return n.length > 0 ? n.join(" · ") : "No limits configured";
+		}(n, e);
 		return D`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(a)}
@@ -1885,6 +1913,7 @@ var $ = class extends L {
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
+          <span class="collapsed-summary">${o}</span>
         </div>
         <button
           class="danger small"
@@ -1897,11 +1926,7 @@ var $ = class extends L {
       </summary>
       <div class="grid">
         ${Q("Name", J(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back garden manifold" }))}
-        ${Q("Master valve / pump entity", J(e.master_valve, (e) => this.setField([...r, "master_valve"], e || void 0), {
-			placeholder: "switch.master_valve",
-			list: "entity-options",
-			mono: !0
-		}), "Optional shared valve or pump switch opened before zones.")}
+        ${Q("Master valve / pump entity", cr(this.hass, e.master_valve, (e) => this.setField([...r, "master_valve"], e), { label: "Master valve or pump entity" }), "Optional shared valve or pump switch opened before zones.")}
         ${Q("Supply node", Z(e.supply_node, i, (e) => this.setField([...r, "supply_node"], e || void 0), { placeholder: "Default hydraulic root" }))}
         ${Q("Max parallel zones", Y(e.max_parallel_zones, (e) => this.setField([...r, "max_parallel_zones"], e), {
 			min: 1,
@@ -1935,7 +1960,12 @@ var $ = class extends L {
     `;
 	}
 	renderSequence(e, t) {
-		let n = V(e.root), r = `sequence:${e.id}`;
+		let n = V(e.root), r = `sequence:${e.id}`, i = function(e) {
+			let t = [], n = (e) => {
+				e.kind === "zone" ? t.push(e.zone_id) : e.steps.forEach(n);
+			};
+			return n(e.root), `${e.root.kind === "zone" ? "Single zone" : e.root.kind === "serial" ? "Serial" : "Parallel"} · ${t.length} zone step${t.length === 1 ? "" : "s"}`;
+		}(e);
 		return D`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(r)}
@@ -1947,6 +1977,7 @@ var $ = class extends L {
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
           <span class="chip">Total ${H(n)}</span>
+          <span class="collapsed-summary">${i}</span>
         </div>
         <div class="row">
           <button
@@ -2083,7 +2114,15 @@ var $ = class extends L {
 		}, a = e.runtime ?? { type: "fixed" }, o = n.sequences.map((e) => ({
 			value: e.id,
 			label: `${e.name || e.id} (${e.id})`
-		})), s = `schedule:${e.id}`;
+		})), s = `schedule:${e.id}`, c = function(e, t) {
+			let n = t.when ?? {
+				type: "time",
+				time: "06:00"
+			}, r = [n.type === "time" ? n.time : `${n.event === "sunrise" ? "Sunrise" : "Sunset"}${n.offset_s ? ` ${n.offset_s > 0 ? "+" : ""}${U(n.offset_s, 0)}s` : ""}`, e.sequences.find((e) => e.id === t.sequence_id)?.name || t.sequence_id];
+			t.anchor === "finish" && r.push("finish anchor");
+			let i = t.runtime ?? { type: "fixed" };
+			return i.type === "scale" ? r.push(`×${U(i.factor ?? 1, 2)}`) : i.type === "duration" && r.push(H(i.duration_s)), r.join(" · ");
+		}(n, e);
 		return D`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(s)}
@@ -2097,6 +2136,7 @@ var $ = class extends L {
           <span class="chip ${e.enabled === !1 ? "warn" : "ok"}">
             ${e.enabled === !1 ? "Disabled" : "Enabled"}
           </span>
+          <span class="collapsed-summary">${c}</span>
         </div>
         <div class="row">
           <button
@@ -2124,7 +2164,7 @@ var $ = class extends L {
         ${Q("Sequence", Z(e.sequence_id, o, (e) => this.setField([...r, "sequence_id"], e)))}
         <div class="field">
           <span class="label">State</span>
-          ${or(e.enabled !== !1, (e) => this.setField([...r, "enabled"], e), "Enabled")}
+          ${lr(e.enabled !== !1, (e) => this.setField([...r, "enabled"], e), "Enabled")}
         </div>
         <div class="field">
           <span class="label">Anchor</span>
@@ -2181,13 +2221,13 @@ var $ = class extends L {
           <div class="field">
             <span class="label">Months ${e.months === void 0 ? "(all year)" : ""}</span>
             <div class="check-grid">
-              ${ln.map((n, r) => {
+              ${un.map((n, r) => {
 			let i = r + 1;
 			return D`<label class="check compact">
                   <input
                     type="checkbox"
                     .checked=${e.months === void 0 || e.months.includes(i)}
-                    @change=${() => this.toggleScheduleValue(t, "months", i, dn)}
+                    @change=${() => this.toggleScheduleValue(t, "months", i, er)}
                   />
                   <span>${n}</span>
                 </label>`;
@@ -2197,11 +2237,11 @@ var $ = class extends L {
           <div class="field">
             <span class="label">Weekdays ${e.weekdays === void 0 ? "(every day)" : ""}</span>
             <div class="check-grid">
-              ${un.map((n, r) => D`<label class="check compact">
+              ${dn.map((n, r) => D`<label class="check compact">
                   <input
                     type="checkbox"
                     .checked=${e.weekdays === void 0 || e.weekdays.includes(r)}
-                    @change=${() => this.toggleScheduleValue(t, "weekdays", r, er)}
+                    @change=${() => this.toggleScheduleValue(t, "weekdays", r, tr)}
                   />
                   <span>${n}</span>
                 </label>`)}
@@ -2285,7 +2325,10 @@ var $ = class extends L {
 			"hydraulics",
 			"nodes",
 			t
-		], r = `node:${e.id}`;
+		], r = `node:${e.id}`, i = function(e) {
+			let t = [];
+			return e.max_flow_lpm !== void 0 && t.push(`Max ${U(e.max_flow_lpm, 2)} L/min`), e.pressure_bar !== void 0 && t.push(`${U(e.pressure_bar, 2)} bar`), e.max_pressure_bar !== void 0 && t.push(`Max ${U(e.max_pressure_bar, 2)} bar`), e.volume_l !== void 0 && t.push(`${U(e.volume_l, 1)} L`), t.length > 0 ? t.join(" · ") : "No limits configured";
+		}(e);
 		return D`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(r)}
@@ -2296,9 +2339,10 @@ var $ = class extends L {
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
-          <span class="kind-badge" style="background:${nr[e.kind] ?? "#607d8b"}">
+          <span class="kind-badge" style="background:${ir[e.kind] ?? "#607d8b"}">
             ${K[e.kind] ?? e.kind}
           </span>
+          <span class="collapsed-summary">${i}</span>
         </div>
         <button
           class="danger small"
@@ -2327,7 +2371,7 @@ var $ = class extends L {
 			min: 0,
 			placeholder: "Optional"
 		})) : A}
-        ${rr.has(e.kind) ? Q("Volume (L)", Y(e.volume_l, (e) => this.setField([...n, "volume_l"], e), {
+        ${ar.has(e.kind) ? Q("Volume (L)", Y(e.volume_l, (e) => this.setField([...n, "volume_l"], e), {
 			min: 0,
 			placeholder: "Optional"
 		})) : A}
@@ -2342,7 +2386,10 @@ var $ = class extends L {
 		], i = n.hydraulics.nodes.map((e) => ({
 			value: e.id,
 			label: `${e.name || e.id} (${e.kind})`
-		})), a = `edge:${e.from}:${e.to}:${t}`;
+		})), a = `edge:${e.from}:${e.to}:${t}`, o = function(e) {
+			let t = [];
+			return e.max_flow_lpm !== void 0 && t.push(`Max ${U(e.max_flow_lpm, 2)} L/min`), e.length_m !== void 0 && t.push(`${U(e.length_m, 1)} m`), e.diameter_mm !== void 0 && t.push(`${U(e.diameter_mm, 1)} mm`), t.length > 0 ? t.join(" · ") : "No limits configured";
+		}(e);
 		return D`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(a)}
@@ -2352,6 +2399,7 @@ var $ = class extends L {
         <div class="card-title">
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.from} → ${e.to}</h3>
+          <span class="collapsed-summary">${o}</span>
         </div>
         <button
           class="danger small"
@@ -2425,7 +2473,7 @@ var $ = class extends L {
       ${t.map((e) => {
 			let t = d.get(e.id);
 			if (!t) return A;
-			let n = nr[e.kind] ?? "#607d8b";
+			let n = ir[e.kind] ?? "#607d8b";
 			return O`<g>
           <rect
             x=${t.x}
@@ -2768,10 +2816,17 @@ W = $, W.properties = {
     }
 
     button.icon-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       min-width: 28px;
       padding: 2px 8px;
       font-size: 16px;
-      line-height: 1.2;
+      line-height: 1;
+    }
+
+    button.icon-button svg {
+      display: block;
     }
 
     .tabs {
@@ -2847,6 +2902,16 @@ W = $, W.properties = {
 
     details.collapsible[open] > summary .collapse-caret {
       transform: rotate(90deg);
+    }
+
+    .collapsed-summary {
+      display: none;
+      font-size: 12px;
+      color: var(--secondary-text-color, #727272);
+    }
+
+    details.collapsible:not([open]) > summary .collapsed-summary {
+      display: inline;
     }
 
     .section-head {
@@ -2956,6 +3021,11 @@ W = $, W.properties = {
 
     .field.align-end {
       justify-content: flex-end;
+    }
+
+    ha-entity-picker {
+      display: block;
+      width: 100%;
     }
 
     input[type="text"],

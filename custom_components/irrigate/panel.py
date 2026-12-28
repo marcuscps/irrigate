@@ -44,7 +44,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         module_url=f"{STATIC_URL_BASE}/{PANEL_MODULE}?v={VERSION}",
         sidebar_title=PANEL_TITLE,
         sidebar_icon=PANEL_ICON,
-        embed_iframe=True,
+        embed_iframe=False,
         require_admin=True,
     )
     hass.data[DATA_PANEL_REGISTERED] = True

@@ -72,6 +72,134 @@ function areaColor(area: Area, index: number): string {
   return area.color || AREA_COLORS[index % AREA_COLORS.length];
 }
 
+function shapeSummary(shape: AreaShape): string {
+  if (shape.type === "rect") {
+    const rotation = shape.rotation_deg ?? 0;
+    const rotationText = rotation ? `, ${formatNumber(rotation, 1)}°` : "";
+    return `Rectangle ${formatNumber(shape.width, 2)} × ${formatNumber(shape.height, 2)} m @ ${formatNumber(shape.x, 2)}, ${formatNumber(shape.y, 2)}${rotationText}`;
+  }
+  if (shape.type === "circle") {
+    const sweep = shape.sweep_deg ?? 360;
+    const azimuth = shape.azimuth_deg ?? 0;
+    const shapeText =
+      sweep >= 359.999
+        ? `Circle R ${formatNumber(shape.radius, 2)} m`
+        : `Sector ${formatNumber(sweep, 1)}° @ ${formatNumber(azimuth, 1)}° · R ${formatNumber(shape.radius, 2)} m`;
+    return `${shapeText} @ ${formatNumber(shape.x, 2)}, ${formatNumber(shape.y, 2)}`;
+  }
+  const xs = shape.points.map(([x]) => x);
+  const ys = shape.points.map(([, y]) => y);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  const width = Math.max(...xs) - minX;
+  const height = Math.max(...ys) - minY;
+  return `Polygon ${shape.points.length} pts · ${formatNumber(width, 2)} × ${formatNumber(height, 2)} m @ ${formatNumber(minX, 2)}, ${formatNumber(minY, 2)}`;
+}
+
+function zoneSummary(config: Config, zone: Zone): string {
+  const parts = [zone.entity_id || "No valve entity"];
+  const emitters = zone.emitters ?? [];
+  if (emitters.length > 0) {
+    parts.push(`${emitters.length} emitter${emitters.length === 1 ? "" : "s"}`);
+    parts.push(`${formatNumber(emitterTotal(zone), 2)} L/min`);
+  } else if (zone.flow_lpm !== undefined) {
+    parts.push(`${formatNumber(zone.flow_lpm, 2)} L/min`);
+  }
+  const controller = config.controllers.find((item) => item.id === zone.controller_id);
+  if (controller) {
+    parts.push(controller.name || controller.id);
+  }
+  return parts.join(" · ");
+}
+
+function controllerSummary(config: Config, controller: Controller): string {
+  const parts: string[] = [];
+  if (controller.master_valve) {
+    parts.push(`Master ${controller.master_valve}`);
+  }
+  if (controller.max_parallel_zones !== undefined) {
+    parts.push(`Max ${controller.max_parallel_zones} parallel`);
+  }
+  if (controller.supply_node) {
+    const node = config.hydraulics.nodes.find((item) => item.id === controller.supply_node);
+    parts.push(`Supply ${node?.name || controller.supply_node}`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : "No limits configured";
+}
+
+function sequenceSummary(sequence: Sequence): string {
+  const zoneSteps: string[] = [];
+  const collect = (step: Step) => {
+    if (step.kind === "zone") {
+      zoneSteps.push(step.zone_id);
+      return;
+    }
+    step.steps.forEach(collect);
+  };
+  collect(sequence.root);
+  const rootLabel = sequence.root.kind === "zone"
+    ? "Single zone"
+    : sequence.root.kind === "serial"
+      ? "Serial"
+      : "Parallel";
+  return `${rootLabel} · ${zoneSteps.length} zone step${zoneSteps.length === 1 ? "" : "s"}`;
+}
+
+function scheduleSummary(config: Config, schedule: Schedule): string {
+  const when = schedule.when ?? { type: "time" as const, time: "06:00" };
+  const whenLabel =
+    when.type === "time"
+      ? when.time
+      : `${when.event === "sunrise" ? "Sunrise" : "Sunset"}${
+          when.offset_s
+            ? ` ${when.offset_s > 0 ? "+" : ""}${formatNumber(when.offset_s, 0)}s`
+            : ""
+        }`;
+  const sequence = config.sequences.find((item) => item.id === schedule.sequence_id);
+  const parts = [whenLabel, sequence?.name || schedule.sequence_id];
+  if (schedule.anchor === "finish") {
+    parts.push("finish anchor");
+  }
+  const runtime = schedule.runtime ?? { type: "fixed" as const };
+  if (runtime.type === "scale") {
+    parts.push(`×${formatNumber(runtime.factor ?? 1, 2)}`);
+  } else if (runtime.type === "duration") {
+    parts.push(formatDuration(runtime.duration_s));
+  }
+  return parts.join(" · ");
+}
+
+function nodeSummary(node: HydraulicNode): string {
+  const parts: string[] = [];
+  if (node.max_flow_lpm !== undefined) {
+    parts.push(`Max ${formatNumber(node.max_flow_lpm, 2)} L/min`);
+  }
+  if (node.pressure_bar !== undefined) {
+    parts.push(`${formatNumber(node.pressure_bar, 2)} bar`);
+  }
+  if (node.max_pressure_bar !== undefined) {
+    parts.push(`Max ${formatNumber(node.max_pressure_bar, 2)} bar`);
+  }
+  if (node.volume_l !== undefined) {
+    parts.push(`${formatNumber(node.volume_l, 1)} L`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : "No limits configured";
+}
+
+function edgeSummary(edge: HydraulicEdge): string {
+  const parts: string[] = [];
+  if (edge.max_flow_lpm !== undefined) {
+    parts.push(`Max ${formatNumber(edge.max_flow_lpm, 2)} L/min`);
+  }
+  if (edge.length_m !== undefined) {
+    parts.push(`${formatNumber(edge.length_m, 1)} m`);
+  }
+  if (edge.diameter_mm !== undefined) {
+    parts.push(`${formatNumber(edge.diameter_mm, 1)} mm`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : "No limits configured";
+}
+
 const KIND_COLORS: Record<string, string> = {
   source: "#1565c0",
   rainwater: "#0097a7",
@@ -90,7 +218,7 @@ const KIND_LABELS: Record<string, string> = {
 
 const STORAGE_KINDS = new Set(["rainwater", "reservoir"]);
 
-const ENTITY_PREFIXES = ["switch.", "valve.", "input_boolean.", "light.", "fan."];
+const ENTITY_DOMAINS = ["switch", "valve", "input_boolean", "light", "fan"];
 
 function errorMessage(err: unknown): string {
   if (!err) {
@@ -139,7 +267,6 @@ function isGroup(node: Step): node is GroupStep {
 
 interface TextOptions {
   placeholder?: string;
-  list?: string;
   type?: string;
   mono?: boolean;
   disabled?: boolean;
@@ -147,7 +274,7 @@ interface TextOptions {
 
 function textInput(
   value: string | undefined,
-  onInput: (value: string) => void,
+  onChange: (value: string) => void,
   opts: TextOptions = {},
 ): TemplateResult {
   return html`<input
@@ -155,10 +282,31 @@ function textInput(
     class=${opts.mono ? "mono" : ""}
     .value=${value ?? ""}
     placeholder=${opts.placeholder ?? ""}
-    list=${opts.list ?? nothing}
     ?disabled=${opts.disabled ?? false}
-    @input=${(event: Event) => onInput((event.target as HTMLInputElement).value)}
+    @input=${(event: Event) => onChange((event.target as HTMLInputElement).value)}
   />`;
+}
+
+interface EntityPickerOptions {
+  label?: string;
+  domains?: string[];
+}
+
+function entityPicker(
+  hass: unknown,
+  value: string | undefined,
+  onChange: (value: string | undefined) => void,
+  opts: EntityPickerOptions = {},
+): TemplateResult {
+  return html`<ha-entity-picker
+    .hass=${hass}
+    .value=${value ?? ""}
+    .includeDomains=${opts.domains ?? ENTITY_DOMAINS}
+    .ariaLabel=${opts.label ?? ""}
+    allow-custom-entity
+    @value-changed=${(event: CustomEvent<{ value?: string }>) =>
+      onChange(event.detail.value || undefined)}
+  ></ha-entity-picker>`;
 }
 
 function timeInput(value: string | undefined, onChange: (value: string) => void): TemplateResult {
@@ -322,13 +470,6 @@ export class IrrigateConfigurator extends LitElement {
       this.loadStarted = true;
       void this.load();
     }
-  }
-
-  private get entityIds(): string[] {
-    const states = this.hass?.states ?? {};
-    return Object.keys(states)
-      .filter((id) => ENTITY_PREFIXES.some((prefix) => id.startsWith(prefix)))
-      .sort();
   }
 
   private async callWS<T>(message: Record<string, unknown>): Promise<T> {
@@ -498,7 +639,7 @@ export class IrrigateConfigurator extends LitElement {
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path d="M3 7l5 5 5-5M3 13l5 5 5-5" />
+            <path d="M3 2l5 5 5-5M3 9l5 5 5-5" />
           </svg>`
         : svg`<svg
             width="14"
@@ -511,7 +652,7 @@ export class IrrigateConfigurator extends LitElement {
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path d="M3 9l5-5 5 5M3 15l5-5 5 5" />
+            <path d="M3 7l5-5 5 5M3 14l5-5 5 5" />
           </svg>`;
       return html`<button
         class="small icon-button"
@@ -990,9 +1131,6 @@ export class IrrigateConfigurator extends LitElement {
     }
 
     return html`
-      <datalist id="entity-options">
-        ${this.entityIds.map((id) => html`<option value=${id}></option>`)}
-      </datalist>
       <div class="page">
         ${this.renderTopbar()}
         ${this.renderMessages()}
@@ -1123,6 +1261,7 @@ export class IrrigateConfigurator extends LitElement {
     const areaOptions = config.areas.map((area) => ({ value: area.id, label: area.name || area.id }));
     const emitters = zone.emitters ?? [];
     const collapseKey = `zone:${zone.id}`;
+    const summaryText = zoneSummary(config, zone);
 
     return html`<details
       class="card collapsible"
@@ -1134,6 +1273,7 @@ export class IrrigateConfigurator extends LitElement {
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${zone.name || zone.id}</h3>
           <code class="id-chip">${zone.id}</code>
+          <span class="collapsed-summary">${summaryText}</span>
         </div>
         <button
           class="danger small"
@@ -1155,11 +1295,12 @@ export class IrrigateConfigurator extends LitElement {
         )}
         ${field(
           "Valve entity",
-          textInput(zone.entity_id, (value) => this.setField([...base, "entity_id"], value), {
-            placeholder: "switch.valve_back_lawn",
-            list: "entity-options",
-            mono: true,
-          }),
+          entityPicker(
+            this.hass,
+            zone.entity_id,
+            (value) => this.setField([...base, "entity_id"], value ?? ""),
+            { label: "Valve entity" },
+          ),
           "Entity that opens this valve (switch, valve, etc.).",
         )}
         ${field(
@@ -1378,6 +1519,11 @@ export class IrrigateConfigurator extends LitElement {
     const shape = area.shape;
     const cutouts = area.cutouts ?? [];
     const collapseKey = `area:${area.id}`;
+    const cutoutText =
+      cutouts.length > 0
+        ? ` · ${cutouts.length} cutout${cutouts.length === 1 ? "" : "s"}`
+        : "";
+    const summaryText = `${shapeSummary(shape)}${cutoutText}`;
 
     return html`<details
       class="card collapsible"
@@ -1390,6 +1536,7 @@ export class IrrigateConfigurator extends LitElement {
           <h3>${area.name || area.id}</h3>
           <code class="id-chip">${area.id}</code>
           <span class="chip">${formatNumber(areaNetSize(area), 1)} m²</span>
+          <span class="collapsed-summary">${summaryText}</span>
         </div>
         <button
           class="danger small"
@@ -1474,6 +1621,7 @@ export class IrrigateConfigurator extends LitElement {
     const base = ["areas", areaIndex, "cutouts", cutoutIndex] as (string | number)[];
     const areaId = this.config?.areas[areaIndex]?.id ?? areaIndex;
     const collapseKey = `cutout:${areaId}:${cutoutIndex}`;
+    const summaryText = shapeSummary(cutout);
     return html`<details
       class="subcard collapsible"
       ?open=${!this.collapsed.has(collapseKey)}
@@ -1483,6 +1631,7 @@ export class IrrigateConfigurator extends LitElement {
         <div class="card-title">
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <strong>Cutout ${cutoutIndex + 1}</strong>
+          <span class="collapsed-summary">${summaryText}</span>
         </div>
         <button
           class="danger small"
@@ -1778,6 +1927,7 @@ export class IrrigateConfigurator extends LitElement {
     }));
 
     const collapseKey = `controller:${controller.id}`;
+    const summaryText = controllerSummary(config, controller);
     return html`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(collapseKey)}
@@ -1788,6 +1938,7 @@ export class IrrigateConfigurator extends LitElement {
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${controller.name || controller.id}</h3>
           <code class="id-chip">${controller.id}</code>
+          <span class="collapsed-summary">${summaryText}</span>
         </div>
         <button
           class="danger small"
@@ -1809,10 +1960,11 @@ export class IrrigateConfigurator extends LitElement {
         )}
         ${field(
           "Master valve / pump entity",
-          textInput(
+          entityPicker(
+            this.hass,
             controller.master_valve,
-            (value) => this.setField([...base, "master_valve"], value || undefined),
-            { placeholder: "switch.master_valve", list: "entity-options", mono: true },
+            (value) => this.setField([...base, "master_valve"], value),
+            { label: "Master valve or pump entity" },
           ),
           "Optional shared valve or pump switch opened before zones.",
         )}
@@ -1893,6 +2045,7 @@ export class IrrigateConfigurator extends LitElement {
   private renderSequence(sequence: Sequence, index: number): TemplateResult {
     const total = stepDuration(sequence.root);
     const collapseKey = `sequence:${sequence.id}`;
+    const summaryText = sequenceSummary(sequence);
     return html`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(collapseKey)}
@@ -1904,6 +2057,7 @@ export class IrrigateConfigurator extends LitElement {
           <h3>${sequence.name || sequence.id}</h3>
           <code class="id-chip">${sequence.id}</code>
           <span class="chip">Total ${formatDuration(total)}</span>
+          <span class="collapsed-summary">${summaryText}</span>
         </div>
         <div class="row">
           <button
@@ -2083,6 +2237,7 @@ export class IrrigateConfigurator extends LitElement {
     }));
 
     const collapseKey = `schedule:${schedule.id}`;
+    const summaryText = scheduleSummary(config, schedule);
     return html`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(collapseKey)}
@@ -2096,6 +2251,7 @@ export class IrrigateConfigurator extends LitElement {
           <span class="chip ${schedule.enabled === false ? "warn" : "ok"}">
             ${schedule.enabled === false ? "Disabled" : "Enabled"}
           </span>
+          <span class="collapsed-summary">${summaryText}</span>
         </div>
         <div class="row">
           <button
@@ -2340,6 +2496,7 @@ export class IrrigateConfigurator extends LitElement {
   private renderNode(node: HydraulicNode, index: number): TemplateResult {
     const base = ["hydraulics", "nodes", index] as (string | number)[];
     const collapseKey = `node:${node.id}`;
+    const summaryText = nodeSummary(node);
     return html`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(collapseKey)}
@@ -2353,6 +2510,7 @@ export class IrrigateConfigurator extends LitElement {
           <span class="kind-badge" style="background:${KIND_COLORS[node.kind] ?? "#607d8b"}">
             ${KIND_LABELS[node.kind] ?? node.kind}
           </span>
+          <span class="collapsed-summary">${summaryText}</span>
         </div>
         <button
           class="danger small"
@@ -2428,6 +2586,7 @@ export class IrrigateConfigurator extends LitElement {
       label: `${node.name || node.id} (${node.kind})`,
     }));
     const collapseKey = `edge:${edge.from}:${edge.to}:${index}`;
+    const summaryText = edgeSummary(edge);
     return html`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(collapseKey)}
@@ -2437,6 +2596,7 @@ export class IrrigateConfigurator extends LitElement {
         <div class="card-title">
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${edge.from} → ${edge.to}</h3>
+          <span class="collapsed-summary">${summaryText}</span>
         </div>
         <button
           class="danger small"
@@ -2971,10 +3131,17 @@ export class IrrigateConfigurator extends LitElement {
     }
 
     button.icon-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       min-width: 28px;
       padding: 2px 8px;
       font-size: 16px;
-      line-height: 1.2;
+      line-height: 1;
+    }
+
+    button.icon-button svg {
+      display: block;
     }
 
     .tabs {
@@ -3050,6 +3217,16 @@ export class IrrigateConfigurator extends LitElement {
 
     details.collapsible[open] > summary .collapse-caret {
       transform: rotate(90deg);
+    }
+
+    .collapsed-summary {
+      display: none;
+      font-size: 12px;
+      color: var(--secondary-text-color, #727272);
+    }
+
+    details.collapsible:not([open]) > summary .collapsed-summary {
+      display: inline;
     }
 
     .section-head {
@@ -3159,6 +3336,11 @@ export class IrrigateConfigurator extends LitElement {
 
     .field.align-end {
       justify-content: flex-end;
+    }
+
+    ha-entity-picker {
+      display: block;
+      width: 100%;
     }
 
     input[type="text"],
