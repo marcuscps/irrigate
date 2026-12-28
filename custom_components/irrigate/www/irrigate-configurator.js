@@ -2700,7 +2700,8 @@ W = $, W.properties = {
 
     .collapse-caret {
       display: inline-block;
-      font-size: 12px;
+      font-size: 16px;
+      line-height: 1;
       color: var(--secondary-text-color, #727272);
       transition: transform 120ms ease;
     }
