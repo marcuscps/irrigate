@@ -782,7 +782,7 @@ function ir(e) {
         stroke-linejoin="round"
         aria-hidden="true"
       >
-        <path d="M4 8L12.69 5.67A9 9 0 0 1 12.69 10.33Z" />
+        <path d="M4 8L12.31 4.56A9 9 0 0 1 12.31 11.44Z" />
       </svg>` : O`<svg
       class="summary-icon"
       width="14"
@@ -1625,7 +1625,7 @@ var $ = class extends L {
         stroke-linejoin="round"
         aria-hidden="true"
       >
-        <path d="M4 8L12.69 5.67A9 9 0 0 1 12.69 10.33Z" />
+        <path d="M4 8L12.31 4.56A9 9 0 0 1 12.31 11.44Z" />
       </svg>` : O`<svg
       class="summary-icon"
       width="14"
