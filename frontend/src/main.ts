@@ -96,6 +96,168 @@ function shapeSummary(shape: AreaShape): string {
   return `Polygon ${shape.points.length} pts · ${formatNumber(width, 2)} × ${formatNumber(height, 2)} m @ ${formatNumber(minX, 2)}, ${formatNumber(minY, 2)}`;
 }
 
+function shapeSummaryIcon(shape: AreaShape): TemplateResult {
+  if (shape.type === "rect") {
+    return svg`<svg
+      class="summary-icon"
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="2.5" y="4" width="11" height="8" rx="1" />
+    </svg>`;
+  }
+  if (shape.type === "circle") {
+    const sweep = shape.sweep_deg ?? 360;
+    if (sweep < 359.999) {
+      return svg`<svg
+        class="summary-icon"
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M8 8V2.5A5.5 5.5 0 0 1 13.5 8Z" />
+      </svg>`;
+    }
+    return svg`<svg
+      class="summary-icon"
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="5.5" />
+    </svg>`;
+  }
+  return svg`<svg
+    class="summary-icon"
+    width="14"
+    height="14"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M8 2.5l5 3.2-1.9 6H4.9L3 5.7 8 2.5z" />
+  </svg>`;
+}
+
+function emitterSummaryIcon(emitter: Emitter): TemplateResult {
+  if (emitter.type === "rect") {
+    return svg`<svg
+      class="summary-icon"
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="2.5" y="4" width="11" height="8" rx="1" />
+    </svg>`;
+  }
+  if (emitter.type === "sector") {
+    const sweep = emitter.sweep_deg ?? 360;
+    if (sweep < 359.999) {
+      return svg`<svg
+        class="summary-icon"
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M8 8V2.5A5.5 5.5 0 0 1 13.5 8Z" />
+      </svg>`;
+    }
+    return svg`<svg
+      class="summary-icon"
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="5.5" />
+    </svg>`;
+  }
+  return svg`<svg
+    class="summary-icon"
+    width="14"
+    height="14"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M8 2.5c2 2.4 3.5 4.1 3.5 6.1a3.5 3.5 0 0 1-7 0c0-2 1.5-3.7 3.5-6.1z" />
+  </svg>`;
+}
+
+function emitterSummary(config: Config, emitter: Emitter): string {
+  const parts: string[] = [];
+  const position = emitter.position
+    ? ` @ ${formatNumber(emitter.position[0], 2)}, ${formatNumber(emitter.position[1], 2)}`
+    : "";
+  if (emitter.type === "sector") {
+    const sweep = emitter.sweep_deg ?? 360;
+    const azimuth = emitter.azimuth_deg ?? 0;
+    const shapeText =
+      sweep >= 359.999
+        ? `Circle R ${formatNumber(emitter.radius ?? 1, 2)} m`
+        : `Sector ${formatNumber(sweep, 1)}° @ ${formatNumber(azimuth, 1)}° · R ${formatNumber(emitter.radius ?? 1, 2)} m`;
+    parts.push(`${shapeText}${position}`);
+  } else if (emitter.type === "rect") {
+    const rotation = emitter.rotation_deg ?? 0;
+    const rotationText = rotation ? `, ${formatNumber(rotation, 1)}°` : "";
+    parts.push(
+      `Rectangle ${formatNumber(emitter.width ?? 1, 2)} × ${formatNumber(emitter.length ?? 1, 2)} m${position}${rotationText}`,
+    );
+  } else {
+    parts.push("Drip");
+  }
+  parts.push(`${formatNumber(emitter.flow_lpm, 2)} L/min`);
+  if (emitter.area_id) {
+    const area = config.areas.find((item) => item.id === emitter.area_id);
+    parts.push(area?.name || emitter.area_id);
+  }
+  return parts.join(" · ");
+}
+
 function zoneSummary(config: Config, zone: Zone): string {
   const parts = [zone.entity_id || "No valve entity"];
   const emitters = zone.emitters ?? [];
@@ -566,8 +728,15 @@ export class IrrigateConfigurator extends LitElement {
     this.requestUpdate();
   }
 
+  private emitterCollapseKeys(zone: Zone): string[] {
+    return (zone.emitters ?? []).map((_, index) => `emitter:${zone.id}:${index}`);
+  }
+
   private zoneCollapseKeys(): string[] {
-    return (this.config?.zones ?? []).map((zone) => `zone:${zone.id}`);
+    return (this.config?.zones ?? []).flatMap((zone) => [
+      `zone:${zone.id}`,
+      ...this.emitterCollapseKeys(zone),
+    ]);
   }
 
   private cutoutCollapseKeys(area: Area): string[] {
@@ -1343,7 +1512,13 @@ export class IrrigateConfigurator extends LitElement {
       <div class="subsection">
         <div class="sub-head">
           <h4>Emitters</h4>
-          <button class="small" @click=${() => this.addEmitter(index)}>+ Add emitter</button>
+          <div class="row">
+            ${this.renderCollapseAllButton(this.emitterCollapseKeys(zone), {
+              iconOnly: true,
+              label: "emitters",
+            })}
+            <button class="small" @click=${() => this.addEmitter(index)}>+ Add emitter</button>
+          </div>
         </div>
         ${emitters.length === 0
           ? html`<div class="grid">
@@ -1373,18 +1548,41 @@ export class IrrigateConfigurator extends LitElement {
     emitterIndex: number,
     areaOptions: { value: string; label: string }[],
   ): TemplateResult {
+    const config = this.config!;
+    const zone = config.zones[zoneIndex];
     const base = ["zones", zoneIndex, "emitters", emitterIndex] as (string | number)[];
+    const collapseKey = `emitter:${zone.id}:${emitterIndex}`;
+    const summaryText = emitterSummary(config, emitter);
     const setPosition = (axis: 0 | 1, value: number | undefined) => {
       const position = [emitter.position?.[0] ?? 0, emitter.position?.[1] ?? 0];
       position[axis] = value ?? 0;
       this.setField([...base, "position"], position);
     };
 
-    return html`<div class="subcard">
-      <div class="subcard-head">
-        <strong>Emitter ${emitterIndex + 1}</strong>
-        <button class="danger small" @click=${() => this.removeEmitter(zoneIndex, emitterIndex)}>Remove</button>
-      </div>
+    return html`<details
+      class="subcard collapsible"
+      ?open=${!this.collapsed.has(collapseKey)}
+      @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+    >
+      <summary class="subcard-head">
+        <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
+          <strong>Emitter ${emitterIndex + 1}</strong>
+          <span class="collapsed-summary">
+            ${emitterSummaryIcon(emitter)}<span>${summaryText}</span>
+          </span>
+        </div>
+        <button
+          class="danger small"
+          @click=${(event: Event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            this.removeEmitter(zoneIndex, emitterIndex);
+          }}
+        >
+          Remove
+        </button>
+      </summary>
       <div class="grid">
         ${field(
           "Type",
@@ -1479,7 +1677,7 @@ export class IrrigateConfigurator extends LitElement {
             )
           : nothing}
       </div>
-    </div>`;
+    </details>`;
   }
 
   /* ------------------------------- areas ------------------------------- */
@@ -1536,7 +1734,7 @@ export class IrrigateConfigurator extends LitElement {
           <h3>${area.name || area.id}</h3>
           <code class="id-chip">${area.id}</code>
           <span class="chip">${formatNumber(areaNetSize(area), 1)} m²</span>
-          <span class="collapsed-summary">${summaryText}</span>
+          <span class="collapsed-summary">${shapeSummaryIcon(shape)}<span>${summaryText}</span></span>
         </div>
         <button
           class="danger small"
@@ -1631,7 +1829,7 @@ export class IrrigateConfigurator extends LitElement {
         <div class="card-title">
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <strong>Cutout ${cutoutIndex + 1}</strong>
-          <span class="collapsed-summary">${summaryText}</span>
+          <span class="collapsed-summary">${shapeSummaryIcon(cutout)}<span>${summaryText}</span></span>
         </div>
         <button
           class="danger small"
@@ -3221,12 +3419,18 @@ export class IrrigateConfigurator extends LitElement {
 
     .collapsed-summary {
       display: none;
+      align-items: center;
+      gap: 4px;
       font-size: 12px;
       color: var(--secondary-text-color, #727272);
     }
 
+    .collapsed-summary svg {
+      flex-shrink: 0;
+    }
+
     details.collapsible:not([open]) > summary .collapsed-summary {
-      display: inline;
+      display: inline-flex;
     }
 
     .section-head {

@@ -756,7 +756,62 @@ function rr(e) {
 	let t = e.points.map(([e]) => e), n = e.points.map(([, e]) => e), r = Math.min(...t), i = Math.min(...n), a = Math.max(...t) - r, o = Math.max(...n) - i;
 	return `Polygon ${e.points.length} pts · ${U(a, 2)} × ${U(o, 2)} m @ ${U(r, 2)}, ${U(i, 2)}`;
 }
-var ir = {
+function ir(e) {
+	return e.type === "rect" ? O`<svg
+      class="summary-icon"
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="2.5" y="4" width="11" height="8" rx="1" />
+    </svg>` : e.type === "circle" ? (e.sweep_deg ?? 360) < 359.999 ? O`<svg
+        class="summary-icon"
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M8 8V2.5A5.5 5.5 0 0 1 13.5 8Z" />
+      </svg>` : O`<svg
+      class="summary-icon"
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="5.5" />
+    </svg>` : O`<svg
+    class="summary-icon"
+    width="14"
+    height="14"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M8 2.5l5 3.2-1.9 6H4.9L3 5.7 8 2.5z" />
+  </svg>`;
+}
+var ar = {
 	source: "#1565c0",
 	rainwater: "#0097a7",
 	reservoir: "#5d4037",
@@ -768,7 +823,7 @@ var ir = {
 	reservoir: "Reservoir / tank",
 	pump: "Pump",
 	manifold: "Manifold / junction"
-}, ar = /* @__PURE__ */ new Set(["rainwater", "reservoir"]), or = [
+}, or = /* @__PURE__ */ new Set(["rainwater", "reservoir"]), sr = [
 	"switch",
 	"valve",
 	"input_boolean",
@@ -787,9 +842,9 @@ function q(e) {
 		return String(e);
 	}
 }
-function sr(e, t) {
+function cr(e, t) {
 	if (e.kind === "zone") return e.zone_id === t ? null : e;
-	let n = e.steps.map((e) => sr(e, t)).filter((e) => e !== null);
+	let n = e.steps.map((e) => cr(e, t)).filter((e) => e !== null);
 	return n.length === 0 ? null : {
 		kind: e.kind,
 		steps: n
@@ -805,11 +860,11 @@ function J(e, t, n = {}) {
     @input=${(e) => t(e.target.value)}
   />`;
 }
-function cr(e, t, n, r = {}) {
+function lr(e, t, n, r = {}) {
 	return D`<ha-entity-picker
     .hass=${e}
     .value=${t ?? ""}
-    .includeDomains=${r.domains ?? or}
+    .includeDomains=${r.domains ?? sr}
     .ariaLabel=${r.label ?? ""}
     allow-custom-entity
     @value-changed=${(e) => n(e.detail.value || void 0)}
@@ -847,7 +902,7 @@ function Z(e, t, n, r = {}) {
     ${t.map((t) => D`<option value=${t.value} ?selected=${e === t.value}>${t.label}</option>`)}
   </select>`;
 }
-function lr(e, t, n) {
+function ur(e, t, n) {
 	return D`<label class="check">
     <input
       type="checkbox"
@@ -940,8 +995,11 @@ var $ = class extends L {
 	recordToggle(e, t) {
 		t.currentTarget.open ? this.collapsed.delete(e) : this.collapsed.add(e), this.requestUpdate();
 	}
+	emitterCollapseKeys(e) {
+		return (e.emitters ?? []).map((t, n) => `emitter:${e.id}:${n}`);
+	}
 	zoneCollapseKeys() {
-		return (this.config?.zones ?? []).map((e) => `zone:${e.id}`);
+		return (this.config?.zones ?? []).flatMap((e) => [`zone:${e.id}`, ...this.emitterCollapseKeys(e)]);
 	}
 	cutoutCollapseKeys(e) {
 		return (e.cutouts ?? []).map((t, n) => `cutout:${e.id}:${n}`);
@@ -1087,7 +1145,7 @@ var $ = class extends L {
 			n.zones.splice(e, 1);
 			let i = [];
 			for (let e of n.sequences) {
-				let t = sr(e.root, r);
+				let t = cr(e.root, r);
 				t && (e.root = t, i.push(e));
 			}
 			n.sequences = i;
@@ -1476,20 +1534,26 @@ var $ = class extends L {
       </summary>
       <div class="grid">
         ${Q("Name", J(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
-        ${Q("Valve entity", cr(this.hass, e.entity_id, (e) => this.setField([...r, "entity_id"], e ?? ""), { label: "Valve entity" }), "Entity that opens this valve (switch, valve, etc.).")}
+        ${Q("Valve entity", lr(this.hass, e.entity_id, (e) => this.setField([...r, "entity_id"], e ?? ""), { label: "Valve entity" }), "Entity that opens this valve (switch, valve, etc.).")}
         ${Q("Controller", Z(e.controller_id, i, (e) => this.setField([...r, "controller_id"], e || void 0), { placeholder: "None (standalone)" }))}
         ${Q("Supply node", Z(e.supply_node, a, (e) => this.setField([...r, "supply_node"], e || void 0), { placeholder: "From controller or default root" }))}
         ${Q("Max runtime (min)", X(e.max_runtime_s, (e) => this.setField([...r, "max_runtime_s"], e), { placeholder: "Unlimited" }), "Safety cap per activation. Blank means unlimited.")}
         <div class="field">
           <span class="label">Manual runs</span>
-          ${lr(e.allow_manual !== !1, (e) => this.setField([...r, "allow_manual"], e), "Allow manual / ad-hoc runs")}
+          ${ur(e.allow_manual !== !1, (e) => this.setField([...r, "allow_manual"], e), "Allow manual / ad-hoc runs")}
         </div>
       </div>
 
       <div class="subsection">
         <div class="sub-head">
           <h4>Emitters</h4>
-          <button class="small" @click=${() => this.addEmitter(t)}>+ Add emitter</button>
+          <div class="row">
+            ${this.renderCollapseAllButton(this.emitterCollapseKeys(e), {
+			iconOnly: !0,
+			label: "emitters"
+		})}
+            <button class="small" @click=${() => this.addEmitter(t)}>+ Add emitter</button>
+          </div>
         </div>
         ${s.length === 0 ? D`<div class="grid">
               ${Q("Design flow (L/min)", Y(e.flow_lpm, (e) => this.setField([...r, "flow_lpm"], e), { placeholder: "Optional" }), "Total zone flow, or add emitters below to derive it.")}
@@ -1503,20 +1567,103 @@ var $ = class extends L {
     </details>`;
 	}
 	renderEmitter(e, t, n, r) {
-		let i = [
+		let i = this.config, a = i.zones[t], o = [
 			"zones",
 			t,
 			"emitters",
 			n
-		], a = (t, n) => {
+		], s = `emitter:${a.id}:${n}`, c = function(e, t) {
+			let n = [], r = t.position ? ` @ ${U(t.position[0], 2)}, ${U(t.position[1], 2)}` : "";
+			if (t.type === "sector") {
+				let e = t.sweep_deg ?? 360, i = t.azimuth_deg ?? 0, a = e >= 359.999 ? `Circle R ${U(t.radius ?? 1, 2)} m` : `Sector ${U(e, 1)}° @ ${U(i, 1)}° · R ${U(t.radius ?? 1, 2)} m`;
+				n.push(`${a}${r}`);
+			} else if (t.type === "rect") {
+				let e = t.rotation_deg ?? 0, i = e ? `, ${U(e, 1)}°` : "";
+				n.push(`Rectangle ${U(t.width ?? 1, 2)} × ${U(t.length ?? 1, 2)} m${r}${i}`);
+			} else n.push("Drip");
+			if (n.push(`${U(t.flow_lpm, 2)} L/min`), t.area_id) {
+				let r = e.areas.find((e) => e.id === t.area_id);
+				n.push(r?.name || t.area_id);
+			}
+			return n.join(" · ");
+		}(i, e), l = (t, n) => {
 			let r = [e.position?.[0] ?? 0, e.position?.[1] ?? 0];
-			r[t] = n ?? 0, this.setField([...i, "position"], r);
+			r[t] = n ?? 0, this.setField([...o, "position"], r);
 		};
-		return D`<div class="subcard">
-      <div class="subcard-head">
-        <strong>Emitter ${n + 1}</strong>
-        <button class="danger small" @click=${() => this.removeEmitter(t, n)}>Remove</button>
-      </div>
+		return D`<details
+      class="subcard collapsible"
+      ?open=${!this.collapsed.has(s)}
+      @toggle=${(e) => this.recordToggle(s, e)}
+    >
+      <summary class="subcard-head">
+        <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
+          <strong>Emitter ${n + 1}</strong>
+          <span class="collapsed-summary">
+            ${e.type === "rect" ? O`<svg
+      class="summary-icon"
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="2.5" y="4" width="11" height="8" rx="1" />
+    </svg>` : e.type === "sector" ? (e.sweep_deg ?? 360) < 359.999 ? O`<svg
+        class="summary-icon"
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M8 8V2.5A5.5 5.5 0 0 1 13.5 8Z" />
+      </svg>` : O`<svg
+      class="summary-icon"
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="5.5" />
+    </svg>` : O`<svg
+    class="summary-icon"
+    width="14"
+    height="14"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M8 2.5c2 2.4 3.5 4.1 3.5 6.1a3.5 3.5 0 0 1-7 0c0-2 1.5-3.7 3.5-6.1z" />
+  </svg>`}<span>${c}</span>
+          </span>
+        </div>
+        <button
+          class="danger small"
+          @click=${(e) => {
+			e.preventDefault(), e.stopPropagation(), this.removeEmitter(t, n);
+		}}
+        >
+          Remove
+        </button>
+      </summary>
       <div class="grid">
         ${Q("Type", Z(e.type, [
 			{
@@ -1532,21 +1679,21 @@ var $ = class extends L {
 				label: "Drip (no throw geometry)"
 			}
 		], (e) => this.setEmitterType(t, n, e)))}
-        ${Q("Flow (L/min)", Y(e.flow_lpm, (e) => this.setField([...i, "flow_lpm"], e ?? 0), { min: 0 }))}
-        ${Q("Target area", Z(e.area_id, r, (e) => this.setField([...i, "area_id"], e || void 0), { placeholder: "Unassigned" }))}
-        ${e.type === "drip" ? A : Q("Position X (m)", Y(e.position?.[0], (e) => a(0, e)))}
-        ${e.type === "drip" ? A : Q("Position Y (m)", Y(e.position?.[1], (e) => a(1, e)))}
-        ${e.type === "sector" ? Q("Radius (m)", Y(e.radius, (e) => this.setField([...i, "radius"], e ?? 1), { min: 0 })) : A}
-        ${e.type === "sector" ? Q("Sweep (°)", Y(e.sweep_deg ?? 360, (e) => this.setField([...i, "sweep_deg"], e ?? 360), {
+        ${Q("Flow (L/min)", Y(e.flow_lpm, (e) => this.setField([...o, "flow_lpm"], e ?? 0), { min: 0 }))}
+        ${Q("Target area", Z(e.area_id, r, (e) => this.setField([...o, "area_id"], e || void 0), { placeholder: "Unassigned" }))}
+        ${e.type === "drip" ? A : Q("Position X (m)", Y(e.position?.[0], (e) => l(0, e)))}
+        ${e.type === "drip" ? A : Q("Position Y (m)", Y(e.position?.[1], (e) => l(1, e)))}
+        ${e.type === "sector" ? Q("Radius (m)", Y(e.radius, (e) => this.setField([...o, "radius"], e ?? 1), { min: 0 })) : A}
+        ${e.type === "sector" ? Q("Sweep (°)", Y(e.sweep_deg ?? 360, (e) => this.setField([...o, "sweep_deg"], e ?? 360), {
 			min: 0,
 			max: 360
 		})) : A}
-        ${e.type === "sector" ? Q("Azimuth (°)", Y(e.azimuth_deg ?? 0, (e) => this.setField([...i, "azimuth_deg"], e ?? 0)), "0 = north, increasing clockwise.") : A}
-        ${e.type === "rect" ? Q("Width (m)", Y(e.width, (e) => this.setField([...i, "width"], e ?? 1), { min: 0 })) : A}
-        ${e.type === "rect" ? Q("Length (m)", Y(e.length, (e) => this.setField([...i, "length"], e ?? 1), { min: 0 })) : A}
-        ${e.type === "rect" ? Q("Rotation (°)", Y(e.rotation_deg ?? 0, (e) => this.setField([...i, "rotation_deg"], e ?? 0))) : A}
+        ${e.type === "sector" ? Q("Azimuth (°)", Y(e.azimuth_deg ?? 0, (e) => this.setField([...o, "azimuth_deg"], e ?? 0)), "0 = north, increasing clockwise.") : A}
+        ${e.type === "rect" ? Q("Width (m)", Y(e.width, (e) => this.setField([...o, "width"], e ?? 1), { min: 0 })) : A}
+        ${e.type === "rect" ? Q("Length (m)", Y(e.length, (e) => this.setField([...o, "length"], e ?? 1), { min: 0 })) : A}
+        ${e.type === "rect" ? Q("Rotation (°)", Y(e.rotation_deg ?? 0, (e) => this.setField([...o, "rotation_deg"], e ?? 0))) : A}
       </div>
-    </div>`;
+    </details>`;
 	}
 	renderAreas() {
 		let e = this.config;
@@ -1591,7 +1738,7 @@ var $ = class extends L {
 			let t = (e.cutouts ?? []).reduce((e, t) => e + rn(t), 0);
 			return Math.max(0, rn(e.shape) - t);
 		}(e), 1)} m²</span>
-          <span class="collapsed-summary">${s}</span>
+          <span class="collapsed-summary">${ir(r)}<span>${s}</span></span>
         </div>
         <button
           class="danger small"
@@ -1673,7 +1820,7 @@ var $ = class extends L {
         <div class="card-title">
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <strong>Cutout ${t + 1}</strong>
-          <span class="collapsed-summary">${a}</span>
+          <span class="collapsed-summary">${ir(n)}<span>${a}</span></span>
         </div>
         <button
           class="danger small"
@@ -1926,7 +2073,7 @@ var $ = class extends L {
       </summary>
       <div class="grid">
         ${Q("Name", J(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back garden manifold" }))}
-        ${Q("Master valve / pump entity", cr(this.hass, e.master_valve, (e) => this.setField([...r, "master_valve"], e), { label: "Master valve or pump entity" }), "Optional shared valve or pump switch opened before zones.")}
+        ${Q("Master valve / pump entity", lr(this.hass, e.master_valve, (e) => this.setField([...r, "master_valve"], e), { label: "Master valve or pump entity" }), "Optional shared valve or pump switch opened before zones.")}
         ${Q("Supply node", Z(e.supply_node, i, (e) => this.setField([...r, "supply_node"], e || void 0), { placeholder: "Default hydraulic root" }))}
         ${Q("Max parallel zones", Y(e.max_parallel_zones, (e) => this.setField([...r, "max_parallel_zones"], e), {
 			min: 1,
@@ -2164,7 +2311,7 @@ var $ = class extends L {
         ${Q("Sequence", Z(e.sequence_id, o, (e) => this.setField([...r, "sequence_id"], e)))}
         <div class="field">
           <span class="label">State</span>
-          ${lr(e.enabled !== !1, (e) => this.setField([...r, "enabled"], e), "Enabled")}
+          ${ur(e.enabled !== !1, (e) => this.setField([...r, "enabled"], e), "Enabled")}
         </div>
         <div class="field">
           <span class="label">Anchor</span>
@@ -2339,7 +2486,7 @@ var $ = class extends L {
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
-          <span class="kind-badge" style="background:${ir[e.kind] ?? "#607d8b"}">
+          <span class="kind-badge" style="background:${ar[e.kind] ?? "#607d8b"}">
             ${K[e.kind] ?? e.kind}
           </span>
           <span class="collapsed-summary">${i}</span>
@@ -2371,7 +2518,7 @@ var $ = class extends L {
 			min: 0,
 			placeholder: "Optional"
 		})) : A}
-        ${ar.has(e.kind) ? Q("Volume (L)", Y(e.volume_l, (e) => this.setField([...n, "volume_l"], e), {
+        ${or.has(e.kind) ? Q("Volume (L)", Y(e.volume_l, (e) => this.setField([...n, "volume_l"], e), {
 			min: 0,
 			placeholder: "Optional"
 		})) : A}
@@ -2473,7 +2620,7 @@ var $ = class extends L {
       ${t.map((e) => {
 			let t = d.get(e.id);
 			if (!t) return A;
-			let n = ir[e.kind] ?? "#607d8b";
+			let n = ar[e.kind] ?? "#607d8b";
 			return O`<g>
           <rect
             x=${t.x}
@@ -2906,12 +3053,18 @@ W = $, W.properties = {
 
     .collapsed-summary {
       display: none;
+      align-items: center;
+      gap: 4px;
       font-size: 12px;
       color: var(--secondary-text-color, #727272);
     }
 
+    .collapsed-summary svg {
+      flex-shrink: 0;
+    }
+
     details.collapsible:not([open]) > summary .collapsed-summary {
-      display: inline;
+      display: inline-flex;
     }
 
     .section-head {
