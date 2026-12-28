@@ -842,7 +842,7 @@ function Q(e, t, n) {
 }
 var $ = class extends L {
 	constructor(...e) {
-		super(...e), this.hass = null, this.config = null, this.loading = !0, this.saving = !1, this.dirty = !1, this.error = null, this.status = null, this.warnings = [], this.entryId = null, this.tab = "zones", this.plan = null, this.previewSeq = "", this.previewMode = "scale", this.previewScale = 1, this.previewDurationMin = 10, this.previewLoading = !1, this.previewError = null, this.loadStarted = !1;
+		super(...e), this.hass = null, this.config = null, this.loading = !0, this.saving = !1, this.dirty = !1, this.error = null, this.status = null, this.warnings = [], this.entryId = null, this.tab = "zones", this.plan = null, this.previewSeq = "", this.previewMode = "scale", this.previewScale = 1, this.previewDurationMin = 10, this.previewLoading = !1, this.previewError = null, this.loadStarted = !1, this.collapsed = /* @__PURE__ */ new Set();
 	}
 	connectedCallback() {
 		super.connectedCallback(), this.maybeLoad();
@@ -916,6 +916,23 @@ var $ = class extends L {
 			let i = t[t.length - 1];
 			n === void 0 ? delete r[i] : r[i] = n;
 		}(n, e, t));
+	}
+	recordToggle(e, t) {
+		t.currentTarget.open ? this.collapsed.delete(e) : this.collapsed.add(e), this.requestUpdate();
+	}
+	zoneCollapseKeys() {
+		return (this.config?.zones ?? []).map((e) => `zone:${e.id}`);
+	}
+	areaCollapseKeys() {
+		return (this.config?.areas ?? []).flatMap((e) => [`area:${e.id}`, ...(e.cutouts ?? []).map((t, n) => `cutout:${e.id}:${n}`)]);
+	}
+	allCollapsed(e) {
+		return e.length > 0 && e.every((e) => this.collapsed.has(e));
+	}
+	toggleAllCollapsed(e) {
+		let t = !this.allCollapsed(e);
+		for (let n of e) t ? this.collapsed.add(n) : this.collapsed.delete(n);
+		this.requestUpdate();
 	}
 	selectTab(e) {
 		this.tab = e, e === "preview" && this.config && this.previewSeq && !this.plan && !this.previewLoading && this.runPreview();
@@ -1321,7 +1338,15 @@ var $ = class extends L {
           <h2>Zones</h2>
           <p class="muted">A zone is one physical valve entity and the emitters it supplies.</p>
         </div>
-        <button class="primary" @click=${this.addZone}>+ Add zone</button>
+        <div class="row">
+          <button
+            ?disabled=${e.zones.length === 0}
+            @click=${() => this.toggleAllCollapsed(this.zoneCollapseKeys())}
+          >
+            ${this.allCollapsed(this.zoneCollapseKeys()) ? "Expand all" : "Collapse all"}
+          </button>
+          <button class="primary" @click=${this.addZone}>+ Add zone</button>
+        </div>
       </div>
       <div class="split">
         <div>
@@ -1347,15 +1372,27 @@ var $ = class extends L {
 		})), o = n.areas.map((e) => ({
 			value: e.id,
 			label: e.name || e.id
-		})), s = e.emitters ?? [];
-		return D`<article class="card">
-      <div class="card-head">
+		})), s = e.emitters ?? [], c = `zone:${e.id}`;
+		return D`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(c)}
+      @toggle=${(e) => this.recordToggle(c, e)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
         </div>
-        <button class="danger small" @click=${() => this.removeZone(t)}>Delete</button>
-      </div>
+        <button
+          class="danger small"
+          @click=${(e) => {
+			e.preventDefault(), e.stopPropagation(), this.removeZone(t);
+		}}
+        >
+          Delete
+        </button>
+      </summary>
       <div class="grid">
         ${Q("Name", J(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
         ${Q("Valve entity", J(e.entity_id, (e) => this.setField([...r, "entity_id"], e), {
@@ -1386,7 +1423,7 @@ var $ = class extends L {
             </div>`}
         ${s.map((e, n) => this.renderEmitter(e, t, n, o))}
       </div>
-    </article>`;
+    </details>`;
 	}
 	renderEmitter(e, t, n, r) {
 		let i = [
@@ -1444,7 +1481,15 @@ var $ = class extends L {
             Define watered areas in metres and place emitters to preview coverage and precipitation rates.
           </p>
         </div>
-        <button class="primary" @click=${this.addArea}>+ Add area</button>
+        <div class="row">
+          <button
+            ?disabled=${e.areas.length === 0}
+            @click=${() => this.toggleAllCollapsed(this.areaCollapseKeys())}
+          >
+            ${this.allCollapsed(this.areaCollapseKeys()) ? "Expand all" : "Collapse all"}
+          </button>
+          <button class="primary" @click=${this.addArea}>+ Add area</button>
+        </div>
       </div>
       <div class="split">
         <div>
@@ -1459,10 +1504,15 @@ var $ = class extends L {
     `;
 	}
 	renderArea(e, t) {
-		let n = ["areas", t], r = e.shape, i = e.cutouts ?? [];
-		return D`<article class="card">
-      <div class="card-head">
+		let n = ["areas", t], r = e.shape, i = e.cutouts ?? [], a = `area:${e.id}`;
+		return D`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(a)}
+      @toggle=${(e) => this.recordToggle(a, e)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
           <span class="chip">${U(function(e) {
@@ -1470,8 +1520,15 @@ var $ = class extends L {
 			return Math.max(0, rn(e.shape) - t);
 		}(e), 1)} m²</span>
         </div>
-        <button class="danger small" @click=${() => this.removeArea(t)}>Delete</button>
-      </div>
+        <button
+          class="danger small"
+          @click=${(e) => {
+			e.preventDefault(), e.stopPropagation(), this.removeArea(t);
+		}}
+        >
+          Delete
+        </button>
+      </summary>
       <div class="area-fields">
         <div class="field-row">
           ${Q("Name", J(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
@@ -1519,7 +1576,7 @@ var $ = class extends L {
               Optional exclusion subshapes subtracted from the area, such as paths, sheds or beds.
             </p>` : i.map((e, n) => this.renderCutout(t, n, e))}
       </div>
-    </article>`;
+    </details>`;
 	}
 	renderCutout(e, t, n) {
 		let r = [
@@ -1527,14 +1584,26 @@ var $ = class extends L {
 			e,
 			"cutouts",
 			t
-		];
-		return D`<div class="subcard">
-      <div class="subcard-head">
-        <strong>Cutout ${t + 1}</strong>
-        <button class="danger small" @click=${() => this.removeCutout(e, t)}>
+		], i = `cutout:${this.config?.areas[e]?.id ?? e}:${t}`;
+		return D`<details
+      class="subcard collapsible"
+      ?open=${!this.collapsed.has(i)}
+      @toggle=${(e) => this.recordToggle(i, e)}
+    >
+      <summary class="subcard-head">
+        <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
+          <strong>Cutout ${t + 1}</strong>
+        </div>
+        <button
+          class="danger small"
+          @click=${(n) => {
+			n.preventDefault(), n.stopPropagation(), this.removeCutout(e, t);
+		}}
+        >
           Remove
         </button>
-      </div>
+      </summary>
       <div class="area-fields">
         <div class="field-row single">
           ${Q("Shape", Z(n.type, [
@@ -1554,7 +1623,7 @@ var $ = class extends L {
         </div>
         ${this.renderShapeParams(n, r)}
       </div>
-    </div>`;
+    </details>`;
 	}
 	renderShapeParams(e, t) {
 		let n = (e, n) => this.setField([...t, e], n);
@@ -2607,6 +2676,37 @@ W = $, W.properties = {
       color: var(--secondary-text-color, #727272);
       text-align: center;
       padding: 28px 16px;
+    }
+
+    details.collapsible > summary {
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+    }
+
+    details.collapsible > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.collapsible > summary:focus-visible {
+      outline: 2px solid var(--primary-color, #03a9f4);
+      outline-offset: 4px;
+      border-radius: 6px;
+    }
+
+    details.collapsible:not([open]) > summary {
+      margin-bottom: 0;
+    }
+
+    .collapse-caret {
+      display: inline-block;
+      font-size: 12px;
+      color: var(--secondary-text-color, #727272);
+      transition: transform 120ms ease;
+    }
+
+    details.collapsible[open] > summary .collapse-caret {
+      transform: rotate(90deg);
     }
 
     .section-head {

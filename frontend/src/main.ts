@@ -306,6 +306,7 @@ export class IrrigateConfigurator extends LitElement {
   previewError: string | null = null;
 
   private loadStarted = false;
+  private collapsed = new Set<string>();
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -412,6 +413,43 @@ export class IrrigateConfigurator extends LitElement {
 
   private setField(path: (string | number)[], value: unknown): void {
     this.mutate((config) => setAt(config, path, value));
+  }
+
+  private recordToggle(key: string, event: Event): void {
+    const details = event.currentTarget as HTMLDetailsElement;
+    if (details.open) {
+      this.collapsed.delete(key);
+    } else {
+      this.collapsed.add(key);
+    }
+    this.requestUpdate();
+  }
+
+  private zoneCollapseKeys(): string[] {
+    return (this.config?.zones ?? []).map((zone) => `zone:${zone.id}`);
+  }
+
+  private areaCollapseKeys(): string[] {
+    return (this.config?.areas ?? []).flatMap((area) => [
+      `area:${area.id}`,
+      ...(area.cutouts ?? []).map((_, index) => `cutout:${area.id}:${index}`),
+    ]);
+  }
+
+  private allCollapsed(keys: string[]): boolean {
+    return keys.length > 0 && keys.every((key) => this.collapsed.has(key));
+  }
+
+  private toggleAllCollapsed(keys: string[]): void {
+    const collapse = !this.allCollapsed(keys);
+    for (const key of keys) {
+      if (collapse) {
+        this.collapsed.add(key);
+      } else {
+        this.collapsed.delete(key);
+      }
+    }
+    this.requestUpdate();
   }
 
   private selectTab(tab: Tab): void {
@@ -970,7 +1008,15 @@ export class IrrigateConfigurator extends LitElement {
           <h2>Zones</h2>
           <p class="muted">A zone is one physical valve entity and the emitters it supplies.</p>
         </div>
-        <button class="primary" @click=${this.addZone}>+ Add zone</button>
+        <div class="row">
+          <button
+            ?disabled=${config.zones.length === 0}
+            @click=${() => this.toggleAllCollapsed(this.zoneCollapseKeys())}
+          >
+            ${this.allCollapsed(this.zoneCollapseKeys()) ? "Expand all" : "Collapse all"}
+          </button>
+          <button class="primary" @click=${this.addZone}>+ Add zone</button>
+        </div>
       </div>
       <div class="split">
         <div>
@@ -1002,15 +1048,30 @@ export class IrrigateConfigurator extends LitElement {
     }));
     const areaOptions = config.areas.map((area) => ({ value: area.id, label: area.name || area.id }));
     const emitters = zone.emitters ?? [];
+    const collapseKey = `zone:${zone.id}`;
 
-    return html`<article class="card">
-      <div class="card-head">
+    return html`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(collapseKey)}
+      @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${zone.name || zone.id}</h3>
           <code class="id-chip">${zone.id}</code>
         </div>
-        <button class="danger small" @click=${() => this.removeZone(index)}>Delete</button>
-      </div>
+        <button
+          class="danger small"
+          @click=${(event: Event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            this.removeZone(index);
+          }}
+        >
+          Delete
+        </button>
+      </summary>
       <div class="grid">
         ${field(
           "Name",
@@ -1088,7 +1149,7 @@ export class IrrigateConfigurator extends LitElement {
             </div>`}
         ${emitters.map((emitter, emitterIndex) => this.renderEmitter(emitter, index, emitterIndex, areaOptions))}
       </div>
-    </article>`;
+    </details>`;
   }
 
   private renderEmitter(
@@ -1218,7 +1279,15 @@ export class IrrigateConfigurator extends LitElement {
             Define watered areas in metres and place emitters to preview coverage and precipitation rates.
           </p>
         </div>
-        <button class="primary" @click=${this.addArea}>+ Add area</button>
+        <div class="row">
+          <button
+            ?disabled=${config.areas.length === 0}
+            @click=${() => this.toggleAllCollapsed(this.areaCollapseKeys())}
+          >
+            ${this.allCollapsed(this.areaCollapseKeys()) ? "Expand all" : "Collapse all"}
+          </button>
+          <button class="primary" @click=${this.addArea}>+ Add area</button>
+        </div>
       </div>
       <div class="split">
         <div>
@@ -1239,16 +1308,31 @@ export class IrrigateConfigurator extends LitElement {
     const base = ["areas", index] as (string | number)[];
     const shape = area.shape;
     const cutouts = area.cutouts ?? [];
+    const collapseKey = `area:${area.id}`;
 
-    return html`<article class="card">
-      <div class="card-head">
+    return html`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(collapseKey)}
+      @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${area.name || area.id}</h3>
           <code class="id-chip">${area.id}</code>
           <span class="chip">${formatNumber(areaNetSize(area), 1)} m²</span>
         </div>
-        <button class="danger small" @click=${() => this.removeArea(index)}>Delete</button>
-      </div>
+        <button
+          class="danger small"
+          @click=${(event: Event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            this.removeArea(index);
+          }}
+        >
+          Delete
+        </button>
+      </summary>
       <div class="area-fields">
         <div class="field-row">
           ${field(
@@ -1308,18 +1392,34 @@ export class IrrigateConfigurator extends LitElement {
             </p>`
           : cutouts.map((cutout, cutoutIndex) => this.renderCutout(index, cutoutIndex, cutout))}
       </div>
-    </article>`;
+    </details>`;
   }
 
   private renderCutout(areaIndex: number, cutoutIndex: number, cutout: AreaShape): TemplateResult {
     const base = ["areas", areaIndex, "cutouts", cutoutIndex] as (string | number)[];
-    return html`<div class="subcard">
-      <div class="subcard-head">
-        <strong>Cutout ${cutoutIndex + 1}</strong>
-        <button class="danger small" @click=${() => this.removeCutout(areaIndex, cutoutIndex)}>
+    const areaId = this.config?.areas[areaIndex]?.id ?? areaIndex;
+    const collapseKey = `cutout:${areaId}:${cutoutIndex}`;
+    return html`<details
+      class="subcard collapsible"
+      ?open=${!this.collapsed.has(collapseKey)}
+      @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+    >
+      <summary class="subcard-head">
+        <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
+          <strong>Cutout ${cutoutIndex + 1}</strong>
+        </div>
+        <button
+          class="danger small"
+          @click=${(event: Event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            this.removeCutout(areaIndex, cutoutIndex);
+          }}
+        >
           Remove
         </button>
-      </div>
+      </summary>
       <div class="area-fields">
         <div class="field-row single">
           ${field(
@@ -1337,7 +1437,7 @@ export class IrrigateConfigurator extends LitElement {
         </div>
         ${this.renderShapeParams(cutout, base)}
       </div>
-    </div>`;
+    </details>`;
   }
 
   private renderShapeParams(shape: AreaShape, shapePath: (string | number)[]): TemplateResult {
@@ -2744,6 +2844,37 @@ export class IrrigateConfigurator extends LitElement {
       color: var(--secondary-text-color, #727272);
       text-align: center;
       padding: 28px 16px;
+    }
+
+    details.collapsible > summary {
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+    }
+
+    details.collapsible > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.collapsible > summary:focus-visible {
+      outline: 2px solid var(--primary-color, #03a9f4);
+      outline-offset: 4px;
+      border-radius: 6px;
+    }
+
+    details.collapsible:not([open]) > summary {
+      margin-bottom: 0;
+    }
+
+    .collapse-caret {
+      display: inline-block;
+      font-size: 12px;
+      color: var(--secondary-text-color, #727272);
+      transition: transform 120ms ease;
+    }
+
+    details.collapsible[open] > summary .collapse-caret {
+      transform: rotate(90deg);
     }
 
     .section-head {
