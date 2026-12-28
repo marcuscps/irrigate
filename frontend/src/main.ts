@@ -128,7 +128,7 @@ function shapeSummaryIcon(shape: AreaShape): TemplateResult {
         stroke-linejoin="round"
         aria-hidden="true"
       >
-        <path d="M4 8L12.31 4.56A9 9 0 0 1 12.31 11.44Z" />
+        <path d="M4 8L11.79 3.5A9 9 0 0 1 11.79 12.5Z" />
       </svg>`;
     }
     return svg`<svg
@@ -194,7 +194,7 @@ function emitterSummaryIcon(emitter: Emitter): TemplateResult {
         stroke-linejoin="round"
         aria-hidden="true"
       >
-        <path d="M4 8L12.31 4.56A9 9 0 0 1 12.31 11.44Z" />
+        <path d="M4 8L11.79 3.5A9 9 0 0 1 11.79 12.5Z" />
       </svg>`;
     }
     return svg`<svg
