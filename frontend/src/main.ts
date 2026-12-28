@@ -429,10 +429,14 @@ export class IrrigateConfigurator extends LitElement {
     return (this.config?.zones ?? []).map((zone) => `zone:${zone.id}`);
   }
 
+  private cutoutCollapseKeys(area: Area): string[] {
+    return (area.cutouts ?? []).map((_, index) => `cutout:${area.id}:${index}`);
+  }
+
   private areaCollapseKeys(): string[] {
     return (this.config?.areas ?? []).flatMap((area) => [
       `area:${area.id}`,
-      ...(area.cutouts ?? []).map((_, index) => `cutout:${area.id}:${index}`),
+      ...this.cutoutCollapseKeys(area),
     ]);
   }
 
@@ -474,12 +478,56 @@ export class IrrigateConfigurator extends LitElement {
     this.requestUpdate();
   }
 
-  private renderCollapseAllButton(keys: string[]): TemplateResult {
+  private renderCollapseAllButton(
+    keys: string[],
+    options: { iconOnly?: boolean; label?: string } = {},
+  ): TemplateResult {
+    const collapsed = this.allCollapsed(keys);
+    const action = collapsed ? "Expand all" : "Collapse all";
+    if (options.iconOnly) {
+      const accessibleLabel = options.label ? `${action} ${options.label}` : action;
+      const icon = collapsed
+        ? svg`<svg
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 7l5 5 5-5M3 13l5 5 5-5" />
+          </svg>`
+        : svg`<svg
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 9l5-5 5 5M3 15l5-5 5 5" />
+          </svg>`;
+      return html`<button
+        class="small icon-button"
+        ?disabled=${keys.length === 0}
+        title=${accessibleLabel}
+        aria-label=${accessibleLabel}
+        @click=${() => this.toggleAllCollapsed(keys)}
+      >
+        ${icon}
+      </button>`;
+    }
     return html`<button
       ?disabled=${keys.length === 0}
       @click=${() => this.toggleAllCollapsed(keys)}
     >
-      ${this.allCollapsed(keys) ? "Expand all" : "Collapse all"}
+      ${action}
     </button>`;
   }
 
@@ -1405,7 +1453,13 @@ export class IrrigateConfigurator extends LitElement {
       <div class="subsection">
         <div class="sub-head">
           <h4>Cutouts</h4>
-          <button class="small" @click=${() => this.addCutout(index)}>+ Add cutout</button>
+          <div class="row">
+            ${this.renderCollapseAllButton(this.cutoutCollapseKeys(area), {
+              iconOnly: true,
+              label: "cutouts",
+            })}
+            <button class="small" @click=${() => this.addCutout(index)}>+ Add cutout</button>
+          </div>
         </div>
         ${cutouts.length === 0
           ? html`<p class="muted small">

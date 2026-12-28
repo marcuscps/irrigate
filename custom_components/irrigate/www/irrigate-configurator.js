@@ -923,8 +923,11 @@ var $ = class extends L {
 	zoneCollapseKeys() {
 		return (this.config?.zones ?? []).map((e) => `zone:${e.id}`);
 	}
+	cutoutCollapseKeys(e) {
+		return (e.cutouts ?? []).map((t, n) => `cutout:${e.id}:${n}`);
+	}
 	areaCollapseKeys() {
-		return (this.config?.areas ?? []).flatMap((e) => [`area:${e.id}`, ...(e.cutouts ?? []).map((t, n) => `cutout:${e.id}:${n}`)]);
+		return (this.config?.areas ?? []).flatMap((e) => [`area:${e.id}`, ...this.cutoutCollapseKeys(e)]);
 	}
 	controllerCollapseKeys() {
 		return (this.config?.controllers ?? []).map((e) => `controller:${e.id}`);
@@ -949,12 +952,49 @@ var $ = class extends L {
 		for (let n of e) t ? this.collapsed.add(n) : this.collapsed.delete(n);
 		this.requestUpdate();
 	}
-	renderCollapseAllButton(e) {
+	renderCollapseAllButton(e, t = {}) {
+		let n = this.allCollapsed(e), r = n ? "Expand all" : "Collapse all";
+		if (t.iconOnly) {
+			let i = t.label ? `${r} ${t.label}` : r, a = n ? O`<svg
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 7l5 5 5-5M3 13l5 5 5-5" />
+          </svg>` : O`<svg
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 9l5-5 5 5M3 15l5-5 5 5" />
+          </svg>`;
+			return D`<button
+        class="small icon-button"
+        ?disabled=${e.length === 0}
+        title=${i}
+        aria-label=${i}
+        @click=${() => this.toggleAllCollapsed(e)}
+      >
+        ${a}
+      </button>`;
+		}
 		return D`<button
       ?disabled=${e.length === 0}
       @click=${() => this.toggleAllCollapsed(e)}
     >
-      ${this.allCollapsed(e) ? "Expand all" : "Collapse all"}
+      ${r}
     </button>`;
 	}
 	selectTab(e) {
@@ -1583,7 +1623,13 @@ var $ = class extends L {
       <div class="subsection">
         <div class="sub-head">
           <h4>Cutouts</h4>
-          <button class="small" @click=${() => this.addCutout(t)}>+ Add cutout</button>
+          <div class="row">
+            ${this.renderCollapseAllButton(this.cutoutCollapseKeys(e), {
+			iconOnly: !0,
+			label: "cutouts"
+		})}
+            <button class="small" @click=${() => this.addCutout(t)}>+ Add cutout</button>
+          </div>
         </div>
         ${i.length === 0 ? D`<p class="muted small">
               Optional exclusion subshapes subtracted from the area, such as paths, sheds or beds.
