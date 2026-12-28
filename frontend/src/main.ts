@@ -469,6 +469,39 @@ function entityPicker(
   ></ha-entity-picker>`;
 }
 
+type UpdatableElement = HTMLElement & { updateComplete?: Promise<unknown> };
+
+async function matchEntityPickerHeight(picker: UpdatableElement): Promise<void> {
+  await customElements.whenDefined("ha-entity-picker");
+  await picker.updateComplete;
+  const generic = picker.shadowRoot?.querySelector("ha-generic-picker") as
+    | UpdatableElement
+    | null;
+  if (!generic) {
+    return;
+  }
+  await customElements.whenDefined("ha-generic-picker");
+  await generic.updateComplete;
+  const field = generic.shadowRoot?.querySelector("ha-picker-field") as
+    | UpdatableElement
+    | null;
+  if (!field) {
+    return;
+  }
+  await customElements.whenDefined("ha-picker-field");
+  await field.updateComplete;
+  const shadow = field.shadowRoot;
+  if (!shadow || shadow.querySelector("style[data-irrigate-picker-height]")) {
+    return;
+  }
+  // Home Assistant's picker defaults to a 56px field; match our 36px inputs.
+  const style = document.createElement("style");
+  style.dataset.irrigatePickerHeight = "";
+  style.textContent =
+    "ha-combo-box-item { --ha-combo-box-item-min-height: 36px !important; }";
+  shadow.appendChild(style);
+}
+
 function timeInput(value: string | undefined, onChange: (value: string) => void): TemplateResult {
   return html`<input
     type="time"
@@ -623,6 +656,16 @@ export class IrrigateConfigurator extends LitElement {
 
   protected willUpdate(): void {
     this.maybeLoad();
+  }
+
+  protected updated(): void {
+    this.syncEntityPickerHeights();
+  }
+
+  private syncEntityPickerHeights(): void {
+    for (const picker of this.renderRoot.querySelectorAll<UpdatableElement>("ha-entity-picker")) {
+      void matchEntityPickerHeight(picker);
+    }
   }
 
   private maybeLoad(): void {

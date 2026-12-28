@@ -870,6 +870,19 @@ function lr(e, t, n, r = {}) {
     @value-changed=${(e) => n(e.detail.value || void 0)}
   ></ha-entity-picker>`;
 }
+async function ur(e) {
+	await customElements.whenDefined("ha-entity-picker"), await e.updateComplete;
+	let t = e.shadowRoot?.querySelector("ha-generic-picker");
+	if (!t) return;
+	await customElements.whenDefined("ha-generic-picker"), await t.updateComplete;
+	let n = t.shadowRoot?.querySelector("ha-picker-field");
+	if (!n) return;
+	await customElements.whenDefined("ha-picker-field"), await n.updateComplete;
+	let r = n.shadowRoot;
+	if (!r || r.querySelector("style[data-irrigate-picker-height]")) return;
+	let i = document.createElement("style");
+	i.dataset.irrigatePickerHeight = "", i.textContent = "ha-combo-box-item { --ha-combo-box-item-min-height: 36px !important; }", r.appendChild(i);
+}
 function Y(e, t, n = {}) {
 	return D`<input
     type="number"
@@ -902,7 +915,7 @@ function Z(e, t, n, r = {}) {
     ${t.map((t) => D`<option value=${t.value} ?selected=${e === t.value}>${t.label}</option>`)}
   </select>`;
 }
-function ur(e, t, n) {
+function dr(e, t, n) {
 	return D`<label class="check">
     <input
       type="checkbox"
@@ -928,6 +941,12 @@ var $ = class extends L {
 	}
 	willUpdate() {
 		this.maybeLoad();
+	}
+	updated() {
+		this.syncEntityPickerHeights();
+	}
+	syncEntityPickerHeights() {
+		for (let e of this.renderRoot.querySelectorAll("ha-entity-picker")) ur(e);
 	}
 	maybeLoad() {
 		this.hass && !this.loadStarted && (this.loadStarted = !0, this.load());
@@ -1540,7 +1559,7 @@ var $ = class extends L {
         ${Q("Max runtime (min)", X(e.max_runtime_s, (e) => this.setField([...r, "max_runtime_s"], e), { placeholder: "Unlimited" }), "Safety cap per activation. Blank means unlimited.")}
         <div class="field">
           <span class="label">Manual runs</span>
-          ${ur(e.allow_manual !== !1, (e) => this.setField([...r, "allow_manual"], e), "Allow manual / ad-hoc runs")}
+          ${dr(e.allow_manual !== !1, (e) => this.setField([...r, "allow_manual"], e), "Allow manual / ad-hoc runs")}
         </div>
       </div>
 
@@ -2311,7 +2330,7 @@ var $ = class extends L {
         ${Q("Sequence", Z(e.sequence_id, o, (e) => this.setField([...r, "sequence_id"], e)))}
         <div class="field">
           <span class="label">State</span>
-          ${ur(e.enabled !== !1, (e) => this.setField([...r, "enabled"], e), "Enabled")}
+          ${dr(e.enabled !== !1, (e) => this.setField([...r, "enabled"], e), "Enabled")}
         </div>
         <div class="field">
           <span class="label">Anchor</span>
