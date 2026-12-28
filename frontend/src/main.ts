@@ -436,6 +436,28 @@ export class IrrigateConfigurator extends LitElement {
     ]);
   }
 
+  private controllerCollapseKeys(): string[] {
+    return (this.config?.controllers ?? []).map((controller) => `controller:${controller.id}`);
+  }
+
+  private sequenceCollapseKeys(): string[] {
+    return (this.config?.sequences ?? []).map((sequence) => `sequence:${sequence.id}`);
+  }
+
+  private scheduleCollapseKeys(): string[] {
+    return (this.config?.schedules ?? []).map((schedule) => `schedule:${schedule.id}`);
+  }
+
+  private nodeCollapseKeys(): string[] {
+    return (this.config?.hydraulics.nodes ?? []).map((node) => `node:${node.id}`);
+  }
+
+  private edgeCollapseKeys(): string[] {
+    return (this.config?.hydraulics.edges ?? []).map(
+      (edge, index) => `edge:${edge.from}:${edge.to}:${index}`,
+    );
+  }
+
   private allCollapsed(keys: string[]): boolean {
     return keys.length > 0 && keys.every((key) => this.collapsed.has(key));
   }
@@ -450,6 +472,15 @@ export class IrrigateConfigurator extends LitElement {
       }
     }
     this.requestUpdate();
+  }
+
+  private renderCollapseAllButton(keys: string[]): TemplateResult {
+    return html`<button
+      ?disabled=${keys.length === 0}
+      @click=${() => this.toggleAllCollapsed(keys)}
+    >
+      ${this.allCollapsed(keys) ? "Expand all" : "Collapse all"}
+    </button>`;
   }
 
   private selectTab(tab: Tab): void {
@@ -1009,12 +1040,7 @@ export class IrrigateConfigurator extends LitElement {
           <p class="muted">A zone is one physical valve entity and the emitters it supplies.</p>
         </div>
         <div class="row">
-          <button
-            ?disabled=${config.zones.length === 0}
-            @click=${() => this.toggleAllCollapsed(this.zoneCollapseKeys())}
-          >
-            ${this.allCollapsed(this.zoneCollapseKeys()) ? "Expand all" : "Collapse all"}
-          </button>
+          ${this.renderCollapseAllButton(this.zoneCollapseKeys())}
           <button class="primary" @click=${this.addZone}>+ Add zone</button>
         </div>
       </div>
@@ -1280,12 +1306,7 @@ export class IrrigateConfigurator extends LitElement {
           </p>
         </div>
         <div class="row">
-          <button
-            ?disabled=${config.areas.length === 0}
-            @click=${() => this.toggleAllCollapsed(this.areaCollapseKeys())}
-          >
-            ${this.allCollapsed(this.areaCollapseKeys()) ? "Expand all" : "Collapse all"}
-          </button>
+          ${this.renderCollapseAllButton(this.areaCollapseKeys())}
           <button class="primary" @click=${this.addArea}>+ Add area</button>
         </div>
       </div>
@@ -1683,7 +1704,10 @@ export class IrrigateConfigurator extends LitElement {
             Optional hardware groups: master valve, concurrency limits and valve switching delays.
           </p>
         </div>
-        <button class="primary" @click=${this.createController}>+ Add controller</button>
+        <div class="row">
+          ${this.renderCollapseAllButton(this.controllerCollapseKeys())}
+          <button class="primary" @click=${this.createController}>+ Add controller</button>
+        </div>
       </div>
       ${config.controllers.length === 0
         ? html`<div class="card empty">Zones can run without a controller. Add one to model shared hardware limits.</div>`
@@ -1699,14 +1723,29 @@ export class IrrigateConfigurator extends LitElement {
       label: `${node.name || node.id} (${node.kind})`,
     }));
 
-    return html`<article class="card">
-      <div class="card-head">
+    const collapseKey = `controller:${controller.id}`;
+    return html`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(collapseKey)}
+      @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${controller.name || controller.id}</h3>
           <code class="id-chip">${controller.id}</code>
         </div>
-        <button class="danger small" @click=${() => this.deleteController(index)}>Delete</button>
-      </div>
+        <button
+          class="danger small"
+          @click=${(event: Event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            this.deleteController(index);
+          }}
+        >
+          Delete
+        </button>
+      </summary>
       <div class="grid">
         ${field(
           "Name",
@@ -1767,7 +1806,7 @@ export class IrrigateConfigurator extends LitElement {
           ),
         )}
       </div>
-    </article>`;
+    </details>`;
   }
 
   /* ------------------------------ sequences ----------------------------- */
@@ -1782,9 +1821,12 @@ export class IrrigateConfigurator extends LitElement {
             Reusable run trees. Serial groups run one step after another; parallel groups start together.
           </p>
         </div>
-        <button class="primary" ?disabled=${config.zones.length === 0} @click=${this.addSequence}>
-          + Add sequence
-        </button>
+        <div class="row">
+          ${this.renderCollapseAllButton(this.sequenceCollapseKeys())}
+          <button class="primary" ?disabled=${config.zones.length === 0} @click=${this.addSequence}>
+            + Add sequence
+          </button>
+        </div>
       </div>
       ${config.zones.length === 0
         ? html`<div class="card empty">Add at least one zone before creating sequences.</div>`
@@ -1796,18 +1838,42 @@ export class IrrigateConfigurator extends LitElement {
 
   private renderSequence(sequence: Sequence, index: number): TemplateResult {
     const total = stepDuration(sequence.root);
-    return html`<article class="card">
-      <div class="card-head">
+    const collapseKey = `sequence:${sequence.id}`;
+    return html`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(collapseKey)}
+      @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${sequence.name || sequence.id}</h3>
           <code class="id-chip">${sequence.id}</code>
           <span class="chip">Total ${formatDuration(total)}</span>
         </div>
         <div class="row">
-          <button class="small" @click=${() => this.previewSequence(index)}>Preview</button>
-          <button class="danger small" @click=${() => this.removeSequence(index)}>Delete</button>
+          <button
+            class="small"
+            @click=${(event: Event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              this.previewSequence(index);
+            }}
+          >
+            Preview
+          </button>
+          <button
+            class="danger small"
+            @click=${(event: Event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              this.removeSequence(index);
+            }}
+          >
+            Delete
+          </button>
         </div>
-      </div>
+      </summary>
       <div class="grid">
         ${field(
           "Name",
@@ -1820,7 +1886,7 @@ export class IrrigateConfigurator extends LitElement {
         <h4>Run tree</h4>
         ${this.renderStep(index, sequence, ["root"], true, false)}
       </div>
-    </article>`;
+    </details>`;
   }
 
   private previewSequence(index: number): void {
@@ -1937,9 +2003,12 @@ export class IrrigateConfigurator extends LitElement {
             Trigger a sequence by time or sun event, with month/weekday filters and a runtime policy.
           </p>
         </div>
-        <button class="primary" ?disabled=${config.sequences.length === 0} @click=${this.addSchedule}>
-          + Add schedule
-        </button>
+        <div class="row">
+          ${this.renderCollapseAllButton(this.scheduleCollapseKeys())}
+          <button class="primary" ?disabled=${config.sequences.length === 0} @click=${this.addSchedule}>
+            + Add schedule
+          </button>
+        </div>
       </div>
       ${config.sequences.length === 0
         ? html`<div class="card empty">Create a sequence before adding schedules.</div>`
@@ -1959,9 +2028,15 @@ export class IrrigateConfigurator extends LitElement {
       label: `${sequence.name || sequence.id} (${sequence.id})`,
     }));
 
-    return html`<article class="card">
-      <div class="card-head">
+    const collapseKey = `schedule:${schedule.id}`;
+    return html`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(collapseKey)}
+      @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${schedule.name || schedule.id}</h3>
           <code class="id-chip">${schedule.id}</code>
           <span class="chip ${schedule.enabled === false ? "warn" : "ok"}">
@@ -1972,13 +2047,26 @@ export class IrrigateConfigurator extends LitElement {
           <button
             class="small"
             ?disabled=${!config.sequences.some((sequence) => sequence.id === schedule.sequence_id)}
-            @click=${() => this.previewSchedule(index)}
+            @click=${(event: Event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              this.previewSchedule(index);
+            }}
           >
             Preview
           </button>
-          <button class="danger small" @click=${() => this.removeSchedule(index)}>Delete</button>
+          <button
+            class="danger small"
+            @click=${(event: Event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              this.removeSchedule(index);
+            }}
+          >
+            Delete
+          </button>
         </div>
-      </div>
+      </summary>
 
       <div class="grid">
         ${field(
@@ -2143,7 +2231,7 @@ export class IrrigateConfigurator extends LitElement {
             : nothing}
         </div>
       </div>
-    </article>`;
+    </details>`;
   }
 
   /* ----------------------------- hydraulics ----------------------------- */
@@ -2161,6 +2249,7 @@ export class IrrigateConfigurator extends LitElement {
           </p>
         </div>
         <div class="row">
+          ${this.renderCollapseAllButton(this.nodeCollapseKeys())}
           <button class="primary" @click=${this.addNode}>+ Add node</button>
           <button ?disabled=${nodes.length < 2} @click=${this.addEdge}>+ Add connection</button>
         </div>
@@ -2186,6 +2275,7 @@ export class IrrigateConfigurator extends LitElement {
           <h2>Connections</h2>
           <p class="muted">Edges carry water from one node to another. Each node has at most one incoming edge.</p>
         </div>
+        <div class="row">${this.renderCollapseAllButton(this.edgeCollapseKeys())}</div>
       </div>
       ${edges.length === 0
         ? html`<div class="card empty">No connections yet. Add nodes and connect them to form a tree.</div>`
@@ -2195,17 +2285,32 @@ export class IrrigateConfigurator extends LitElement {
 
   private renderNode(node: HydraulicNode, index: number): TemplateResult {
     const base = ["hydraulics", "nodes", index] as (string | number)[];
-    return html`<article class="card">
-      <div class="card-head">
+    const collapseKey = `node:${node.id}`;
+    return html`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(collapseKey)}
+      @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${node.name || node.id}</h3>
           <code class="id-chip">${node.id}</code>
           <span class="kind-badge" style="background:${KIND_COLORS[node.kind] ?? "#607d8b"}">
             ${KIND_LABELS[node.kind] ?? node.kind}
           </span>
         </div>
-        <button class="danger small" @click=${() => this.removeNode(index)}>Delete</button>
-      </div>
+        <button
+          class="danger small"
+          @click=${(event: Event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            this.removeNode(index);
+          }}
+        >
+          Delete
+        </button>
+      </summary>
       <div class="grid">
         ${field(
           "Name",
@@ -2258,7 +2363,7 @@ export class IrrigateConfigurator extends LitElement {
             )
           : nothing}
       </div>
-    </article>`;
+    </details>`;
   }
 
   private renderEdge(edge: HydraulicEdge, index: number): TemplateResult {
@@ -2268,13 +2373,28 @@ export class IrrigateConfigurator extends LitElement {
       value: node.id,
       label: `${node.name || node.id} (${node.kind})`,
     }));
-    return html`<article class="card">
-      <div class="card-head">
+    const collapseKey = `edge:${edge.from}:${edge.to}:${index}`;
+    return html`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(collapseKey)}
+      @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${edge.from} → ${edge.to}</h3>
         </div>
-        <button class="danger small" @click=${() => this.removeEdge(index)}>Delete</button>
-      </div>
+        <button
+          class="danger small"
+          @click=${(event: Event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            this.removeEdge(index);
+          }}
+        >
+          Delete
+        </button>
+      </summary>
       <div class="grid">
         ${field(
           "From",
@@ -2308,7 +2428,7 @@ export class IrrigateConfigurator extends LitElement {
           ),
         )}
       </div>
-    </article>`;
+    </details>`;
   }
 
   private renderHydraulicSvg(config: Config): TemplateResult {

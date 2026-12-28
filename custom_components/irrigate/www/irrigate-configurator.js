@@ -926,6 +926,21 @@ var $ = class extends L {
 	areaCollapseKeys() {
 		return (this.config?.areas ?? []).flatMap((e) => [`area:${e.id}`, ...(e.cutouts ?? []).map((t, n) => `cutout:${e.id}:${n}`)]);
 	}
+	controllerCollapseKeys() {
+		return (this.config?.controllers ?? []).map((e) => `controller:${e.id}`);
+	}
+	sequenceCollapseKeys() {
+		return (this.config?.sequences ?? []).map((e) => `sequence:${e.id}`);
+	}
+	scheduleCollapseKeys() {
+		return (this.config?.schedules ?? []).map((e) => `schedule:${e.id}`);
+	}
+	nodeCollapseKeys() {
+		return (this.config?.hydraulics.nodes ?? []).map((e) => `node:${e.id}`);
+	}
+	edgeCollapseKeys() {
+		return (this.config?.hydraulics.edges ?? []).map((e, t) => `edge:${e.from}:${e.to}:${t}`);
+	}
 	allCollapsed(e) {
 		return e.length > 0 && e.every((e) => this.collapsed.has(e));
 	}
@@ -933,6 +948,14 @@ var $ = class extends L {
 		let t = !this.allCollapsed(e);
 		for (let n of e) t ? this.collapsed.add(n) : this.collapsed.delete(n);
 		this.requestUpdate();
+	}
+	renderCollapseAllButton(e) {
+		return D`<button
+      ?disabled=${e.length === 0}
+      @click=${() => this.toggleAllCollapsed(e)}
+    >
+      ${this.allCollapsed(e) ? "Expand all" : "Collapse all"}
+    </button>`;
 	}
 	selectTab(e) {
 		this.tab = e, e === "preview" && this.config && this.previewSeq && !this.plan && !this.previewLoading && this.runPreview();
@@ -1339,12 +1362,7 @@ var $ = class extends L {
           <p class="muted">A zone is one physical valve entity and the emitters it supplies.</p>
         </div>
         <div class="row">
-          <button
-            ?disabled=${e.zones.length === 0}
-            @click=${() => this.toggleAllCollapsed(this.zoneCollapseKeys())}
-          >
-            ${this.allCollapsed(this.zoneCollapseKeys()) ? "Expand all" : "Collapse all"}
-          </button>
+          ${this.renderCollapseAllButton(this.zoneCollapseKeys())}
           <button class="primary" @click=${this.addZone}>+ Add zone</button>
         </div>
       </div>
@@ -1482,12 +1500,7 @@ var $ = class extends L {
           </p>
         </div>
         <div class="row">
-          <button
-            ?disabled=${e.areas.length === 0}
-            @click=${() => this.toggleAllCollapsed(this.areaCollapseKeys())}
-          >
-            ${this.allCollapsed(this.areaCollapseKeys()) ? "Expand all" : "Collapse all"}
-          </button>
+          ${this.renderCollapseAllButton(this.areaCollapseKeys())}
           <button class="primary" @click=${this.addArea}>+ Add area</button>
         </div>
       </div>
@@ -1803,7 +1816,10 @@ var $ = class extends L {
             Optional hardware groups: master valve, concurrency limits and valve switching delays.
           </p>
         </div>
-        <button class="primary" @click=${this.createController}>+ Add controller</button>
+        <div class="row">
+          ${this.renderCollapseAllButton(this.controllerCollapseKeys())}
+          <button class="primary" @click=${this.createController}>+ Add controller</button>
+        </div>
       </div>
       ${e.controllers.length === 0 ? D`<div class="card empty">Zones can run without a controller. Add one to model shared hardware limits.</div>` : e.controllers.map((e, t) => this.renderController(e, t))}
     `;
@@ -1812,15 +1828,27 @@ var $ = class extends L {
 		let n = this.config, r = ["controllers", t], i = n.hydraulics.nodes.map((e) => ({
 			value: e.id,
 			label: `${e.name || e.id} (${e.kind})`
-		}));
-		return D`<article class="card">
-      <div class="card-head">
+		})), a = `controller:${e.id}`;
+		return D`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(a)}
+      @toggle=${(e) => this.recordToggle(a, e)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
         </div>
-        <button class="danger small" @click=${() => this.deleteController(t)}>Delete</button>
-      </div>
+        <button
+          class="danger small"
+          @click=${(e) => {
+			e.preventDefault(), e.stopPropagation(), this.deleteController(t);
+		}}
+        >
+          Delete
+        </button>
+      </summary>
       <div class="grid">
         ${Q("Name", J(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back garden manifold" }))}
         ${Q("Master valve / pump entity", J(e.master_valve, (e) => this.setField([...r, "master_valve"], e || void 0), {
@@ -1838,7 +1866,7 @@ var $ = class extends L {
         ${Q("Postamble (s)", Y(e.postamble_s, (e) => this.setField([...r, "postamble_s"], e ?? 0), { min: 0 }), "Delay before closing the master valve after the last zone.")}
         ${Q("Inter-zone delay (s)", Y(e.inter_zone_delay_s, (e) => this.setField([...r, "inter_zone_delay_s"], e ?? 0), { min: 0 }))}
       </div>
-    </article>`;
+    </details>`;
 	}
 	renderSequences() {
 		let e = this.config;
@@ -1850,27 +1878,49 @@ var $ = class extends L {
             Reusable run trees. Serial groups run one step after another; parallel groups start together.
           </p>
         </div>
-        <button class="primary" ?disabled=${e.zones.length === 0} @click=${this.addSequence}>
-          + Add sequence
-        </button>
+        <div class="row">
+          ${this.renderCollapseAllButton(this.sequenceCollapseKeys())}
+          <button class="primary" ?disabled=${e.zones.length === 0} @click=${this.addSequence}>
+            + Add sequence
+          </button>
+        </div>
       </div>
       ${e.zones.length === 0 ? D`<div class="card empty">Add at least one zone before creating sequences.</div>` : e.sequences.length === 0 ? D`<div class="card empty">No sequences yet. Create one to schedule or preview a run.</div>` : e.sequences.map((e, t) => this.renderSequence(e, t))}
     `;
 	}
 	renderSequence(e, t) {
-		let n = V(e.root);
-		return D`<article class="card">
-      <div class="card-head">
+		let n = V(e.root), r = `sequence:${e.id}`;
+		return D`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(r)}
+      @toggle=${(e) => this.recordToggle(r, e)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
           <span class="chip">Total ${H(n)}</span>
         </div>
         <div class="row">
-          <button class="small" @click=${() => this.previewSequence(t)}>Preview</button>
-          <button class="danger small" @click=${() => this.removeSequence(t)}>Delete</button>
+          <button
+            class="small"
+            @click=${(e) => {
+			e.preventDefault(), e.stopPropagation(), this.previewSequence(t);
+		}}
+          >
+            Preview
+          </button>
+          <button
+            class="danger small"
+            @click=${(e) => {
+			e.preventDefault(), e.stopPropagation(), this.removeSequence(t);
+		}}
+          >
+            Delete
+          </button>
         </div>
-      </div>
+      </summary>
       <div class="grid">
         ${Q("Name", J(e.name, (e) => this.setField([
 			"sequences",
@@ -1882,7 +1932,7 @@ var $ = class extends L {
         <h4>Run tree</h4>
         ${this.renderStep(t, e, ["root"], !0, !1)}
       </div>
-    </article>`;
+    </details>`;
 	}
 	previewSequence(e) {
 		let t = this.config?.sequences[e];
@@ -1970,9 +2020,12 @@ var $ = class extends L {
             Trigger a sequence by time or sun event, with month/weekday filters and a runtime policy.
           </p>
         </div>
-        <button class="primary" ?disabled=${e.sequences.length === 0} @click=${this.addSchedule}>
-          + Add schedule
-        </button>
+        <div class="row">
+          ${this.renderCollapseAllButton(this.scheduleCollapseKeys())}
+          <button class="primary" ?disabled=${e.sequences.length === 0} @click=${this.addSchedule}>
+            + Add schedule
+          </button>
+        </div>
       </div>
       ${e.sequences.length === 0 ? D`<div class="card empty">Create a sequence before adding schedules.</div>` : e.schedules.length === 0 ? D`<div class="card empty">No schedules yet.</div>` : e.schedules.map((e, t) => this.renderSchedule(e, t))}
     `;
@@ -1984,10 +2037,15 @@ var $ = class extends L {
 		}, a = e.runtime ?? { type: "fixed" }, o = n.sequences.map((e) => ({
 			value: e.id,
 			label: `${e.name || e.id} (${e.id})`
-		}));
-		return D`<article class="card">
-      <div class="card-head">
+		})), s = `schedule:${e.id}`;
+		return D`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(s)}
+      @toggle=${(e) => this.recordToggle(s, e)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
           <span class="chip ${e.enabled === !1 ? "warn" : "ok"}">
@@ -1998,13 +2056,22 @@ var $ = class extends L {
           <button
             class="small"
             ?disabled=${!n.sequences.some((t) => t.id === e.sequence_id)}
-            @click=${() => this.previewSchedule(t)}
+            @click=${(e) => {
+			e.preventDefault(), e.stopPropagation(), this.previewSchedule(t);
+		}}
           >
             Preview
           </button>
-          <button class="danger small" @click=${() => this.removeSchedule(t)}>Delete</button>
+          <button
+            class="danger small"
+            @click=${(e) => {
+			e.preventDefault(), e.stopPropagation(), this.removeSchedule(t);
+		}}
+          >
+            Delete
+          </button>
         </div>
-      </div>
+      </summary>
 
       <div class="grid">
         ${Q("Name", J(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Summer mornings" }))}
@@ -2124,7 +2191,7 @@ var $ = class extends L {
 		}), { placeholder: "e.g. 20" })) : A}
         </div>
       </div>
-    </article>`;
+    </details>`;
 	}
 	renderHydraulics() {
 		let e = this.config, { nodes: t, edges: n } = e.hydraulics;
@@ -2138,6 +2205,7 @@ var $ = class extends L {
           </p>
         </div>
         <div class="row">
+          ${this.renderCollapseAllButton(this.nodeCollapseKeys())}
           <button class="primary" @click=${this.addNode}>+ Add node</button>
           <button ?disabled=${t.length < 2} @click=${this.addEdge}>+ Add connection</button>
         </div>
@@ -2161,6 +2229,7 @@ var $ = class extends L {
           <h2>Connections</h2>
           <p class="muted">Edges carry water from one node to another. Each node has at most one incoming edge.</p>
         </div>
+        <div class="row">${this.renderCollapseAllButton(this.edgeCollapseKeys())}</div>
       </div>
       ${n.length === 0 ? D`<div class="card empty">No connections yet. Add nodes and connect them to form a tree.</div>` : n.map((e, t) => this.renderEdge(e, t))}
     `;
@@ -2170,18 +2239,30 @@ var $ = class extends L {
 			"hydraulics",
 			"nodes",
 			t
-		];
-		return D`<article class="card">
-      <div class="card-head">
+		], r = `node:${e.id}`;
+		return D`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(r)}
+      @toggle=${(e) => this.recordToggle(r, e)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
           <span class="kind-badge" style="background:${nr[e.kind] ?? "#607d8b"}">
             ${K[e.kind] ?? e.kind}
           </span>
         </div>
-        <button class="danger small" @click=${() => this.removeNode(t)}>Delete</button>
-      </div>
+        <button
+          class="danger small"
+          @click=${(e) => {
+			e.preventDefault(), e.stopPropagation(), this.removeNode(t);
+		}}
+        >
+          Delete
+        </button>
+      </summary>
       <div class="grid">
         ${Q("Name", J(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Main intake" }))}
         ${Q("Kind", Z(e.kind, Object.keys(K).map((e) => ({
@@ -2205,7 +2286,7 @@ var $ = class extends L {
 			placeholder: "Optional"
 		})) : A}
       </div>
-    </article>`;
+    </details>`;
 	}
 	renderEdge(e, t) {
 		let n = this.config, r = [
@@ -2215,14 +2296,26 @@ var $ = class extends L {
 		], i = n.hydraulics.nodes.map((e) => ({
 			value: e.id,
 			label: `${e.name || e.id} (${e.kind})`
-		}));
-		return D`<article class="card">
-      <div class="card-head">
+		})), a = `edge:${e.from}:${e.to}:${t}`;
+		return D`<details
+      class="card collapsible"
+      ?open=${!this.collapsed.has(a)}
+      @toggle=${(e) => this.recordToggle(a, e)}
+    >
+      <summary class="card-head">
         <div class="card-title">
+          <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.from} → ${e.to}</h3>
         </div>
-        <button class="danger small" @click=${() => this.removeEdge(t)}>Delete</button>
-      </div>
+        <button
+          class="danger small"
+          @click=${(e) => {
+			e.preventDefault(), e.stopPropagation(), this.removeEdge(t);
+		}}
+        >
+          Delete
+        </button>
+      </summary>
       <div class="grid">
         ${Q("From", Z(e.from, i, (e) => this.setField([...r, "from"], e)))}
         ${Q("To", Z(e.to, i, (e) => this.setField([...r, "to"], e)))}
@@ -2239,7 +2332,7 @@ var $ = class extends L {
 			placeholder: "Optional"
 		}))}
       </div>
-    </article>`;
+    </details>`;
 	}
 	renderHydraulicSvg(e) {
 		let { nodes: t, edges: n } = e.hydraulics;
