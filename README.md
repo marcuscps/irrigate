@@ -86,7 +86,8 @@ The normalized document contains these top-level sections:
   in-app fallback. If emitters are present, the sum of their flows is used for the zone and an explicit `flow_lpm` must match it.
 - `areas` — `id`, `name`, optional `color` (hex, used in the layout preview),
   shape (`rect`, `circle` or `polygon`), optional `cutouts` (a list of subshapes
-  excluded from the area) and optional `target_mm_per_day`. A `rect` shape also
+  excluded from the area, which can be moved between areas with **Cut** and
+  **Paste cutout**) and optional `target_mm_per_day`. A `rect` shape also
   accepts `rotation_deg` (default 0, clockwise around its centre). A `circle`
   shape accepts `sweep_deg` (default 360, full circle) and `azimuth_deg`
   (default 0, north, clockwise) to define a sector. Areas are used for layout

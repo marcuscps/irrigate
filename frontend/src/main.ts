@@ -330,7 +330,7 @@ function scheduleSummary(config: Config, schedule: Schedule): string {
   return parts.join(" · ");
 }
 
-function isSetNumber(value: number | undefined | null): value is number {
+function isSetNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
@@ -815,12 +815,29 @@ function errorMessage(err: unknown): string {
 }
 
 const EMITTER_CLIPBOARD_TYPE = "irrigate.emitter";
-const EMITTER_CLIPBOARD_VERSION = 1;
+const CUTOUT_CLIPBOARD_TYPE = "irrigate.cutout";
+const CLIPBOARD_VERSION = 1;
 
 interface EmitterClipboardPayload {
   type: typeof EMITTER_CLIPBOARD_TYPE;
-  version: typeof EMITTER_CLIPBOARD_VERSION;
+  version: typeof CLIPBOARD_VERSION;
   emitter: Emitter;
+}
+
+interface CutoutClipboardPayload {
+  type: typeof CUTOUT_CLIPBOARD_TYPE;
+  version: typeof CLIPBOARD_VERSION;
+  cutout: AreaShape;
+}
+
+type ClipboardPayload = EmitterClipboardPayload | CutoutClipboardPayload;
+
+type ClipboardItem =
+  | { kind: "emitter"; value: Emitter }
+  | { kind: "cutout"; value: AreaShape };
+
+function isOptionalNumber(value: unknown): boolean {
+  return value === undefined || isSetNumber(value);
 }
 
 function isClipboardEmitter(value: unknown): value is Emitter {
@@ -867,28 +884,85 @@ function isClipboardEmitter(value: unknown): value is Emitter {
   return true;
 }
 
-function serializeEmitterClipboard(emitter: Emitter): string {
-  const payload: EmitterClipboardPayload = {
-    type: EMITTER_CLIPBOARD_TYPE,
-    version: EMITTER_CLIPBOARD_VERSION,
-    emitter,
-  };
+function isClipboardShape(value: unknown): value is AreaShape {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const shape = value as Record<string, unknown>;
+  if (shape.type === "rect") {
+    return (
+      isSetNumber(shape.x) &&
+      isSetNumber(shape.y) &&
+      isSetNumber(shape.width) &&
+      shape.width > 0 &&
+      isSetNumber(shape.height) &&
+      shape.height > 0 &&
+      isOptionalNumber(shape.rotation_deg)
+    );
+  }
+  if (shape.type === "circle") {
+    return (
+      isSetNumber(shape.x) &&
+      isSetNumber(shape.y) &&
+      isSetNumber(shape.radius) &&
+      shape.radius > 0 &&
+      isOptionalNumber(shape.sweep_deg) &&
+      (shape.sweep_deg === undefined ||
+        (isSetNumber(shape.sweep_deg) && shape.sweep_deg > 0 && shape.sweep_deg <= 360)) &&
+      isOptionalNumber(shape.azimuth_deg)
+    );
+  }
+  if (shape.type === "polygon") {
+    return (
+      Array.isArray(shape.points) &&
+      shape.points.length >= 3 &&
+      shape.points.every(
+        (point) =>
+          Array.isArray(point) &&
+          point.length === 2 &&
+          isSetNumber(point[0]) &&
+          isSetNumber(point[1]),
+      )
+    );
+  }
+  return false;
+}
+
+function serializeClipboardItem(item: ClipboardItem): string {
+  const payload: ClipboardPayload =
+    item.kind === "emitter"
+      ? { type: EMITTER_CLIPBOARD_TYPE, version: CLIPBOARD_VERSION, emitter: item.value }
+      : { type: CUTOUT_CLIPBOARD_TYPE, version: CLIPBOARD_VERSION, cutout: item.value };
   return JSON.stringify(payload);
 }
 
-function parseEmitterClipboard(text: string): Emitter | null {
+function parseClipboardItem(text: string): ClipboardItem | null {
   try {
-    const parsed = JSON.parse(text) as Partial<EmitterClipboardPayload>;
-    if (
-      parsed.type !== EMITTER_CLIPBOARD_TYPE ||
-      parsed.version !== EMITTER_CLIPBOARD_VERSION ||
-      !isClipboardEmitter(parsed.emitter)
-    ) {
+    const parsed = JSON.parse(text) as Partial<ClipboardPayload>;
+    if (parsed.version !== CLIPBOARD_VERSION) {
       return null;
     }
-    return clone(parsed.emitter);
+    if (parsed.type === EMITTER_CLIPBOARD_TYPE && isClipboardEmitter(parsed.emitter)) {
+      return { kind: "emitter", value: clone(parsed.emitter) };
+    }
+    if (parsed.type === CUTOUT_CLIPBOARD_TYPE && isClipboardShape(parsed.cutout)) {
+      return { kind: "cutout", value: clone(parsed.cutout) };
+    }
+    return null;
   } catch {
     return null;
+  }
+}
+
+function isIrrigateClipboardText(text: string): boolean {
+  try {
+    const parsed = JSON.parse(text) as { type?: unknown; version?: unknown };
+    return (
+      parsed.version === CLIPBOARD_VERSION &&
+      (parsed.type === EMITTER_CLIPBOARD_TYPE || parsed.type === CUTOUT_CLIPBOARD_TYPE)
+    );
+  } catch {
+    return false;
   }
 }
 
@@ -1136,7 +1210,7 @@ export class IrrigateConfigurator extends LitElement {
 
   private loadStarted = false;
   private collapsed = new Set<string>();
-  private clipboardEmitter: Emitter | null = null;
+  private clipboardItem: ClipboardItem | null = null;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -1495,28 +1569,31 @@ export class IrrigateConfigurator extends LitElement {
     });
   }
 
-  private async writeClipboardEmitter(emitter: Emitter): Promise<void> {
-    this.clipboardEmitter = clone(emitter);
+  private async writeClipboardItem(item: ClipboardItem): Promise<void> {
+    this.clipboardItem = clone(item);
     try {
-      await navigator.clipboard?.writeText(serializeEmitterClipboard(emitter));
+      await navigator.clipboard?.writeText(serializeClipboardItem(item));
     } catch {
-      // The in-app fallback keeps cut emitters pasteable when clipboard access is blocked.
+      // The in-app fallback keeps cut items pasteable when clipboard access is blocked.
     }
   }
 
-  private async readClipboardEmitter(): Promise<Emitter | null> {
+  private async readClipboardItem(): Promise<ClipboardItem | null> {
     try {
       const text = await navigator.clipboard?.readText();
       if (text) {
-        const parsed = parseEmitterClipboard(text);
+        const parsed = parseClipboardItem(text);
         if (parsed) {
           return parsed;
+        }
+        if (isIrrigateClipboardText(text)) {
+          return null;
         }
       }
     } catch {
       // Fall back to the in-app clipboard below.
     }
-    return this.clipboardEmitter ? clone(this.clipboardEmitter) : null;
+    return this.clipboardItem ? clone(this.clipboardItem) : null;
   }
 
   private cutEmitter(zoneIndex: number, emitterIndex: number): void {
@@ -1534,7 +1611,7 @@ export class IrrigateConfigurator extends LitElement {
       target.emitters?.splice(emitterIndex, 1);
       delete target.flow_lpm;
     });
-    void this.writeClipboardEmitter(payload);
+    void this.writeClipboardItem({ kind: "emitter", value: payload });
     this.status = "Emitter cut to clipboard";
   }
 
@@ -1547,8 +1624,8 @@ export class IrrigateConfigurator extends LitElement {
     const zoneId = zone.id;
     const zoneName = zone.name || zone.id;
     this.error = null;
-    const emitter = await this.readClipboardEmitter();
-    if (!emitter) {
+    const item = await this.readClipboardItem();
+    if (!item || item.kind !== "emitter") {
       this.status = null;
       this.error = "Clipboard does not contain an Irrigate emitter";
       return;
@@ -1561,7 +1638,7 @@ export class IrrigateConfigurator extends LitElement {
       }
       target.emitters = target.emitters ?? [];
       pastedIndex = target.emitters.length;
-      target.emitters.push(clone(emitter));
+      target.emitters.push(clone(item.value));
       delete target.flow_lpm;
     });
     if (pastedIndex < 0) {
@@ -1654,6 +1731,51 @@ export class IrrigateConfigurator extends LitElement {
       area.cutouts = area.cutouts ?? [];
       area.cutouts.push(newShape("rect"));
     });
+  }
+
+  private cutCutout(areaIndex: number, cutoutIndex: number): void {
+    const area = this.config?.areas[areaIndex];
+    const cutout = area?.cutouts?.[cutoutIndex];
+    if (!area || !cutout) {
+      return;
+    }
+    const payload = clone(cutout);
+    this.mutate((config) => {
+      config.areas[areaIndex]?.cutouts?.splice(cutoutIndex, 1);
+    });
+    void this.writeClipboardItem({ kind: "cutout", value: payload });
+    this.status = "Cutout cut to clipboard";
+  }
+
+  private async pasteCutout(areaIndex: number): Promise<void> {
+    const area = this.config?.areas[areaIndex];
+    if (!area) {
+      return;
+    }
+    const areaId = area.id;
+    const areaName = area.name || area.id;
+    this.error = null;
+    const item = await this.readClipboardItem();
+    if (!item || item.kind !== "cutout") {
+      this.status = null;
+      this.error = "Clipboard does not contain an Irrigate cutout";
+      return;
+    }
+    let pastedIndex = -1;
+    this.mutate((config) => {
+      const target = config.areas.find((item) => item.id === areaId);
+      if (!target) {
+        return;
+      }
+      target.cutouts = target.cutouts ?? [];
+      pastedIndex = target.cutouts.length;
+      target.cutouts.push(clone(item.value));
+    });
+    if (pastedIndex < 0) {
+      return;
+    }
+    this.collapsed.delete(`cutout:${areaId}:${pastedIndex}`);
+    this.status = `Cutout pasted into ${areaName}`;
   }
 
   private removeCutout(areaIndex: number, cutoutIndex: number): void {
@@ -2428,6 +2550,13 @@ export class IrrigateConfigurator extends LitElement {
               iconOnly: true,
               label: "cutouts",
             })}
+            <button
+              class="small"
+              title="Paste a cut cutout from the clipboard into this area"
+              @click=${() => this.pasteCutout(index)}
+            >
+              Paste cutout
+            </button>
             <button class="small" @click=${() => this.addCutout(index)}>+ Add cutout</button>
           </div>
         </div>
@@ -2456,16 +2585,29 @@ export class IrrigateConfigurator extends LitElement {
           <strong>Cutout ${cutoutIndex + 1}</strong>
           <span class="collapsed-summary">${shapeSummaryIcon(cutout)}<span>${summaryText}</span></span>
         </div>
-        <button
-          class="danger small"
-          @click=${(event: Event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            this.removeCutout(areaIndex, cutoutIndex);
-          }}
-        >
-          Remove
-        </button>
+        <div class="row">
+          <button
+            class="small"
+            title="Cut cutout to clipboard"
+            @click=${(event: Event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              this.cutCutout(areaIndex, cutoutIndex);
+            }}
+          >
+            Cut
+          </button>
+          <button
+            class="danger small"
+            @click=${(event: Event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              this.removeCutout(areaIndex, cutoutIndex);
+            }}
+          >
+            Remove
+          </button>
+        </div>
       </summary>
       <div class="area-fields">
         <div class="field-row single">
