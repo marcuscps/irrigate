@@ -1282,49 +1282,40 @@ var ao = class extends I {
   </svg>`}
     </button>`;
 	}
-	renderCollapseAllButton(e, t = {}) {
-		let n = this.allCollapsed(e), r = n ? "Expand all" : "Collapse all";
-		if (t.iconOnly) {
-			let i = t.label ? `${r} ${t.label}` : r, a = n ? A`<svg
-            width="14"
-            height="14"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M3 2l5 5 5-5M3 9l5 5 5-5" />
-          </svg>` : A`<svg
-            width="14"
-            height="14"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M3 7l5-5 5 5M3 14l5-5 5 5" />
-          </svg>`;
-			return k`<button
-        class="small icon-button"
-        ?disabled=${e.length === 0}
-        title=${i}
-        aria-label=${i}
-        @click=${() => this.toggleAllCollapsed(e)}
-      >
-        ${a}
-      </button>`;
-		}
+	renderCollapseAllButton(e, t = "all") {
+		let n = this.allCollapsed(e), r = `${n ? "Expand all" : "Collapse all"} ${t}`, i = n ? A`<svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 2l5 5 5-5M3 9l5 5 5-5" />
+        </svg>` : A`<svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 7l5-5 5 5M3 14l5-5 5 5" />
+        </svg>`;
 		return k`<button
+      class="small icon-button"
       ?disabled=${e.length === 0}
+      title=${r}
+      aria-label=${r}
       @click=${() => this.toggleAllCollapsed(e)}
     >
-      ${r}
+      ${i}
     </button>`;
 	}
 	selectTab(e) {
@@ -1801,7 +1792,7 @@ var ao = class extends I {
           <p class="muted">A zone is one physical valve entity and the emitters it supplies.</p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.zoneCollapseKeys())}
+          ${this.renderCollapseAllButton(this.zoneCollapseKeys(), "zones")}
           ${this.renderActionButton("add", "Add zone", () => this.addZone(), { primary: !0 })}
         </div>
       </div>
@@ -1860,10 +1851,7 @@ var ao = class extends I {
         <div class="sub-head">
           <h4>Emitters</h4>
           <div class="row">
-            ${this.renderCollapseAllButton(this.emitterCollapseKeys(e), {
-			iconOnly: !0,
-			label: "emitters"
-		})}
+            ${this.renderCollapseAllButton(this.emitterCollapseKeys(e), "emitters")}
             ${this.renderActionButton("paste", "Paste emitter", () => this.pasteEmitter(t))}
             ${this.renderActionButton("add", "Add emitter", () => this.addEmitter(t))}
           </div>
@@ -2003,7 +1991,7 @@ var ao = class extends I {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.areaCollapseKeys())}
+          ${this.renderCollapseAllButton(this.areaCollapseKeys(), "areas")}
           ${this.renderActionButton("add", "Add area", () => this.addArea(), { primary: !0 })}
         </div>
       </div>
@@ -2081,10 +2069,7 @@ var ao = class extends I {
         <div class="sub-head">
           <h4>Cutouts</h4>
           <div class="row">
-            ${this.renderCollapseAllButton(this.cutoutCollapseKeys(e), {
-			iconOnly: !0,
-			label: "cutouts"
-		})}
+            ${this.renderCollapseAllButton(this.cutoutCollapseKeys(e), "cutouts")}
             ${this.renderActionButton("paste", "Paste cutout", () => this.pasteCutout(t))}
             ${this.renderActionButton("add", "Add cutout", () => this.addCutout(t))}
           </div>
@@ -2339,7 +2324,7 @@ var ao = class extends I {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.controllerCollapseKeys())}
+          ${this.renderCollapseAllButton(this.controllerCollapseKeys(), "controllers")}
           ${this.renderActionButton("add", "Add controller", () => this.createController(), { primary: !0 })}
         </div>
       </div>
@@ -2398,7 +2383,7 @@ var ao = class extends I {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.sequenceCollapseKeys())}
+          ${this.renderCollapseAllButton(this.sequenceCollapseKeys(), "sequences")}
           ${this.renderActionButton("add", "Add sequence", () => this.addSequence(), {
 			primary: !0,
 			disabled: e.zones.length === 0
@@ -2524,7 +2509,7 @@ var ao = class extends I {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.scheduleCollapseKeys())}
+          ${this.renderCollapseAllButton(this.scheduleCollapseKeys(), "schedules")}
           ${this.renderActionButton("add", "Add schedule", () => this.addSchedule(), {
 			primary: !0,
 			disabled: e.sequences.length === 0
@@ -2711,7 +2696,7 @@ var ao = class extends I {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.nodeCollapseKeys())}
+          ${this.renderCollapseAllButton(this.nodeCollapseKeys(), "nodes")}
           ${this.renderActionButton("add", "Add node", () => this.addNode(), { primary: !0 })}
           ${this.renderActionButton("add", "Add connection", () => this.addEdge(), { disabled: t.length < 2 })}
         </div>
@@ -2759,7 +2744,7 @@ var ao = class extends I {
             settings.
           </p>
         </div>
-        <div class="row">${this.renderCollapseAllButton(this.edgeCollapseKeys())}</div>
+        <div class="row">${this.renderCollapseAllButton(this.edgeCollapseKeys(), "connections")}</div>
       </div>
       ${n.length === 0 ? k`<div class="card empty">No connections yet. Add nodes and connect them to form a tree.</div>` : n.map((e, t) => this.renderEdge(e, t))}
     `;
