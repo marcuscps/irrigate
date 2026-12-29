@@ -79,6 +79,7 @@ The normalized document contains these top-level sections:
   `supply_node`, `allow_manual`, `max_runtime_s`, `flow_lpm` and `emitters`.
   An emitter is `sector` (`position`, `radius`, `sweep_deg`, `azimuth_deg`),
   `rect` (`position`, `width`, `length`, `rotation_deg`) or `drip` (`position`,
+  defaulting to `[0, 0]` for configs saved before drippers had coordinates, and
   drawn as a point dripper in the layout preview); each has a `flow_lpm` and
   optional `area_id`. If emitters are present, the sum of their flows is used for the zone and an explicit `flow_lpm` must match it.
 - `areas` — `id`, `name`, optional `color` (hex, used in the layout preview),
@@ -127,6 +128,12 @@ entry is used when omitted):
 | `irrigate/config/get` | Return the stored config, entry id and config warnings. |
 | `irrigate/config/save` | Validate, persist and return the normalized config. |
 | `irrigate/timeline/preview` | Build and analyse a timeline for a sequence without saving. |
+
+On setup, stored configurations are normalized and saved back when fields were
+defaulted, such as missing point-dripper coordinates. If a stored configuration
+cannot be validated, the panel starts with an empty configuration and
+`irrigate/config/get` includes the validation error as a warning; the invalid
+stored options are left untouched until replaced.
 
 `irrigate/timeline/preview` takes `sequence_id` and optionally `config`
 (validate an unsaved draft), `scale` or `duration_s` (uniformly scale the

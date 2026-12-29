@@ -400,19 +400,19 @@ def test_emitters_and_flow_consistency() -> None:
     assert zone["emitters"][2]["position"] == [3.0, 4.0]
     assert validate_config(config) == config
 
-    with pytest.raises(probatio.Invalid) as exc_info:
-        validate_config(
-            {
-                "zones": [
-                    {
-                        "id": "z1",
-                        "entity_id": "switch.v1",
-                        "emitters": [{"type": "drip", "flow_lpm": 2}],
-                    }
-                ]
-            }
-        )
-    assert exc_info.value.path == ["zones", "0", "emitters", "0", "position"]
+    legacy = validate_config(
+        {
+            "zones": [
+                {
+                    "id": "z1",
+                    "entity_id": "switch.v1",
+                    "emitters": [{"type": "drip", "flow_lpm": 2}],
+                }
+            ]
+        }
+    )
+    assert legacy["zones"][0]["emitters"][0]["position"] == [0.0, 0.0]
+    assert validate_config(legacy) == legacy
 
     with pytest.raises(probatio.Invalid) as exc_info:
         validate_config(

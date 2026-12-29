@@ -10,19 +10,11 @@ from homeassistant.core import HomeAssistant, callback
 
 from .const import CONF_CONFIG, DOMAIN
 from .planner import build_plan
-from .schema import config_warnings, validate_config
+from .schema import config_warnings, format_invalid, validate_config
 
 _LOGGER = logging.getLogger(__name__)
 
 DATA_WS_REGISTERED = f"{DOMAIN}_websocket_registered"
-
-
-def _format_invalid(err: probatio.Invalid) -> str:
-    """Format a probatio error as a readable path/message pair."""
-    if err.path:
-        path = ".".join(str(part) for part in err.path)
-        return f"{path}: {err.msg}"
-    return err.msg
 
 
 def _get_entry(hass: HomeAssistant, msg: dict[str, Any]):
@@ -56,13 +48,20 @@ def websocket_get_config(
         return
 
     config = entry.runtime_data.config
+    warnings = config_warnings(config)
+    if entry.runtime_data.invalid_config_error is not None:
+        warnings.insert(
+            0,
+            f"Stored configuration is invalid ({entry.runtime_data.invalid_config_error}); "
+            "starting with an empty configuration",
+        )
     connection.send_result(
         msg["id"],
         {
             "entry_id": entry.entry_id,
             "title": entry.title,
             "config": config,
-            "warnings": config_warnings(config),
+            "warnings": warnings,
         },
     )
 
@@ -90,13 +89,14 @@ async def websocket_save_config(
     try:
         validated = validate_config(msg["config"])
     except probatio.Invalid as err:
-        connection.send_error(msg["id"], "invalid_config", _format_invalid(err))
+        connection.send_error(msg["id"], "invalid_config", format_invalid(err))
         return
 
     hass.config_entries.async_update_entry(
         entry, options={**entry.options, CONF_CONFIG: validated}
     )
     entry.runtime_data.config = validated
+    entry.runtime_data.invalid_config_error = None
     connection.send_result(
         msg["id"],
         {
@@ -137,7 +137,7 @@ async def websocket_preview_timeline(
         try:
             config = validate_config(msg["config"])
         except probatio.Invalid as err:
-            connection.send_error(msg["id"], "invalid_config", _format_invalid(err))
+            connection.send_error(msg["id"], "invalid_config", format_invalid(err))
             return
     else:
         config = entry.runtime_data.config

@@ -219,3 +219,68 @@ async def test_websocket_requires_admin(
     msg = await client.receive_json()
     assert msg["success"] is False
     assert msg["error"]["code"] == "unauthorized"
+
+
+async def test_setup_persists_defaulted_fields(
+    hass: HomeAssistant,
+    enable_custom_integrations: None,
+) -> None:
+    """Stored configs are updated with fields defaulted during normalization."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Irrigate",
+        options={
+            CONF_CONFIG: {
+                "zones": [
+                    {
+                        "id": "z1",
+                        "entity_id": "switch.v1",
+                        "emitters": [{"type": "drip", "flow_lpm": 2}],
+                    }
+                ]
+            }
+        },
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    saved = entry.options[CONF_CONFIG]
+    assert saved["zones"][0]["emitters"][0]["position"] == [0.0, 0.0]
+    assert entry.runtime_data.config == saved
+    assert entry.runtime_data.invalid_config_error is None
+
+
+async def test_invalid_stored_config_surfaces_warning(
+    hass: HomeAssistant,
+    hass_ws_client,
+    enable_custom_integrations: None,
+) -> None:
+    """Invalid stored config preserves options and warns through the websocket API."""
+    invalid_config = {"version": 2}
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Irrigate",
+        options={CONF_CONFIG: invalid_config},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "irrigate/config/get"})
+    msg = await client.receive_json()
+    assert msg["success"] is True
+    assert msg["result"]["config"] == empty_config()
+    assert len(msg["result"]["warnings"]) == 1
+    assert msg["result"]["warnings"][0].startswith("Stored configuration is invalid")
+    assert "version" in msg["result"]["warnings"][0]
+    assert entry.options[CONF_CONFIG] == invalid_config
+
+    await client.send_json_auto_id(
+        {"type": "irrigate/config/save", "config": empty_config()}
+    )
+    msg = await client.receive_json()
+    assert msg["success"] is True
+    assert msg["result"]["warnings"] == []
+    assert entry.runtime_data.invalid_config_error is None

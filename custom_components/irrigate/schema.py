@@ -62,6 +62,14 @@ def _fail(path: list[str], message: str) -> NoReturn:
     raise probatio.Invalid(message, path=path)
 
 
+def format_invalid(err: probatio.Invalid) -> str:
+    """Format a probatio error as a readable path/message pair."""
+    if err.path:
+        path = ".".join(str(part) for part in err.path)
+        return f"{path}: {err.msg}"
+    return err.msg
+
+
 def _object(value: Any, path: list[str]) -> dict[str, Any]:
     if not isinstance(value, dict):
         _fail(path, "expected an object")
@@ -242,9 +250,10 @@ def _normalize_emitter(value: Any, path: list[str]) -> dict[str, Any]:
         )
     else:  # drip
         _check_keys(obj, {"type", "flow_lpm", "area_id", "position"}, path)
-        if "position" not in obj:
-            _fail([*path, "position"], "is required for drip emitters")
-        result["position"] = _point(obj["position"], [*path, "position"])
+        result["position"] = _point(
+            obj.get("position", [0, 0]),
+            [*path, "position"],
+        )
 
     return result
 
