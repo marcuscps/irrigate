@@ -163,6 +163,29 @@ function shapeSummaryIcon(shape: AreaShape): TemplateResult {
   </svg>`;
 }
 
+type ActionIconName = "add" | "cut" | "delete" | "paste";
+
+function actionIcon(name: ActionIconName): TemplateResult {
+  if (name === "add") {
+    return svg`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+    </svg>`;
+  }
+  if (name === "cut") {
+    return svg`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm0 12c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3z" />
+    </svg>`;
+  }
+  if (name === "delete") {
+    return svg`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+    </svg>`;
+  }
+  return svg`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M19 2h-4.18C14.4.84 13.3 0 12 0S9.6.84 9.18 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 16H5V4h2v3h10V4h2v14z" />
+  </svg>`;
+}
+
 function emitterSummaryIcon(emitter: Emitter): TemplateResult {
   if (emitter.type === "rect") {
     return svg`<svg
@@ -1392,6 +1415,34 @@ export class IrrigateConfigurator extends LitElement {
     this.requestUpdate();
   }
 
+  private renderActionButton(
+    icon: ActionIconName,
+    label: string,
+    onClick: () => void,
+    options: { danger?: boolean; disabled?: boolean; primary?: boolean } = {},
+  ): TemplateResult {
+    const classes = ["small", "icon-button"];
+    if (options.primary) {
+      classes.push("primary");
+    }
+    if (options.danger) {
+      classes.push("danger");
+    }
+    return html`<button
+      class=${classes.join(" ")}
+      ?disabled=${options.disabled === true}
+      title=${label}
+      aria-label=${label}
+      @click=${(event: Event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onClick();
+      }}
+    >
+      ${actionIcon(icon)}
+    </button>`;
+  }
+
   private renderCollapseAllButton(
     keys: string[],
     options: { iconOnly?: boolean; label?: string } = {},
@@ -2125,7 +2176,7 @@ export class IrrigateConfigurator extends LitElement {
         </div>
         <div class="row">
           ${this.renderCollapseAllButton(this.zoneCollapseKeys())}
-          <button class="primary" @click=${this.addZone}>+ Add zone</button>
+          ${this.renderActionButton("add", "Add zone", () => this.addZone(), { primary: true })}
         </div>
       </div>
       <div class="split">
@@ -2173,16 +2224,9 @@ export class IrrigateConfigurator extends LitElement {
           <code class="id-chip">${zone.id}</code>
           <span class="collapsed-summary">${summaryText}</span>
         </div>
-        <button
-          class="danger small"
-          @click=${(event: Event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            this.removeZone(index);
-          }}
-        >
-          Delete
-        </button>
+        ${this.renderActionButton("delete", "Delete zone", () => this.removeZone(index), {
+          danger: true,
+        })}
       </summary>
       <div class="grid">
         ${field(
@@ -2246,14 +2290,8 @@ export class IrrigateConfigurator extends LitElement {
               iconOnly: true,
               label: "emitters",
             })}
-            <button
-              class="small"
-              title="Paste a cut emitter from the clipboard into this zone"
-              @click=${() => this.pasteEmitter(index)}
-            >
-              Paste emitter
-            </button>
-            <button class="small" @click=${() => this.addEmitter(index)}>+ Add emitter</button>
+            ${this.renderActionButton("paste", "Paste emitter", () => this.pasteEmitter(index))}
+            ${this.renderActionButton("add", "Add emitter", () => this.addEmitter(index))}
           </div>
         </div>
         ${emitters.length === 0
@@ -2309,27 +2347,15 @@ export class IrrigateConfigurator extends LitElement {
           </span>
         </div>
         <div class="row">
-          <button
-            class="small"
-            title="Cut emitter to clipboard"
-            @click=${(event: Event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              this.cutEmitter(zoneIndex, emitterIndex);
-            }}
-          >
-            Cut
-          </button>
-          <button
-            class="danger small"
-            @click=${(event: Event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              this.removeEmitter(zoneIndex, emitterIndex);
-            }}
-          >
-            Remove
-          </button>
+          ${this.renderActionButton("cut", "Cut emitter", () =>
+            this.cutEmitter(zoneIndex, emitterIndex),
+          )}
+          ${this.renderActionButton(
+            "delete",
+            "Delete emitter",
+            () => this.removeEmitter(zoneIndex, emitterIndex),
+            { danger: true },
+          )}
         </div>
       </summary>
       <div class="grid">
@@ -2441,7 +2467,7 @@ export class IrrigateConfigurator extends LitElement {
         </div>
         <div class="row">
           ${this.renderCollapseAllButton(this.areaCollapseKeys())}
-          <button class="primary" @click=${this.addArea}>+ Add area</button>
+          ${this.renderActionButton("add", "Add area", () => this.addArea(), { primary: true })}
         </div>
       </div>
       <div class="split">
@@ -2483,16 +2509,9 @@ export class IrrigateConfigurator extends LitElement {
           <span class="chip">${formatNumber(areaNetSize(area), 1)} m²</span>
           <span class="collapsed-summary">${shapeSummaryIcon(shape)}<span>${summaryText}</span></span>
         </div>
-        <button
-          class="danger small"
-          @click=${(event: Event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            this.removeArea(index);
-          }}
-        >
-          Delete
-        </button>
+        ${this.renderActionButton("delete", "Delete area", () => this.removeArea(index), {
+          danger: true,
+        })}
       </summary>
       <div class="area-fields">
         <div class="field-row">
@@ -2550,14 +2569,8 @@ export class IrrigateConfigurator extends LitElement {
               iconOnly: true,
               label: "cutouts",
             })}
-            <button
-              class="small"
-              title="Paste a cut cutout from the clipboard into this area"
-              @click=${() => this.pasteCutout(index)}
-            >
-              Paste cutout
-            </button>
-            <button class="small" @click=${() => this.addCutout(index)}>+ Add cutout</button>
+            ${this.renderActionButton("paste", "Paste cutout", () => this.pasteCutout(index))}
+            ${this.renderActionButton("add", "Add cutout", () => this.addCutout(index))}
           </div>
         </div>
         ${cutouts.length === 0
@@ -2586,27 +2599,15 @@ export class IrrigateConfigurator extends LitElement {
           <span class="collapsed-summary">${shapeSummaryIcon(cutout)}<span>${summaryText}</span></span>
         </div>
         <div class="row">
-          <button
-            class="small"
-            title="Cut cutout to clipboard"
-            @click=${(event: Event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              this.cutCutout(areaIndex, cutoutIndex);
-            }}
-          >
-            Cut
-          </button>
-          <button
-            class="danger small"
-            @click=${(event: Event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              this.removeCutout(areaIndex, cutoutIndex);
-            }}
-          >
-            Remove
-          </button>
+          ${this.renderActionButton("cut", "Cut cutout", () =>
+            this.cutCutout(areaIndex, cutoutIndex),
+          )}
+          ${this.renderActionButton(
+            "delete",
+            "Delete cutout",
+            () => this.removeCutout(areaIndex, cutoutIndex),
+            { danger: true },
+          )}
         </div>
       </summary>
       <div class="area-fields">
@@ -2913,7 +2914,9 @@ export class IrrigateConfigurator extends LitElement {
         </div>
         <div class="row">
           ${this.renderCollapseAllButton(this.controllerCollapseKeys())}
-          <button class="primary" @click=${this.createController}>+ Add controller</button>
+          ${this.renderActionButton("add", "Add controller", () => this.createController(), {
+            primary: true,
+          })}
         </div>
       </div>
       ${config.controllers.length === 0
@@ -2944,16 +2947,12 @@ export class IrrigateConfigurator extends LitElement {
           <code class="id-chip">${controller.id}</code>
           <span class="collapsed-summary">${summaryText}</span>
         </div>
-        <button
-          class="danger small"
-          @click=${(event: Event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            this.deleteController(index);
-          }}
-        >
-          Delete
-        </button>
+        ${this.renderActionButton(
+          "delete",
+          "Delete controller",
+          () => this.deleteController(index),
+          { danger: true },
+        )}
       </summary>
       <div class="grid">
         ${field(
@@ -3033,9 +3032,10 @@ export class IrrigateConfigurator extends LitElement {
         </div>
         <div class="row">
           ${this.renderCollapseAllButton(this.sequenceCollapseKeys())}
-          <button class="primary" ?disabled=${config.zones.length === 0} @click=${this.addSequence}>
-            + Add sequence
-          </button>
+          ${this.renderActionButton("add", "Add sequence", () => this.addSequence(), {
+            primary: true,
+            disabled: config.zones.length === 0,
+          })}
         </div>
       </div>
       ${config.zones.length === 0
@@ -3074,16 +3074,12 @@ export class IrrigateConfigurator extends LitElement {
           >
             Preview
           </button>
-          <button
-            class="danger small"
-            @click=${(event: Event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              this.removeSequence(index);
-            }}
-          >
-            Delete
-          </button>
+          ${this.renderActionButton(
+            "delete",
+            "Delete sequence",
+            () => this.removeSequence(index),
+            { danger: true },
+          )}
         </div>
       </summary>
       <div class="grid">
@@ -3146,9 +3142,12 @@ export class IrrigateConfigurator extends LitElement {
           </label>
         </div>
         ${canDelete
-          ? html`<button class="danger small icon-button" title="Remove step" @click=${() => this.removeStep(sequenceIndex, path)}>
-              ×
-            </button>`
+          ? this.renderActionButton(
+              "delete",
+              "Delete step",
+              () => this.removeStep(sequenceIndex, path),
+              { danger: true },
+            )
           : nothing}
       </div>`;
     }
@@ -3168,9 +3167,12 @@ export class IrrigateConfigurator extends LitElement {
         <span class="chip">${formatDuration(stepDuration(node))}</span>
         <div class="spacer"></div>
         ${canDelete
-          ? html`<button class="danger small" @click=${() => this.removeStep(sequenceIndex, path)}>
-              Remove group
-            </button>`
+          ? this.renderActionButton(
+              "delete",
+              "Delete group",
+              () => this.removeStep(sequenceIndex, path),
+              { danger: true },
+            )
           : nothing}
       </div>
       <div class="step-list">
@@ -3185,20 +3187,18 @@ export class IrrigateConfigurator extends LitElement {
         )}
       </div>
       <div class="row">
-        <button
-          class="small"
-          ?disabled=${config.zones.length === 0}
-          @click=${() => this.addStep(sequenceIndex, path, "zone")}
-        >
-          + Zone step
-        </button>
-        <button
-          class="small"
-          ?disabled=${config.zones.length === 0}
-          @click=${() => this.addStep(sequenceIndex, path, "group")}
-        >
-          + Nested group
-        </button>
+        ${this.renderActionButton(
+          "add",
+          "Add zone step",
+          () => this.addStep(sequenceIndex, path, "zone"),
+          { disabled: config.zones.length === 0 },
+        )}
+        ${this.renderActionButton(
+          "add",
+          "Add nested group",
+          () => this.addStep(sequenceIndex, path, "group"),
+          { disabled: config.zones.length === 0 },
+        )}
       </div>
     </div>`;
   }
@@ -3217,9 +3217,10 @@ export class IrrigateConfigurator extends LitElement {
         </div>
         <div class="row">
           ${this.renderCollapseAllButton(this.scheduleCollapseKeys())}
-          <button class="primary" ?disabled=${config.sequences.length === 0} @click=${this.addSchedule}>
-            + Add schedule
-          </button>
+          ${this.renderActionButton("add", "Add schedule", () => this.addSchedule(), {
+            primary: true,
+            disabled: config.sequences.length === 0,
+          })}
         </div>
       </div>
       ${config.sequences.length === 0
@@ -3269,16 +3270,12 @@ export class IrrigateConfigurator extends LitElement {
           >
             Preview
           </button>
-          <button
-            class="danger small"
-            @click=${(event: Event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              this.removeSchedule(index);
-            }}
-          >
-            Delete
-          </button>
+          ${this.renderActionButton(
+            "delete",
+            "Delete schedule",
+            () => this.removeSchedule(index),
+            { danger: true },
+          )}
         </div>
       </summary>
 
@@ -3468,8 +3465,10 @@ export class IrrigateConfigurator extends LitElement {
         </div>
         <div class="row">
           ${this.renderCollapseAllButton(this.nodeCollapseKeys())}
-          <button class="primary" @click=${this.addNode}>+ Add node</button>
-          <button ?disabled=${nodes.length < 2} @click=${this.addEdge}>+ Add connection</button>
+          ${this.renderActionButton("add", "Add node", () => this.addNode(), { primary: true })}
+          ${this.renderActionButton("add", "Add connection", () => this.addEdge(), {
+            disabled: nodes.length < 2,
+          })}
         </div>
       </div>
 
@@ -3555,16 +3554,9 @@ export class IrrigateConfigurator extends LitElement {
           </span>
           <span class="collapsed-summary">${summaryText}</span>
         </div>
-        <button
-          class="danger small"
-          @click=${(event: Event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            this.removeNode(index);
-          }}
-        >
-          Delete
-        </button>
+        ${this.renderActionButton("delete", "Delete node", () => this.removeNode(index), {
+          danger: true,
+        })}
       </summary>
       <div class="grid">
         ${field(
@@ -3643,16 +3635,9 @@ export class IrrigateConfigurator extends LitElement {
           <h3>${nodeName(edge.from)} → ${nodeName(edge.to)}</h3>
           <span class="collapsed-summary">${summaryText}</span>
         </div>
-        <button
-          class="danger small"
-          @click=${(event: Event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            this.removeEdge(index);
-          }}
-        >
-          Delete
-        </button>
+        ${this.renderActionButton("delete", "Delete connection", () => this.removeEdge(index), {
+          danger: true,
+        })}
       </summary>
       <div class="grid">
         ${field(
@@ -4093,7 +4078,7 @@ export class IrrigateConfigurator extends LitElement {
       color: var(--primary-text-color, #212121);
       padding: 7px 13px;
       cursor: pointer;
-      transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+      transition: background 120ms ease, border-color 120ms ease, filter 120ms ease, opacity 120ms ease;
     }
 
     button:hover:not(:disabled) {
@@ -4112,7 +4097,14 @@ export class IrrigateConfigurator extends LitElement {
     }
 
     button.danger {
-      color: var(--error-color, #c62828);
+      background: var(--error-color, #c62828);
+      color: var(--text-primary-color, #fff);
+      border-color: transparent;
+    }
+
+    button.danger:hover:not(:disabled) {
+      border-color: transparent;
+      filter: brightness(0.9);
     }
 
     button.small {
@@ -4124,8 +4116,9 @@ export class IrrigateConfigurator extends LitElement {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 28px;
-      padding: 2px 8px;
+      width: 28px;
+      height: 28px;
+      padding: 0;
       font-size: 16px;
       line-height: 1;
     }

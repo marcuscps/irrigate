@@ -1260,6 +1260,28 @@ var ao = class extends I {
 		for (let n of e) t ? this.collapsed.add(n) : this.collapsed.delete(n);
 		this.requestUpdate();
 	}
+	renderActionButton(e, t, n, r = {}) {
+		let i = ["small", "icon-button"];
+		return r.primary && i.push("primary"), r.danger && i.push("danger"), k`<button
+      class=${i.join(" ")}
+      ?disabled=${r.disabled === !0}
+      title=${t}
+      aria-label=${t}
+      @click=${(e) => {
+			e.preventDefault(), e.stopPropagation(), n();
+		}}
+    >
+      ${e === "add" ? A`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+    </svg>` : e === "cut" ? A`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm0 12c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3z" />
+    </svg>` : e === "delete" ? A`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+    </svg>` : A`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M19 2h-4.18C14.4.84 13.3 0 12 0S9.6.84 9.18 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 16H5V4h2v3h10V4h2v14z" />
+  </svg>`}
+    </button>`;
+	}
 	renderCollapseAllButton(e, t = {}) {
 		let n = this.allCollapsed(e), r = n ? "Expand all" : "Collapse all";
 		if (t.iconOnly) {
@@ -1780,7 +1802,7 @@ var ao = class extends I {
         </div>
         <div class="row">
           ${this.renderCollapseAllButton(this.zoneCollapseKeys())}
-          <button class="primary" @click=${this.addZone}>+ Add zone</button>
+          ${this.renderActionButton("add", "Add zone", () => this.addZone(), { primary: !0 })}
         </div>
       </div>
       <div class="split">
@@ -1820,14 +1842,7 @@ var ao = class extends I {
           <code class="id-chip">${e.id}</code>
           <span class="collapsed-summary">${l}</span>
         </div>
-        <button
-          class="danger small"
-          @click=${(e) => {
-			e.preventDefault(), e.stopPropagation(), this.removeZone(t);
-		}}
-        >
-          Delete
-        </button>
+        ${this.renderActionButton("delete", "Delete zone", () => this.removeZone(t), { danger: !0 })}
       </summary>
       <div class="grid">
         ${$("Name", X(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
@@ -1849,14 +1864,8 @@ var ao = class extends I {
 			iconOnly: !0,
 			label: "emitters"
 		})}
-            <button
-              class="small"
-              title="Paste a cut emitter from the clipboard into this zone"
-              @click=${() => this.pasteEmitter(t)}
-            >
-              Paste emitter
-            </button>
-            <button class="small" @click=${() => this.addEmitter(t)}>+ Add emitter</button>
+            ${this.renderActionButton("paste", "Paste emitter", () => this.pasteEmitter(t))}
+            ${this.renderActionButton("add", "Add emitter", () => this.addEmitter(t))}
           </div>
         </div>
         ${s.length === 0 ? k`<div class="grid">
@@ -1946,23 +1955,8 @@ var ao = class extends I {
           </span>
         </div>
         <div class="row">
-          <button
-            class="small"
-            title="Cut emitter to clipboard"
-            @click=${(e) => {
-			e.preventDefault(), e.stopPropagation(), this.cutEmitter(t, n);
-		}}
-          >
-            Cut
-          </button>
-          <button
-            class="danger small"
-            @click=${(e) => {
-			e.preventDefault(), e.stopPropagation(), this.removeEmitter(t, n);
-		}}
-          >
-            Remove
-          </button>
+          ${this.renderActionButton("cut", "Cut emitter", () => this.cutEmitter(t, n))}
+          ${this.renderActionButton("delete", "Delete emitter", () => this.removeEmitter(t, n), { danger: !0 })}
         </div>
       </summary>
       <div class="grid">
@@ -2010,7 +2004,7 @@ var ao = class extends I {
         </div>
         <div class="row">
           ${this.renderCollapseAllButton(this.areaCollapseKeys())}
-          <button class="primary" @click=${this.addArea}>+ Add area</button>
+          ${this.renderActionButton("add", "Add area", () => this.addArea(), { primary: !0 })}
         </div>
       </div>
       <div class="split">
@@ -2043,14 +2037,7 @@ var ao = class extends I {
 		}(e), 1)} m²</span>
           <span class="collapsed-summary">${cr(r)}<span>${s}</span></span>
         </div>
-        <button
-          class="danger small"
-          @click=${(e) => {
-			e.preventDefault(), e.stopPropagation(), this.removeArea(t);
-		}}
-        >
-          Delete
-        </button>
+        ${this.renderActionButton("delete", "Delete area", () => this.removeArea(t), { danger: !0 })}
       </summary>
       <div class="area-fields">
         <div class="field-row">
@@ -2098,14 +2085,8 @@ var ao = class extends I {
 			iconOnly: !0,
 			label: "cutouts"
 		})}
-            <button
-              class="small"
-              title="Paste a cut cutout from the clipboard into this area"
-              @click=${() => this.pasteCutout(t)}
-            >
-              Paste cutout
-            </button>
-            <button class="small" @click=${() => this.addCutout(t)}>+ Add cutout</button>
+            ${this.renderActionButton("paste", "Paste cutout", () => this.pasteCutout(t))}
+            ${this.renderActionButton("add", "Add cutout", () => this.addCutout(t))}
           </div>
         </div>
         ${i.length === 0 ? k`<p class="muted small">
@@ -2133,23 +2114,8 @@ var ao = class extends I {
           <span class="collapsed-summary">${cr(n)}<span>${a}</span></span>
         </div>
         <div class="row">
-          <button
-            class="small"
-            title="Cut cutout to clipboard"
-            @click=${(n) => {
-			n.preventDefault(), n.stopPropagation(), this.cutCutout(e, t);
-		}}
-          >
-            Cut
-          </button>
-          <button
-            class="danger small"
-            @click=${(n) => {
-			n.preventDefault(), n.stopPropagation(), this.removeCutout(e, t);
-		}}
-          >
-            Remove
-          </button>
+          ${this.renderActionButton("cut", "Cut cutout", () => this.cutCutout(e, t))}
+          ${this.renderActionButton("delete", "Delete cutout", () => this.removeCutout(e, t), { danger: !0 })}
         </div>
       </summary>
       <div class="area-fields">
@@ -2374,7 +2340,7 @@ var ao = class extends I {
         </div>
         <div class="row">
           ${this.renderCollapseAllButton(this.controllerCollapseKeys())}
-          <button class="primary" @click=${this.createController}>+ Add controller</button>
+          ${this.renderActionButton("add", "Add controller", () => this.createController(), { primary: !0 })}
         </div>
       </div>
       ${e.controllers.length === 0 ? k`<div class="card empty">Zones can run without a controller. Add one to model shared hardware limits.</div>` : e.controllers.map((e, t) => this.renderController(e, t))}
@@ -2404,14 +2370,7 @@ var ao = class extends I {
           <code class="id-chip">${e.id}</code>
           <span class="collapsed-summary">${o}</span>
         </div>
-        <button
-          class="danger small"
-          @click=${(e) => {
-			e.preventDefault(), e.stopPropagation(), this.deleteController(t);
-		}}
-        >
-          Delete
-        </button>
+        ${this.renderActionButton("delete", "Delete controller", () => this.deleteController(t), { danger: !0 })}
       </summary>
       <div class="grid">
         ${$("Name", X(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back garden manifold" }))}
@@ -2440,9 +2399,10 @@ var ao = class extends I {
         </div>
         <div class="row">
           ${this.renderCollapseAllButton(this.sequenceCollapseKeys())}
-          <button class="primary" ?disabled=${e.zones.length === 0} @click=${this.addSequence}>
-            + Add sequence
-          </button>
+          ${this.renderActionButton("add", "Add sequence", () => this.addSequence(), {
+			primary: !0,
+			disabled: e.zones.length === 0
+		})}
         </div>
       </div>
       ${e.zones.length === 0 ? k`<div class="card empty">Add at least one zone before creating sequences.</div>` : e.sequences.length === 0 ? k`<div class="card empty">No sequences yet. Create one to schedule or preview a run.</div>` : e.sequences.map((e, t) => this.renderSequence(e, t))}
@@ -2477,14 +2437,7 @@ var ao = class extends I {
           >
             Preview
           </button>
-          <button
-            class="danger small"
-            @click=${(e) => {
-			e.preventDefault(), e.stopPropagation(), this.removeSequence(t);
-		}}
-          >
-            Delete
-          </button>
+          ${this.renderActionButton("delete", "Delete sequence", () => this.removeSequence(t), { danger: !0 })}
         </div>
       </summary>
       <div class="grid">
@@ -2525,9 +2478,7 @@ var ao = class extends I {
             ${ro(o.duration_s, (e) => this.setField([...r, "duration_s"], e ?? 0), { min: 0 })}
           </label>
         </div>
-        ${i ? k`<button class="danger small icon-button" title="Remove step" @click=${() => this.removeStep(e, n)}>
-              ×
-            </button>` : M}
+        ${i ? this.renderActionButton("delete", "Delete step", () => this.removeStep(e, n), { danger: !0 }) : M}
       </div>`;
 		}
 		let s = [
@@ -2547,9 +2498,7 @@ var ao = class extends I {
 		}], (e) => this.setField([...s, "kind"], e))}
         <span class="chip">${B(z(o))}</span>
         <div class="spacer"></div>
-        ${i ? k`<button class="danger small" @click=${() => this.removeStep(e, n)}>
-              Remove group
-            </button>` : M}
+        ${i ? this.renderActionButton("delete", "Delete group", () => this.removeStep(e, n), { danger: !0 }) : M}
       </div>
       <div class="step-list">
         ${o.steps.map((r, i) => this.renderStep(e, t, [
@@ -2559,20 +2508,8 @@ var ao = class extends I {
 		], !1, o.steps.length > 1))}
       </div>
       <div class="row">
-        <button
-          class="small"
-          ?disabled=${a.zones.length === 0}
-          @click=${() => this.addStep(e, n, "zone")}
-        >
-          + Zone step
-        </button>
-        <button
-          class="small"
-          ?disabled=${a.zones.length === 0}
-          @click=${() => this.addStep(e, n, "group")}
-        >
-          + Nested group
-        </button>
+        ${this.renderActionButton("add", "Add zone step", () => this.addStep(e, n, "zone"), { disabled: a.zones.length === 0 })}
+        ${this.renderActionButton("add", "Add nested group", () => this.addStep(e, n, "group"), { disabled: a.zones.length === 0 })}
       </div>
     </div>`;
 	}
@@ -2588,9 +2525,10 @@ var ao = class extends I {
         </div>
         <div class="row">
           ${this.renderCollapseAllButton(this.scheduleCollapseKeys())}
-          <button class="primary" ?disabled=${e.sequences.length === 0} @click=${this.addSchedule}>
-            + Add schedule
-          </button>
+          ${this.renderActionButton("add", "Add schedule", () => this.addSchedule(), {
+			primary: !0,
+			disabled: e.sequences.length === 0
+		})}
         </div>
       </div>
       ${e.sequences.length === 0 ? k`<div class="card empty">Create a sequence before adding schedules.</div>` : e.schedules.length === 0 ? k`<div class="card empty">No schedules yet.</div>` : e.schedules.map((e, t) => this.renderSchedule(e, t))}
@@ -2637,14 +2575,7 @@ var ao = class extends I {
           >
             Preview
           </button>
-          <button
-            class="danger small"
-            @click=${(e) => {
-			e.preventDefault(), e.stopPropagation(), this.removeSchedule(t);
-		}}
-          >
-            Delete
-          </button>
+          ${this.renderActionButton("delete", "Delete schedule", () => this.removeSchedule(t), { danger: !0 })}
         </div>
       </summary>
 
@@ -2781,8 +2712,8 @@ var ao = class extends I {
         </div>
         <div class="row">
           ${this.renderCollapseAllButton(this.nodeCollapseKeys())}
-          <button class="primary" @click=${this.addNode}>+ Add node</button>
-          <button ?disabled=${t.length < 2} @click=${this.addEdge}>+ Add connection</button>
+          ${this.renderActionButton("add", "Add node", () => this.addNode(), { primary: !0 })}
+          ${this.renderActionButton("add", "Add connection", () => this.addEdge(), { disabled: t.length < 2 })}
         </div>
       </div>
 
@@ -2863,14 +2794,7 @@ var ao = class extends I {
           </span>
           <span class="collapsed-summary">${i}</span>
         </div>
-        <button
-          class="danger small"
-          @click=${(e) => {
-			e.preventDefault(), e.stopPropagation(), this.removeNode(t);
-		}}
-        >
-          Delete
-        </button>
+        ${this.renderActionButton("delete", "Delete node", () => this.removeNode(t), { danger: !0 })}
       </summary>
       <div class="grid">
         ${$("Name", X(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Main intake" }))}
@@ -2917,14 +2841,7 @@ var ao = class extends I {
           <h3>${a(e.from)} → ${a(e.to)}</h3>
           <span class="collapsed-summary">${s}</span>
         </div>
-        <button
-          class="danger small"
-          @click=${(e) => {
-			e.preventDefault(), e.stopPropagation(), this.removeEdge(t);
-		}}
-        >
-          Delete
-        </button>
+        ${this.renderActionButton("delete", "Delete connection", () => this.removeEdge(t), { danger: !0 })}
       </summary>
       <div class="grid">
         ${$("From", Q(e.from, i, (e) => this.setField([...r, "from"], e)))}
@@ -3356,7 +3273,7 @@ dn = ao, dn.properties = {
       color: var(--primary-text-color, #212121);
       padding: 7px 13px;
       cursor: pointer;
-      transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+      transition: background 120ms ease, border-color 120ms ease, filter 120ms ease, opacity 120ms ease;
     }
 
     button:hover:not(:disabled) {
@@ -3375,7 +3292,14 @@ dn = ao, dn.properties = {
     }
 
     button.danger {
-      color: var(--error-color, #c62828);
+      background: var(--error-color, #c62828);
+      color: var(--text-primary-color, #fff);
+      border-color: transparent;
+    }
+
+    button.danger:hover:not(:disabled) {
+      border-color: transparent;
+      filter: brightness(0.9);
     }
 
     button.small {
@@ -3387,8 +3311,9 @@ dn = ao, dn.properties = {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 28px;
-      padding: 2px 8px;
+      width: 28px;
+      height: 28px;
+      padding: 0;
       font-size: 16px;
       line-height: 1;
     }
