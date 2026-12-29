@@ -2054,7 +2054,7 @@ var $ = class extends R {
     </polygon>`;
 	}
 	renderAreaSvg(e, t, n) {
-		let r = e.name || e.id, i = e.cutouts ?? [], a = `fill:${t};fill-opacity:0.22;stroke:${t};stroke-width:0.05;vector-effect:non-scaling-stroke`, o = `fill:transparent;stroke:${t};stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke`, s = this.renderShapeSvg(e.shape, a, r);
+		let r = e.name || e.id, i = e.cutouts ?? [], a = `fill:${t};fill-opacity:0.22;stroke:${t};stroke-width:0.05;vector-effect:non-scaling-stroke`, o = `fill:none;stroke:${t};stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke`, s = this.renderShapeSvg(e.shape, a, r);
 		return k`<g>
       ${i.length > 0 ? k`<g mask="url(#${`area-cutout-mask-${n}`})">${s}</g>` : s}
       ${i.map((e, t) => this.renderShapeSvg(e, o, `${r} · cutout ${t + 1}`))}

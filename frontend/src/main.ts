@@ -2335,7 +2335,7 @@ export class IrrigateConfigurator extends LitElement {
     const title = area.name || area.id;
     const cutouts = area.cutouts ?? [];
     const outerStyle = `fill:${color};fill-opacity:0.22;stroke:${color};stroke-width:0.05;vector-effect:non-scaling-stroke`;
-    const cutoutStyle = `fill:transparent;stroke:${color};stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke`;
+    const cutoutStyle = `fill:none;stroke:${color};stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke`;
     const outer = this.renderShapeSvg(area.shape, outerStyle, title);
     return svg`<g>
       ${cutouts.length > 0

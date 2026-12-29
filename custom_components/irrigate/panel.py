@@ -1,5 +1,6 @@
 """Panel and static frontend registration for Irrigate."""
 
+import hashlib
 from pathlib import Path
 
 from homeassistant.components import panel_custom
@@ -22,6 +23,12 @@ WWW_DIR = Path(__file__).parent / "www"
 DATA_PANEL_REGISTERED = f"{DOMAIN}_panel_registered"
 
 
+def _panel_module_version() -> str:
+    """Return a cache-busting version for the built panel bundle."""
+    digest = hashlib.sha256((WWW_DIR / PANEL_MODULE).read_bytes()).hexdigest()
+    return f"{VERSION}-{digest[:12]}"
+
+
 async def async_register_panel(hass: HomeAssistant) -> None:
     """Register the static bundle and the Irrigate sidebar panel once."""
     if hass.data.get(DATA_PANEL_REGISTERED):
@@ -36,12 +43,13 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             )
         ]
     )
+    module_version = await hass.async_add_executor_job(_panel_module_version)
     await panel_custom.async_register_panel(
         hass=hass,
         frontend_url_path=PANEL_URL_PATH,
         config_panel_domain=DOMAIN,
         webcomponent_name=PANEL_ELEMENT,
-        module_url=f"{STATIC_URL_BASE}/{PANEL_MODULE}?v={VERSION}",
+        module_url=f"{STATIC_URL_BASE}/{PANEL_MODULE}?v={module_version}",
         sidebar_title=PANEL_TITLE,
         sidebar_icon=PANEL_ICON,
         embed_iframe=False,
