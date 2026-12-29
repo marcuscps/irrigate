@@ -163,12 +163,17 @@ function shapeSummaryIcon(shape: AreaShape): TemplateResult {
   </svg>`;
 }
 
-type ActionIconName = "add" | "cut" | "delete" | "paste";
+type ActionIconName = "add" | "copy" | "cut" | "delete" | "paste";
 
 function actionIcon(name: ActionIconName): TemplateResult {
   if (name === "add") {
     return svg`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+    </svg>`;
+  }
+  if (name === "copy") {
+    return svg`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" />
     </svg>`;
   }
   if (name === "cut") {
@@ -1636,6 +1641,15 @@ export class IrrigateConfigurator extends LitElement {
     return this.clipboardItem ? clone(this.clipboardItem) : null;
   }
 
+  private copyEmitter(zoneIndex: number, emitterIndex: number): void {
+    const emitter = this.config?.zones[zoneIndex]?.emitters?.[emitterIndex];
+    if (!emitter) {
+      return;
+    }
+    void this.writeClipboardItem({ kind: "emitter", value: clone(emitter) });
+    this.status = "Emitter copied to clipboard";
+  }
+
   private cutEmitter(zoneIndex: number, emitterIndex: number): void {
     const zone = this.config?.zones[zoneIndex];
     const emitter = zone?.emitters?.[emitterIndex];
@@ -1771,6 +1785,15 @@ export class IrrigateConfigurator extends LitElement {
       area.cutouts = area.cutouts ?? [];
       area.cutouts.push(newShape("rect"));
     });
+  }
+
+  private copyCutout(areaIndex: number, cutoutIndex: number): void {
+    const cutout = this.config?.areas[areaIndex]?.cutouts?.[cutoutIndex];
+    if (!cutout) {
+      return;
+    }
+    void this.writeClipboardItem({ kind: "cutout", value: clone(cutout) });
+    this.status = "Cutout copied to clipboard";
   }
 
   private cutCutout(areaIndex: number, cutoutIndex: number): void {
@@ -2333,6 +2356,9 @@ export class IrrigateConfigurator extends LitElement {
           </span>
         </div>
         <div class="row">
+          ${this.renderActionButton("copy", "Copy emitter", () =>
+            this.copyEmitter(zoneIndex, emitterIndex),
+          )}
           ${this.renderActionButton("cut", "Cut emitter", () =>
             this.cutEmitter(zoneIndex, emitterIndex),
           )}
@@ -2582,6 +2608,9 @@ export class IrrigateConfigurator extends LitElement {
           <span class="collapsed-summary">${shapeSummaryIcon(cutout)}<span>${summaryText}</span></span>
         </div>
         <div class="row">
+          ${this.renderActionButton("copy", "Copy cutout", () =>
+            this.copyCutout(areaIndex, cutoutIndex),
+          )}
           ${this.renderActionButton("cut", "Cut cutout", () =>
             this.cutCutout(areaIndex, cutoutIndex),
           )}
