@@ -2063,14 +2063,16 @@ export class IrrigateConfigurator extends LitElement {
             { placeholder: "Unassigned" },
           ),
         )}
-        ${field(
-          "Position X (m)",
-          numberInput(emitter.position?.[0], (value) => setPosition(0, value)),
-        )}
-        ${field(
-          "Position Y (m)",
-          numberInput(emitter.position?.[1], (value) => setPosition(1, value)),
-        )}
+        <div class="field-row">
+          ${field(
+            "Position X (m)",
+            numberInput(emitter.position?.[0], (value) => setPosition(0, value)),
+          )}
+          ${field(
+            "Position Y (m)",
+            numberInput(emitter.position?.[1], (value) => setPosition(1, value)),
+          )}
+        </div>
         ${emitter.type === "sector"
           ? field(
               "Radius (m)",
@@ -4006,6 +4008,10 @@ export class IrrigateConfigurator extends LitElement {
 
     .field-row.single {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .grid > .field-row {
+      grid-column: 1 / -1;
     }
 
     .field {

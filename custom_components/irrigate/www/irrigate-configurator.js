@@ -1839,8 +1839,10 @@ var sa = class extends z {
 		], (e) => this.setEmitterType(t, n, e)))}
         ${$("Flow (L/min)", Z(e.flow_lpm, (e) => this.setField([...o, "flow_lpm"], e ?? 0), { min: 0 }))}
         ${$("Target area", Q(e.area_id, r, (e) => this.setField([...o, "area_id"], e || void 0), { placeholder: "Unassigned" }))}
-        ${$("Position X (m)", Z(e.position?.[0], (e) => l(0, e)))}
-        ${$("Position Y (m)", Z(e.position?.[1], (e) => l(1, e)))}
+        <div class="field-row">
+          ${$("Position X (m)", Z(e.position?.[0], (e) => l(0, e)))}
+          ${$("Position Y (m)", Z(e.position?.[1], (e) => l(1, e)))}
+        </div>
         ${e.type === "sector" ? $("Radius (m)", Z(e.radius, (e) => this.setField([...o, "radius"], e ?? 1), { min: 0 })) : P}
         ${e.type === "sector" ? $("Sweep (°)", Z(e.sweep_deg ?? 360, (e) => this.setField([...o, "sweep_deg"], e ?? 360), {
 			min: 0,
@@ -3425,6 +3427,10 @@ ln = sa, ln.properties = {
 
     .field-row.single {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .grid > .field-row {
+      grid-column: 1 / -1;
     }
 
     .field {
