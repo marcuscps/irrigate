@@ -379,7 +379,7 @@ const KIND_COLORS: Record<SchematicKind, string> = {
 
 const KIND_LABELS: Record<SchematicKind, string> = {
   source: "Mains source",
-  rainwater: "Rainwater tank",
+  rainwater: "Rainwater harvesting",
   reservoir: "Reservoir / tank",
   pump: "Pump",
   manifold: "Manifold / junction",
@@ -3184,8 +3184,8 @@ export class IrrigateConfigurator extends LitElement {
 
       ${schematic.nodes.length === 0
         ? html`<div class="card empty">
-            No hydraulic nodes yet. Add a water source (mains, rainwater tank or reservoir), and optionally a
-            pump or manifold, to model supply limits.
+            No hydraulic nodes yet. Add a water source (mains supply, rainwater harvesting or reservoir), and
+            optionally a pump or manifold, to model supply limits.
           </div>`
         : html`<div class="card">
             <h3>Network schematic</h3>

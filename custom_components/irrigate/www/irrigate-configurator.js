@@ -853,7 +853,7 @@ var G = {
 	emitter: "#c2185b"
 }, K = {
 	source: "Mains source",
-	rainwater: "Rainwater tank",
+	rainwater: "Rainwater harvesting",
 	reservoir: "Reservoir / tank",
 	pump: "Pump",
 	manifold: "Manifold / junction",
@@ -2608,8 +2608,8 @@ var sa = class extends R {
       </div>
 
       ${r.nodes.length === 0 ? j`<div class="card empty">
-            No hydraulic nodes yet. Add a water source (mains, rainwater tank or reservoir), and optionally a
-            pump or manifold, to model supply limits.
+            No hydraulic nodes yet. Add a water source (mains supply, rainwater harvesting or reservoir), and
+            optionally a pump or manifold, to model supply limits.
           </div>` : j`<div class="card">
             <h3>Network schematic</h3>
             <p class="muted small">

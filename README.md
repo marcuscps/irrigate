@@ -104,8 +104,9 @@ The normalized document contains these top-level sections:
 - `hydraulics` — `nodes` (`source`, `rainwater`, `reservoir`, `pump` or
   `manifold`, with optional `max_flow_lpm`, `pressure_bar`, `max_pressure_bar`,
   `volume_l`) and directed `edges` (`from`, `to`, optional `max_flow_lpm`,
-  `length_m`, `diameter_mm`). Rainwater tanks and reservoirs are storage nodes
-  with an optional volume. The network must be acyclic; nodes may have multiple
+  `length_m`, `diameter_mm`). The `rainwater` node represents a rainwater
+  harvesting system; `rainwater` and `reservoir` nodes accept an optional
+  `volume_l`. The network must be acyclic; nodes may have multiple
   incoming edges so feeds can merge (for example mains and rainwater into a
   reservoir). The Hydraulics schematic also shows each zone as a demand node
   connected from its resolved supply point (zone `supply_node`, else its

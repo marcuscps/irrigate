@@ -229,7 +229,7 @@ def test_area_circle_sector_and_cutouts() -> None:
 
 
 def test_rainwater_hydraulic_source() -> None:
-    """Rainwater tanks are accepted as a hydraulic source with volume."""
+    """Rainwater harvesting systems are accepted as a hydraulic source with volume."""
     config = validate_config(
         {
             "hydraulics": {
