@@ -241,7 +241,10 @@ def _normalize_emitter(value: Any, path: list[str]) -> dict[str, Any]:
             obj, "rotation_deg", path, default=0, minimum=-360, maximum=720
         )
     else:  # drip
-        _check_keys(obj, {"type", "flow_lpm", "area_id"}, path)
+        _check_keys(obj, {"type", "flow_lpm", "area_id", "position"}, path)
+        if "position" not in obj:
+            _fail([*path, "position"], "is required for drip emitters")
+        result["position"] = _point(obj["position"], [*path, "position"])
 
     return result
 

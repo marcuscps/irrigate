@@ -78,9 +78,9 @@ The normalized document contains these top-level sections:
 - `zones` — `id`, `name`, `entity_id`, optional `controller_id`,
   `supply_node`, `allow_manual`, `max_runtime_s`, `flow_lpm` and `emitters`.
   An emitter is `sector` (`position`, `radius`, `sweep_deg`, `azimuth_deg`),
-  `rect` (`position`, `width`, `length`, `rotation_deg`) or `drip`; each has a
-  `flow_lpm` and optional `area_id`. If emitters are present, the sum of their
-  flows is used for the zone and an explicit `flow_lpm` must match it.
+  `rect` (`position`, `width`, `length`, `rotation_deg`) or `drip` (`position`,
+  drawn as a point dripper in the layout preview); each has a `flow_lpm` and
+  optional `area_id`. If emitters are present, the sum of their flows is used for the zone and an explicit `flow_lpm` must match it.
 - `areas` — `id`, `name`, optional `color` (hex, used in the layout preview),
   shape (`rect`, `circle` or `polygon`), optional `cutouts` (a list of subshapes
   excluded from the area) and optional `target_mm_per_day`. A `rect` shape also

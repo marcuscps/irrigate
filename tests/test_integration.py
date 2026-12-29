@@ -132,7 +132,9 @@ async def test_websocket_config_save_and_preview(
                         "id": "z1",
                         "entity_id": "switch.valve_z1",
                         "flow_lpm": 99,
-                        "emitters": [{"type": "drip", "flow_lpm": 2}],
+                        "emitters": [
+                            {"type": "drip", "flow_lpm": 2, "position": [0, 0]}
+                        ],
                     }
                 ]
             },

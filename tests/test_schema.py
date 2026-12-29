@@ -95,7 +95,12 @@ def test_unknown_references_rejected() -> None:
                         "id": "z1",
                         "entity_id": "switch.a",
                         "emitters": [
-                            {"type": "drip", "flow_lpm": 2, "area_id": "nope"}
+                            {
+                                "type": "drip",
+                                "flow_lpm": 2,
+                                "position": [1, 1],
+                                "area_id": "nope",
+                            }
                         ],
                     }
                 ]
@@ -377,7 +382,12 @@ def test_emitters_and_flow_consistency() -> None:
                             "rotation_deg": 90,
                             "area_id": "lawn",
                         },
-                        {"type": "drip", "flow_lpm": 2, "area_id": "lawn"},
+                        {
+                            "type": "drip",
+                            "flow_lpm": 2,
+                            "position": [3, 4],
+                            "area_id": "lawn",
+                        },
                     ],
                 }
             ],
@@ -387,7 +397,7 @@ def test_emitters_and_flow_consistency() -> None:
     assert zone["emitters"][0]["sweep_deg"] == 90
     assert zone["emitters"][0]["azimuth_deg"] == 45
     assert zone["emitters"][1]["rotation_deg"] == 90
-    assert "position" not in zone["emitters"][2]
+    assert zone["emitters"][2]["position"] == [3.0, 4.0]
     assert validate_config(config) == config
 
     with pytest.raises(probatio.Invalid) as exc_info:
@@ -397,8 +407,24 @@ def test_emitters_and_flow_consistency() -> None:
                     {
                         "id": "z1",
                         "entity_id": "switch.v1",
-                        "flow_lpm": 99,
                         "emitters": [{"type": "drip", "flow_lpm": 2}],
+                    }
+                ]
+            }
+        )
+    assert exc_info.value.path == ["zones", "0", "emitters", "0", "position"]
+
+    with pytest.raises(probatio.Invalid) as exc_info:
+        validate_config(
+            {
+                "zones": [
+                    {
+                        "id": "z1",
+                        "entity_id": "switch.v1",
+                        "flow_lpm": 99,
+                        "emitters": [
+                            {"type": "drip", "flow_lpm": 2, "position": [0, 0]}
+                        ],
                     }
                 ]
             }
@@ -562,7 +588,7 @@ def test_config_warnings() -> None:
                     "id": "z2",
                     "name": "Zero flow",
                     "entity_id": "switch.v2",
-                    "emitters": [{"type": "drip", "flow_lpm": 0}],
+                    "emitters": [{"type": "drip", "flow_lpm": 0, "position": [0, 0]}],
                 },
             ]
         }

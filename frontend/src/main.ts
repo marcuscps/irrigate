@@ -231,9 +231,7 @@ function emitterSummaryIcon(emitter: Emitter): TemplateResult {
 
 function emitterSummary(config: Config, emitter: Emitter): string {
   const parts: string[] = [];
-  const position = emitter.position
-    ? ` @ (${formatNumber(emitter.position[0], 2)}, ${formatNumber(emitter.position[1], 2)})`
-    : "";
+  const position = emitter.position ? `(${formatNumber(emitter.position[0], 2)}, ${formatNumber(emitter.position[1], 2)})` : "";
   if (emitter.type === "sector") {
     const sweep = emitter.sweep_deg ?? 360;
     const azimuth = emitter.azimuth_deg ?? 0;
@@ -241,13 +239,15 @@ function emitterSummary(config: Config, emitter: Emitter): string {
       sweep >= 359.999
         ? `R ${formatNumber(emitter.radius ?? 1, 2)} m`
         : `${formatNumber(sweep, 1)}° @ ${formatNumber(azimuth, 1)}° · R ${formatNumber(emitter.radius ?? 1, 2)} m`;
-    parts.push(`${shapeText}${position}`);
+    parts.push(position ? `${shapeText} @ ${position}` : shapeText);
   } else if (emitter.type === "rect") {
     const rotation = emitter.rotation_deg ?? 0;
     const rotationText = rotation ? `, ${formatNumber(rotation, 1)}°` : "";
     parts.push(
-      `${formatNumber(emitter.width ?? 1, 2)} × ${formatNumber(emitter.length ?? 1, 2)} m${position}${rotationText}`,
+      `${formatNumber(emitter.width ?? 1, 2)} × ${formatNumber(emitter.length ?? 1, 2)} m${position ? ` @ ${position}` : ""}${rotationText}`,
     );
+  } else if (position) {
+    parts.push(`@ ${position}`);
   }
   parts.push(`${formatNumber(emitter.flow_lpm, 2)} L/min`);
   if (emitter.area_id) {
@@ -605,7 +605,11 @@ function buildHydraulicSchematic(config: Config): {
       const emitterNodeId = `emitter:${zone.id}:${emitterIndex}`;
       const emitterTitle = `Emitter ${emitterIndex + 1}`;
       const typeLabel =
-        emitter.type === "sector" ? "Sector" : emitter.type === "rect" ? "Rect throw" : "Drip";
+        emitter.type === "sector"
+          ? "Sector"
+          : emitter.type === "rect"
+            ? "Rect throw"
+            : "Dripper";
       const emitterParts = [typeLabel, `${formatNumber(emitter.flow_lpm, 2)} L/min`];
       if (emitter.area_id) {
         const area = config.areas.find((item) => item.id === emitter.area_id);
@@ -1447,6 +1451,7 @@ export class IrrigateConfigurator extends LitElement {
         emitter.rotation_deg = 0;
       } else {
         emitter.type = "drip";
+        emitter.position = [0, 0];
       }
     });
   }
@@ -2038,7 +2043,7 @@ export class IrrigateConfigurator extends LitElement {
             [
               { value: "sector", label: "Sector / spray head" },
               { value: "rect", label: "Rectangular throw" },
-              { value: "drip", label: "Drip (no throw geometry)" },
+              { value: "drip", label: "Point dripper" },
             ],
             (value) => this.setEmitterType(zoneIndex, emitterIndex, value),
           ),
@@ -2058,18 +2063,14 @@ export class IrrigateConfigurator extends LitElement {
             { placeholder: "Unassigned" },
           ),
         )}
-        ${emitter.type !== "drip"
-          ? field(
-              "Position X (m)",
-              numberInput(emitter.position?.[0], (value) => setPosition(0, value)),
-            )
-          : nothing}
-        ${emitter.type !== "drip"
-          ? field(
-              "Position Y (m)",
-              numberInput(emitter.position?.[1], (value) => setPosition(1, value)),
-            )
-          : nothing}
+        ${field(
+          "Position X (m)",
+          numberInput(emitter.position?.[0], (value) => setPosition(0, value)),
+        )}
+        ${field(
+          "Position Y (m)",
+          numberInput(emitter.position?.[1], (value) => setPosition(1, value)),
+        )}
         ${emitter.type === "sector"
           ? field(
               "Radius (m)",
@@ -2421,6 +2422,7 @@ export class IrrigateConfigurator extends LitElement {
     const width = padded.maxX - padded.minX;
     const height = padded.maxY - padded.minY;
     const viewBox = `${padded.minX} ${padded.minY} ${width} ${height}`;
+    const markerRadius = Math.max(spanX, spanY) * 0.018;
     const areaColors = new Map(
       config.areas.map((area, index) => [area.id, areaColor(area, index)]),
     );
@@ -2461,7 +2463,9 @@ export class IrrigateConfigurator extends LitElement {
         this.renderAreaSvg(area, areaColors.get(area.id) ?? AREA_COLORS[0], index),
       )}
       ${config.zones.map((zone) =>
-        (zone.emitters ?? []).map((emitter) => this.renderEmitterSvg(emitter, zone.name || zone.id)),
+        (zone.emitters ?? []).map((emitter) =>
+          this.renderEmitterSvg(emitter, zone.name || zone.id, markerRadius),
+        ),
       )}
     </svg>`;
   }
@@ -2520,10 +2524,11 @@ export class IrrigateConfigurator extends LitElement {
     </g>`;
   }
 
-  private renderEmitterSvg(emitter: Emitter, zoneName: string): TemplateResult | typeof nothing {
-    if (emitter.type === "drip") {
-      return nothing;
-    }
+  private renderEmitterSvg(
+    emitter: Emitter,
+    zoneName: string,
+    markerRadius: number,
+  ): TemplateResult | typeof nothing {
     if (!emitter.position) {
       return nothing;
     }
@@ -2531,6 +2536,25 @@ export class IrrigateConfigurator extends LitElement {
     const title = `${zoneName} · ${emitter.type} · ${formatNumber(emitter.flow_lpm, 2)} L/min`;
     const style =
       "fill:#1565c0;fill-opacity:0.28;stroke:#0d47a1;stroke-width:0.035;vector-effect:non-scaling-stroke";
+
+    if (emitter.type === "drip") {
+      return svg`<g>
+        <circle
+          cx=${x}
+          cy=${y}
+          r=${markerRadius}
+          fill="#1565c0"
+          fill-opacity="0.25"
+          stroke="#0d47a1"
+          stroke-width="0.05"
+          vector-effect="non-scaling-stroke"
+        />
+        <circle cx=${x} cy=${y} r=${markerRadius * 0.45} fill="#0d47a1" />
+        <title>
+          ${title} @ (${formatNumber(x, 2)}, ${formatNumber(y, 2)})
+        </title>
+      </g>`;
+    }
 
     if (emitter.type === "sector") {
       const radius = emitter.radius ?? 1;

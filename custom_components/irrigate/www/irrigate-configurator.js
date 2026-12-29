@@ -812,14 +812,14 @@ function or(e) {
   </svg>`;
 }
 function sr(e, t) {
-	let n = [], r = t.position ? ` @ (${U(t.position[0], 2)}, ${U(t.position[1], 2)})` : "";
+	let n = [], r = t.position ? `(${U(t.position[0], 2)}, ${U(t.position[1], 2)})` : "";
 	if (t.type === "sector") {
 		let e = t.sweep_deg ?? 360, i = t.azimuth_deg ?? 0, a = e >= 359.999 ? `R ${U(t.radius ?? 1, 2)} m` : `${U(e, 1)}° @ ${U(i, 1)}° · R ${U(t.radius ?? 1, 2)} m`;
-		n.push(`${a}${r}`);
+		n.push(r ? `${a} @ ${r}` : a);
 	} else if (t.type === "rect") {
 		let e = t.rotation_deg ?? 0, i = e ? `, ${U(e, 1)}°` : "";
-		n.push(`${U(t.width ?? 1, 2)} × ${U(t.length ?? 1, 2)} m${r}${i}`);
-	}
+		n.push(`${U(t.width ?? 1, 2)} × ${U(t.length ?? 1, 2)} m${r ? ` @ ${r}` : ""}${i}`);
+	} else r && n.push(`@ ${r}`);
 	if (n.push(`${U(t.flow_lpm, 2)} L/min`), t.area_id) {
 		let r = e.areas.find((e) => e.id === t.area_id);
 		n.push(r?.name || t.area_id);
@@ -950,7 +950,7 @@ function di(e) {
 			summary: c === null ? "Supply link" : `Supplies ${U(c, 2)} L/min`,
 			derived: !0
 		}), s.forEach((i, o) => {
-			let s = `emitter:${r.id}:${o}`, c = `Emitter ${o + 1}`, l = [i.type === "sector" ? "Sector" : i.type === "rect" ? "Rect throw" : "Drip", `${U(i.flow_lpm, 2)} L/min`];
+			let s = `emitter:${r.id}:${o}`, c = `Emitter ${o + 1}`, l = [i.type === "sector" ? "Sector" : i.type === "rect" ? "Rect throw" : "Dripper", `${U(i.flow_lpm, 2)} L/min`];
 			if (i.area_id) {
 				let t = e.areas.find((e) => e.id === i.area_id);
 				l.push(t?.name || i.area_id);
@@ -1352,7 +1352,7 @@ var sa = class extends z {
 	setEmitterType(e, t, n) {
 		this.mutate((r) => {
 			let i = r.zones[e].emitters?.[t];
-			i && (delete i.position, delete i.radius, delete i.sweep_deg, delete i.azimuth_deg, delete i.width, delete i.length, delete i.rotation_deg, n === "sector" ? (i.type = "sector", i.position = [0, 0], i.radius = 3, i.sweep_deg = 360, i.azimuth_deg = 0) : n === "rect" ? (i.type = "rect", i.position = [0, 0], i.width = 2, i.length = 2, i.rotation_deg = 0) : i.type = "drip");
+			i && (delete i.position, delete i.radius, delete i.sweep_deg, delete i.azimuth_deg, delete i.width, delete i.length, delete i.rotation_deg, n === "sector" ? (i.type = "sector", i.position = [0, 0], i.radius = 3, i.sweep_deg = 360, i.azimuth_deg = 0) : n === "rect" ? (i.type = "rect", i.position = [0, 0], i.width = 2, i.length = 2, i.rotation_deg = 0) : (i.type = "drip", i.position = [0, 0]));
 		});
 	}
 	addArea() {
@@ -1834,13 +1834,13 @@ var sa = class extends z {
 			},
 			{
 				value: "drip",
-				label: "Drip (no throw geometry)"
+				label: "Point dripper"
 			}
 		], (e) => this.setEmitterType(t, n, e)))}
         ${$("Flow (L/min)", Z(e.flow_lpm, (e) => this.setField([...o, "flow_lpm"], e ?? 0), { min: 0 }))}
         ${$("Target area", Q(e.area_id, r, (e) => this.setField([...o, "area_id"], e || void 0), { placeholder: "Unassigned" }))}
-        ${e.type === "drip" ? P : $("Position X (m)", Z(e.position?.[0], (e) => l(0, e)))}
-        ${e.type === "drip" ? P : $("Position Y (m)", Z(e.position?.[1], (e) => l(1, e)))}
+        ${$("Position X (m)", Z(e.position?.[0], (e) => l(0, e)))}
+        ${$("Position Y (m)", Z(e.position?.[1], (e) => l(1, e)))}
         ${e.type === "sector" ? $("Radius (m)", Z(e.radius, (e) => this.setField([...o, "radius"], e ?? 1), { min: 0 })) : P}
         ${e.type === "sector" ? $("Sweep (°)", Z(e.sweep_deg ?? 360, (e) => this.setField([...o, "sweep_deg"], e ?? 360), {
 			min: 0,
@@ -2093,7 +2093,7 @@ var sa = class extends z {
 				maxX: e.maxX + t,
 				maxY: e.maxY + t
 			};
-		}(t, Math.max(n, r) * .08 + .5), a = i.maxX - i.minX, o = i.maxY - i.minY, s = `${i.minX} ${i.minY} ${a} ${o}`, c = new Map(e.areas.map((e, t) => [e.id, ir(e, t)]));
+		}(t, Math.max(n, r) * .08 + .5), a = i.maxX - i.minX, o = i.maxY - i.minY, s = `${i.minX} ${i.minY} ${a} ${o}`, c = Math.max(n, r) * .018, l = new Map(e.areas.map((e, t) => [e.id, ir(e, t)]));
 		return j`<svg viewBox=${s} preserveAspectRatio="xMidYMid meet" class="layout-svg">
       <defs>
         <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">
@@ -2121,8 +2121,8 @@ var sa = class extends z {
         height=${o}
         fill="url(#grid)"
       />
-      ${e.areas.map((e, t) => this.renderAreaSvg(e, c.get(e.id) ?? rr[0], t))}
-      ${e.zones.map((e) => (e.emitters ?? []).map((t) => this.renderEmitterSvg(t, e.name || e.id)))}
+      ${e.areas.map((e, t) => this.renderAreaSvg(e, l.get(e.id) ?? rr[0], t))}
+      ${e.zones.map((e) => (e.emitters ?? []).map((t) => this.renderEmitterSvg(t, e.name || e.id, c)))}
     </svg>`;
 	}
 	renderShapeSvg(e, t, n) {
@@ -2162,25 +2162,41 @@ var sa = class extends z {
       ${i.map((e, t) => this.renderShapeSvg(e, o, `${r} · cutout ${t + 1}`))}
     </g>`;
 	}
-	renderEmitterSvg(e, t) {
-		if (e.type === "drip" || !e.position) return P;
-		let [n, r] = e.position, i = `${t} · ${e.type} · ${U(e.flow_lpm, 2)} L/min`, a = "fill:#1565c0;fill-opacity:0.28;stroke:#0d47a1;stroke-width:0.035;vector-effect:non-scaling-stroke";
+	renderEmitterSvg(e, t, n) {
+		if (!e.position) return P;
+		let [r, i] = e.position, a = `${t} · ${e.type} · ${U(e.flow_lpm, 2)} L/min`, o = "fill:#1565c0;fill-opacity:0.28;stroke:#0d47a1;stroke-width:0.035;vector-effect:non-scaling-stroke";
+		if (e.type === "drip") return M`<g>
+        <circle
+          cx=${r}
+          cy=${i}
+          r=${n}
+          fill="#1565c0"
+          fill-opacity="0.25"
+          stroke="#0d47a1"
+          stroke-width="0.05"
+          vector-effect="non-scaling-stroke"
+        />
+        <circle cx=${r} cy=${i} r=${n * .45} fill="#0d47a1" />
+        <title>
+          ${a} @ (${U(r, 2)}, ${U(i, 2)})
+        </title>
+      </g>`;
 		if (e.type === "sector") return M`<path
-        d=${cn(n, r, e.radius ?? 1, e.sweep_deg ?? 360, e.azimuth_deg ?? 0)}
-        style=${a}
+        d=${cn(r, i, e.radius ?? 1, e.sweep_deg ?? 360, e.azimuth_deg ?? 0)}
+        style=${o}
       >
-        <title>${i}</title>
+        <title>${a}</title>
       </path>`;
-		let o = e.width ?? 1, s = e.length ?? 1;
+		let s = e.width ?? 1, c = e.length ?? 1;
 		return M`<rect
-      x=${n - o / 2}
-      y=${r - s / 2}
-      width=${o}
-      height=${s}
-      transform="rotate(${e.rotation_deg ?? 0} ${n} ${r})"
-      style=${a}
+      x=${r - s / 2}
+      y=${i - c / 2}
+      width=${s}
+      height=${c}
+      transform="rotate(${e.rotation_deg ?? 0} ${r} ${i})"
+      style=${o}
     >
-      <title>${i}</title>
+      <title>${a}</title>
     </rect>`;
 	}
 	renderControllers() {

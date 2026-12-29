@@ -468,8 +468,18 @@ def test_zone_metrics_and_precipitation() -> None:
             zone(
                 "z1",
                 emitters=[
-                    {"type": "drip", "flow_lpm": 4, "area_id": "lawn"},
-                    {"type": "drip", "flow_lpm": 6, "area_id": "lawn"},
+                    {
+                        "type": "drip",
+                        "flow_lpm": 4,
+                        "position": [2, 2],
+                        "area_id": "lawn",
+                    },
+                    {
+                        "type": "drip",
+                        "flow_lpm": 6,
+                        "position": [4, 2],
+                        "area_id": "lawn",
+                    },
                 ],
             )
         ],
@@ -510,7 +520,14 @@ def test_area_sector_and_cutout_metrics() -> None:
         zones=[
             zone(
                 "z1",
-                emitters=[{"type": "drip", "flow_lpm": 10, "area_id": "lawn"}],
+                emitters=[
+                    {
+                        "type": "drip",
+                        "flow_lpm": 10,
+                        "position": [2, 2],
+                        "area_id": "lawn",
+                    }
+                ],
             )
         ],
     )
