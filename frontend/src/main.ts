@@ -814,6 +814,84 @@ function errorMessage(err: unknown): string {
   }
 }
 
+const EMITTER_CLIPBOARD_TYPE = "irrigate.emitter";
+const EMITTER_CLIPBOARD_VERSION = 1;
+
+interface EmitterClipboardPayload {
+  type: typeof EMITTER_CLIPBOARD_TYPE;
+  version: typeof EMITTER_CLIPBOARD_VERSION;
+  emitter: Emitter;
+}
+
+function isClipboardEmitter(value: unknown): value is Emitter {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const emitter = value as Partial<Emitter>;
+  if (emitter.type !== "sector" && emitter.type !== "rect" && emitter.type !== "drip") {
+    return false;
+  }
+  if (!isSetNumber(emitter.flow_lpm)) {
+    return false;
+  }
+  if (!Array.isArray(emitter.position) || emitter.position.length !== 2) {
+    return false;
+  }
+  if (!emitter.position.every((coord) => isSetNumber(coord))) {
+    return false;
+  }
+  if (emitter.area_id !== undefined && typeof emitter.area_id !== "string") {
+    return false;
+  }
+  for (const key of [
+    "radius",
+    "sweep_deg",
+    "azimuth_deg",
+    "width",
+    "length",
+    "rotation_deg",
+  ] as const) {
+    if (emitter[key] !== undefined && !isSetNumber(emitter[key])) {
+      return false;
+    }
+  }
+  if (emitter.type === "sector" && !isSetNumber(emitter.radius)) {
+    return false;
+  }
+  if (
+    emitter.type === "rect" &&
+    (!isSetNumber(emitter.width) || !isSetNumber(emitter.length))
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function serializeEmitterClipboard(emitter: Emitter): string {
+  const payload: EmitterClipboardPayload = {
+    type: EMITTER_CLIPBOARD_TYPE,
+    version: EMITTER_CLIPBOARD_VERSION,
+    emitter,
+  };
+  return JSON.stringify(payload);
+}
+
+function parseEmitterClipboard(text: string): Emitter | null {
+  try {
+    const parsed = JSON.parse(text) as Partial<EmitterClipboardPayload>;
+    if (
+      parsed.type !== EMITTER_CLIPBOARD_TYPE ||
+      parsed.version !== EMITTER_CLIPBOARD_VERSION ||
+      !isClipboardEmitter(parsed.emitter)
+    ) {
+      return null;
+    }
+    return clone(parsed.emitter);
+  } catch {
+    return null;
+  }
+}
+
 function pruneZoneFromStep(node: Step, zoneId: string): Step | null {
   if (node.kind === "zone") {
     return node.zone_id === zoneId ? null : node;
@@ -1058,6 +1136,7 @@ export class IrrigateConfigurator extends LitElement {
 
   private loadStarted = false;
   private collapsed = new Set<string>();
+  private clipboardEmitter: Emitter | null = null;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -1414,6 +1493,82 @@ export class IrrigateConfigurator extends LitElement {
       zone.emitters.push(newEmitter());
       delete zone.flow_lpm;
     });
+  }
+
+  private async writeClipboardEmitter(emitter: Emitter): Promise<void> {
+    this.clipboardEmitter = clone(emitter);
+    try {
+      await navigator.clipboard?.writeText(serializeEmitterClipboard(emitter));
+    } catch {
+      // The in-app fallback keeps cut emitters pasteable when clipboard access is blocked.
+    }
+  }
+
+  private async readClipboardEmitter(): Promise<Emitter | null> {
+    try {
+      const text = await navigator.clipboard?.readText();
+      if (text) {
+        const parsed = parseEmitterClipboard(text);
+        if (parsed) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Fall back to the in-app clipboard below.
+    }
+    return this.clipboardEmitter ? clone(this.clipboardEmitter) : null;
+  }
+
+  private cutEmitter(zoneIndex: number, emitterIndex: number): void {
+    const zone = this.config?.zones[zoneIndex];
+    const emitter = zone?.emitters?.[emitterIndex];
+    if (!zone || !emitter) {
+      return;
+    }
+    const payload = clone(emitter);
+    this.mutate((draft) => {
+      const target = draft.zones[zoneIndex];
+      if (!target) {
+        return;
+      }
+      target.emitters?.splice(emitterIndex, 1);
+      delete target.flow_lpm;
+    });
+    void this.writeClipboardEmitter(payload);
+    this.status = "Emitter cut to clipboard";
+  }
+
+  private async pasteEmitter(zoneIndex: number): Promise<void> {
+    const config = this.config;
+    const zone = config?.zones[zoneIndex];
+    if (!zone) {
+      return;
+    }
+    const zoneId = zone.id;
+    const zoneName = zone.name || zone.id;
+    this.error = null;
+    const emitter = await this.readClipboardEmitter();
+    if (!emitter) {
+      this.status = null;
+      this.error = "Clipboard does not contain an Irrigate emitter";
+      return;
+    }
+    let pastedIndex = -1;
+    this.mutate((draft) => {
+      const target = draft.zones.find((item) => item.id === zoneId);
+      if (!target) {
+        return;
+      }
+      target.emitters = target.emitters ?? [];
+      pastedIndex = target.emitters.length;
+      target.emitters.push(clone(emitter));
+      delete target.flow_lpm;
+    });
+    if (pastedIndex < 0) {
+      return;
+    }
+    this.collapsed.delete(`emitter:${zoneId}:${pastedIndex}`);
+    this.status = `Emitter pasted into ${zoneName}`;
   }
 
   private removeEmitter(zoneIndex: number, emitterIndex: number): void {
@@ -1969,6 +2124,13 @@ export class IrrigateConfigurator extends LitElement {
               iconOnly: true,
               label: "emitters",
             })}
+            <button
+              class="small"
+              title="Paste a cut emitter from the clipboard into this zone"
+              @click=${() => this.pasteEmitter(index)}
+            >
+              Paste emitter
+            </button>
             <button class="small" @click=${() => this.addEmitter(index)}>+ Add emitter</button>
           </div>
         </div>
@@ -2024,16 +2186,29 @@ export class IrrigateConfigurator extends LitElement {
             ${emitterSummaryIcon(emitter)}<span>${summaryText}</span>
           </span>
         </div>
-        <button
-          class="danger small"
-          @click=${(event: Event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            this.removeEmitter(zoneIndex, emitterIndex);
-          }}
-        >
-          Remove
-        </button>
+        <div class="row">
+          <button
+            class="small"
+            title="Cut emitter to clipboard"
+            @click=${(event: Event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              this.cutEmitter(zoneIndex, emitterIndex);
+            }}
+          >
+            Cut
+          </button>
+          <button
+            class="danger small"
+            @click=${(event: Event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              this.removeEmitter(zoneIndex, emitterIndex);
+            }}
+          >
+            Remove
+          </button>
+        </div>
       </summary>
       <div class="grid">
         ${field(

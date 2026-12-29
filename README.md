@@ -81,7 +81,9 @@ The normalized document contains these top-level sections:
   `rect` (`position`, `width`, `length`, `rotation_deg`) or `drip` (`position`,
   defaulting to `[0, 0]` for configs saved before drippers had coordinates, and
   drawn as a point dripper in the layout preview); each has a `flow_lpm` and
-  optional `area_id`. If emitters are present, the sum of their flows is used for the zone and an explicit `flow_lpm` must match it.
+  optional `area_id`. Emitters can be moved between zones with **Cut** and
+  **Paste emitter**, using a versioned JSON payload on the clipboard with an
+  in-app fallback. If emitters are present, the sum of their flows is used for the zone and an explicit `flow_lpm` must match it.
 - `areas` — `id`, `name`, optional `color` (hex, used in the layout preview),
   shape (`rect`, `circle` or `polygon`), optional `cutouts` (a list of subshapes
   excluded from the area) and optional `target_mm_per_day`. A `rect` shape also

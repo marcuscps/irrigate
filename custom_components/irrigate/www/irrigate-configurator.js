@@ -255,35 +255,35 @@ var x = class extends HTMLElement {
 };
 x.elementStyles = [], x.shadowRootOptions = { mode: "open" }, x[v("elementProperties")] = /* @__PURE__ */ new Map(), x[v("finalized")] = /* @__PURE__ */ new Map(), r?.({ ReactiveElement: x }), (t.reactiveElementVersions ??= []).push("2.1.2");
 // node_modules/lit-html/lit-html.js
-var ne = globalThis, re = (e) => e, S = ne.trustedTypes, ie = S ? S.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, ae = "$lit$", C = `lit$${Math.random().toFixed(9).slice(2)}$`, oe = "?" + C, se = `<${oe}>`, w = document, T = () => w.createComment(""), E = (e) => e === null || typeof e != "object" && typeof e != "function", D = Array.isArray, O = "[ 	\n\f\r]", k = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ce = /-->/g, le = />/g, A = RegExp(`>|${O}(?:([^\\s"'>=/]+)(${O}*=${O}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`, "g"), ue = /'/g, de = /"/g, et = /^(?:script|style|textarea|title)$/i, tt = (e) => (t, ...n) => ({
+var ne = globalThis, re = (e) => e, S = ne.trustedTypes, ie = S ? S.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, ae = "$lit$", C = `lit$${Math.random().toFixed(9).slice(2)}$`, oe = "?" + C, se = `<${oe}>`, w = document, T = () => w.createComment(""), E = (e) => e === null || typeof e != "object" && typeof e != "function", ce = Array.isArray, le = "[ 	\n\f\r]", D = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ue = /-->/g, de = />/g, O = RegExp(`>|${le}(?:([^\\s"'>=/]+)(${le}*=${le}*(?:[^ 	
+\f\r"'\`<>=]|("|')|))|$)`, "g"), et = /'/g, tt = /"/g, nt = /^(?:script|style|textarea|title)$/i, rt = (e) => (t, ...n) => ({
 	_$litType$: e,
 	strings: t,
 	values: n
-}), j = tt(1), M = tt(2), N = Symbol.for("lit-noChange"), P = Symbol.for("lit-nothing"), nt = /* @__PURE__ */ new WeakMap(), F = w.createTreeWalker(w, 129);
-function rt(e, t) {
-	if (!D(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
+}), k = rt(1), A = rt(2), j = Symbol.for("lit-noChange"), M = Symbol.for("lit-nothing"), it = /* @__PURE__ */ new WeakMap(), N = w.createTreeWalker(w, 129);
+function at(e, t) {
+	if (!ce(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
 	return ie === void 0 ? t : ie.createHTML(t);
 }
-var it = (e, t) => {
-	let n = e.length - 1, r = [], i, a = t === 2 ? "<svg>" : t === 3 ? "<math>" : "", o = k;
+var ot = (e, t) => {
+	let n = e.length - 1, r = [], i, a = t === 2 ? "<svg>" : t === 3 ? "<math>" : "", o = D;
 	for (let t = 0; t < n; t++) {
 		let n = e[t], s, c, l = -1, u = 0;
-		for (; u < n.length && (o.lastIndex = u, (c = o.exec(n)) !== null);) u = o.lastIndex, o === k ? c[1] === "!--" ? o = ce : c[1] === void 0 ? c[2] === void 0 ? c[3] !== void 0 && (o = A) : (et.test(c[2]) && (i = RegExp("</" + c[2], "g")), o = A) : o = le : o === A ? c[0] === ">" ? (o = i ?? k, l = -1) : c[1] === void 0 ? l = -2 : (l = o.lastIndex - c[2].length, s = c[1], o = c[3] === void 0 ? A : c[3] === "\"" ? de : ue) : o === de || o === ue ? o = A : o === ce || o === le ? o = k : (o = A, i = void 0);
-		let d = o === A && e[t + 1].startsWith("/>") ? " " : "";
-		a += o === k ? n + se : l >= 0 ? (r.push(s), n.slice(0, l) + ae + n.slice(l) + C + d) : n + C + (l === -2 ? t : d);
+		for (; u < n.length && (o.lastIndex = u, (c = o.exec(n)) !== null);) u = o.lastIndex, o === D ? c[1] === "!--" ? o = ue : c[1] === void 0 ? c[2] === void 0 ? c[3] !== void 0 && (o = O) : (nt.test(c[2]) && (i = RegExp("</" + c[2], "g")), o = O) : o = de : o === O ? c[0] === ">" ? (o = i ?? D, l = -1) : c[1] === void 0 ? l = -2 : (l = o.lastIndex - c[2].length, s = c[1], o = c[3] === void 0 ? O : c[3] === "\"" ? tt : et) : o === tt || o === et ? o = O : o === ue || o === de ? o = D : (o = O, i = void 0);
+		let d = o === O && e[t + 1].startsWith("/>") ? " " : "";
+		a += o === D ? n + se : l >= 0 ? (r.push(s), n.slice(0, l) + ae + n.slice(l) + C + d) : n + C + (l === -2 ? t : d);
 	}
-	return [rt(e, a + (e[n] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), r];
-}, at = class e {
+	return [at(e, a + (e[n] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), r];
+}, st = class e {
 	constructor({ strings: t, _$litType$: n }, r) {
 		let i;
 		this.parts = [];
-		let a = 0, o = 0, s = t.length - 1, c = this.parts, [l, u] = it(t, n);
-		if (this.el = e.createElement(l, r), F.currentNode = this.el.content, n === 2 || n === 3) {
+		let a = 0, o = 0, s = t.length - 1, c = this.parts, [l, u] = ot(t, n);
+		if (this.el = e.createElement(l, r), N.currentNode = this.el.content, n === 2 || n === 3) {
 			let e = this.el.content.firstChild;
 			e.replaceWith(...e.childNodes);
 		}
-		for (; (i = F.nextNode()) !== null && c.length < s;) {
+		for (; (i = N.nextNode()) !== null && c.length < s;) {
 			if (i.nodeType === 1) {
 				if (i.hasAttributes()) for (let e of i.getAttributeNames()) if (e.endsWith(ae)) {
 					let t = u[o++], n = i.getAttribute(e).split(C), r = /([.?@])?(.*)/.exec(t);
@@ -292,17 +292,17 @@ var it = (e, t) => {
 						index: a,
 						name: r[2],
 						strings: n,
-						ctor: r[1] === "." ? ct : r[1] === "?" ? lt : r[1] === "@" ? ut : L
+						ctor: r[1] === "." ? ut : r[1] === "?" ? dt : r[1] === "@" ? en : F
 					}), i.removeAttribute(e);
 				} else e.startsWith(C) && (c.push({
 					type: 6,
 					index: a
 				}), i.removeAttribute(e));
-				if (et.test(i.tagName)) {
+				if (nt.test(i.tagName)) {
 					let e = i.textContent.split(C), t = e.length - 1;
 					if (t > 0) {
 						i.textContent = S ? S.emptyScript : "";
-						for (let n = 0; n < t; n++) i.append(e[n], T()), F.nextNode(), c.push({
+						for (let n = 0; n < t; n++) i.append(e[n], T()), N.nextNode(), c.push({
 							type: 2,
 							index: ++a
 						});
@@ -330,12 +330,12 @@ var it = (e, t) => {
 		return n.innerHTML = e, n;
 	}
 };
-function I(e, t, n = e, r) {
-	if (t === N) return t;
+function P(e, t, n = e, r) {
+	if (t === j) return t;
 	let i = r === void 0 ? n._$Cl : n._$Co?.[r], a = E(t) ? void 0 : t._$litDirective$;
-	return i?.constructor !== a && (i?._$AO?.(!1), a === void 0 ? i = void 0 : (i = new a(e))._$AT(e, n, r), r === void 0 ? n._$Cl = i : (n._$Co ??= [])[r] = i), i !== void 0 && (t = I(e, i._$AS(e, t.values), i, r)), t;
+	return i?.constructor !== a && (i?._$AO?.(!1), a === void 0 ? i = void 0 : (i = new a(e))._$AT(e, n, r), r === void 0 ? n._$Cl = i : (n._$Co ??= [])[r] = i), i !== void 0 && (t = P(e, i._$AS(e, t.values), i, r)), t;
 }
-var ot = class {
+var ct = class {
 	constructor(e, t) {
 		this._$AV = [], this._$AN = void 0, this._$AD = e, this._$AM = t;
 	}
@@ -347,27 +347,27 @@ var ot = class {
 	}
 	u(e) {
 		let { el: { content: t }, parts: n } = this._$AD, r = (e?.creationScope ?? w).importNode(t, !0);
-		F.currentNode = r;
-		let i = F.nextNode(), a = 0, o = 0, s = n[0];
+		N.currentNode = r;
+		let i = N.nextNode(), a = 0, o = 0, s = n[0];
 		for (; s !== void 0;) {
 			if (a === s.index) {
 				let t;
-				s.type === 2 ? t = new st(i, i.nextSibling, this, e) : s.type === 1 ? t = new s.ctor(i, s.name, s.strings, this, e) : s.type === 6 && (t = new dt(i, this, e)), this._$AV.push(t), s = n[++o];
+				s.type === 2 ? t = new lt(i, i.nextSibling, this, e) : s.type === 1 ? t = new s.ctor(i, s.name, s.strings, this, e) : s.type === 6 && (t = new tn(i, this, e)), this._$AV.push(t), s = n[++o];
 			}
-			a !== s?.index && (i = F.nextNode(), a++);
+			a !== s?.index && (i = N.nextNode(), a++);
 		}
-		return F.currentNode = w, r;
+		return N.currentNode = w, r;
 	}
 	p(e) {
 		let t = 0;
 		for (let n of this._$AV) n !== void 0 && (n.strings === void 0 ? n._$AI(e[t]) : (n._$AI(e, n, t), t += n.strings.length - 2)), t++;
 	}
-}, st = class e {
+}, lt = class e {
 	get _$AU() {
 		return this._$AM?._$AU ?? this._$Cv;
 	}
 	constructor(e, t, n, r) {
-		this.type = 2, this._$AH = P, this._$AN = void 0, this._$AA = e, this._$AB = t, this._$AM = n, this.options = r, this._$Cv = r?.isConnected ?? !0;
+		this.type = 2, this._$AH = M, this._$AN = void 0, this._$AA = e, this._$AB = t, this._$AM = n, this.options = r, this._$Cv = r?.isConnected ?? !0;
 	}
 	get parentNode() {
 		let e = this._$AA.parentNode, t = this._$AM;
@@ -380,7 +380,7 @@ var ot = class {
 		return this._$AB;
 	}
 	_$AI(e, t = this) {
-		e = I(this, e, t), E(e) ? e === P || e == null || e === "" ? (this._$AH !== P && this._$AR(), this._$AH = P) : e !== this._$AH && e !== N && this._(e) : e._$litType$ === void 0 ? e.nodeType === void 0 ? ((e) => D(e) || typeof e?.[Symbol.iterator] == "function")(e) ? this.k(e) : this._(e) : this.T(e) : this.$(e);
+		e = P(this, e, t), E(e) ? e === M || e == null || e === "" ? (this._$AH !== M && this._$AR(), this._$AH = M) : e !== this._$AH && e !== j && this._(e) : e._$litType$ === void 0 ? e.nodeType === void 0 ? ((e) => ce(e) || typeof e?.[Symbol.iterator] == "function")(e) ? this.k(e) : this._(e) : this.T(e) : this.$(e);
 	}
 	O(e) {
 		return this._$AA.parentNode.insertBefore(e, this._$AB);
@@ -389,22 +389,22 @@ var ot = class {
 		this._$AH !== e && (this._$AR(), this._$AH = this.O(e));
 	}
 	_(e) {
-		this._$AH !== P && E(this._$AH) ? this._$AA.nextSibling.data = e : this.T(w.createTextNode(e)), this._$AH = e;
+		this._$AH !== M && E(this._$AH) ? this._$AA.nextSibling.data = e : this.T(w.createTextNode(e)), this._$AH = e;
 	}
 	$(e) {
-		let { values: t, _$litType$: n } = e, r = typeof n == "number" ? this._$AC(e) : (n.el === void 0 && (n.el = at.createElement(rt(n.h, n.h[0]), this.options)), n);
+		let { values: t, _$litType$: n } = e, r = typeof n == "number" ? this._$AC(e) : (n.el === void 0 && (n.el = st.createElement(at(n.h, n.h[0]), this.options)), n);
 		if (this._$AH?._$AD === r) this._$AH.p(t);
 		else {
-			let e = new ot(r, this), n = e.u(this.options);
+			let e = new ct(r, this), n = e.u(this.options);
 			e.p(t), this.T(n), this._$AH = e;
 		}
 	}
 	_$AC(e) {
-		let t = nt.get(e.strings);
-		return t === void 0 && nt.set(e.strings, t = new at(e)), t;
+		let t = it.get(e.strings);
+		return t === void 0 && it.set(e.strings, t = new st(e)), t;
 	}
 	k(t) {
-		D(this._$AH) || (this._$AH = [], this._$AR());
+		ce(this._$AH) || (this._$AH = [], this._$AR());
 		let n = this._$AH, r, i = 0;
 		for (let a of t) i === n.length ? n.push(r = new e(this.O(T()), this.O(T()), this, this.options)) : r = n[i], r._$AI(a), i++;
 		i < n.length && (this._$AR(r && r._$AB.nextSibling, i), n.length = i);
@@ -418,7 +418,7 @@ var ot = class {
 	setConnected(e) {
 		this._$AM === void 0 && (this._$Cv = e, this._$AP?.(e));
 	}
-}, L = class {
+}, F = class {
 	get tagName() {
 		return this.element.tagName;
 	}
@@ -426,47 +426,47 @@ var ot = class {
 		return this._$AM._$AU;
 	}
 	constructor(e, t, n, r, i) {
-		this.type = 1, this._$AH = P, this._$AN = void 0, this.element = e, this.name = t, this._$AM = r, this.options = i, n.length > 2 || n[0] !== "" || n[1] !== "" ? (this._$AH = Array(n.length - 1).fill(/* @__PURE__ */ new String()), this.strings = n) : this._$AH = P;
+		this.type = 1, this._$AH = M, this._$AN = void 0, this.element = e, this.name = t, this._$AM = r, this.options = i, n.length > 2 || n[0] !== "" || n[1] !== "" ? (this._$AH = Array(n.length - 1).fill(/* @__PURE__ */ new String()), this.strings = n) : this._$AH = M;
 	}
 	_$AI(e, t = this, n, r) {
 		let i = this.strings, a = !1;
-		if (i === void 0) e = I(this, e, t, 0), (a = !E(e) || e !== this._$AH && e !== N) && (this._$AH = e);
+		if (i === void 0) e = P(this, e, t, 0), (a = !E(e) || e !== this._$AH && e !== j) && (this._$AH = e);
 		else {
 			let r = e, o, s;
-			for (e = i[0], o = 0; o < i.length - 1; o++) (s = I(this, r[n + o], t, o)) === N && (s = this._$AH[o]), a ||= !E(s) || s !== this._$AH[o], s === P ? e = P : e !== P && (e += (s ?? "") + i[o + 1]), this._$AH[o] = s;
+			for (e = i[0], o = 0; o < i.length - 1; o++) (s = P(this, r[n + o], t, o)) === j && (s = this._$AH[o]), a ||= !E(s) || s !== this._$AH[o], s === M ? e = M : e !== M && (e += (s ?? "") + i[o + 1]), this._$AH[o] = s;
 		}
 		a && !r && this.j(e);
 	}
 	j(e) {
-		e === P ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
+		e === M ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
 	}
-}, ct = class extends L {
+}, ut = class extends F {
 	constructor() {
 		super(...arguments), this.type = 3;
 	}
 	j(e) {
-		this.element[this.name] = e === P ? void 0 : e;
+		this.element[this.name] = e === M ? void 0 : e;
 	}
-}, lt = class extends L {
+}, dt = class extends F {
 	constructor() {
 		super(...arguments), this.type = 4;
 	}
 	j(e) {
-		this.element.toggleAttribute(this.name, !!e && e !== P);
+		this.element.toggleAttribute(this.name, !!e && e !== M);
 	}
-}, ut = class extends L {
+}, en = class extends F {
 	constructor(e, t, n, r, i) {
 		super(e, t, n, r, i), this.type = 5;
 	}
 	_$AI(e, t = this) {
-		if ((e = I(this, e, t, 0) ?? P) === N) return;
-		let n = this._$AH, r = e === P && n !== P || e.capture !== n.capture || e.once !== n.once || e.passive !== n.passive, i = e !== P && (n === P || r);
+		if ((e = P(this, e, t, 0) ?? M) === j) return;
+		let n = this._$AH, r = e === M && n !== M || e.capture !== n.capture || e.once !== n.once || e.passive !== n.passive, i = e !== M && (n === M || r);
 		r && this.element.removeEventListener(this.name, this, n), i && this.element.addEventListener(this.name, this, e), this._$AH = e;
 	}
 	handleEvent(e) {
 		typeof this._$AH == "function" ? this._$AH.call(this.options?.host ?? this.element, e) : this._$AH.handleEvent(e);
 	}
-}, dt = class {
+}, tn = class {
 	constructor(e, t, n) {
 		this.element = e, this.type = 6, this._$AN = void 0, this._$AM = t, this.options = n;
 	}
@@ -474,20 +474,20 @@ var ot = class {
 		return this._$AM._$AU;
 	}
 	_$AI(e) {
-		I(this, e);
+		P(this, e);
 	}
 };
-(0, ne.litHtmlPolyfillSupport)?.(at, st), (ne.litHtmlVersions ??= []).push("3.3.3");
-var en = (e, t, n) => {
+(0, ne.litHtmlPolyfillSupport)?.(st, lt), (ne.litHtmlVersions ??= []).push("3.3.3");
+var nn = (e, t, n) => {
 	let r = n?.renderBefore ?? t, i = r._$litPart$;
 	if (i === void 0) {
 		let e = n?.renderBefore ?? null;
-		r._$litPart$ = i = new st(t.insertBefore(T(), e), e, void 0, n ?? {});
+		r._$litPart$ = i = new lt(t.insertBefore(T(), e), e, void 0, n ?? {});
 	}
 	return i._$AI(e), i;
 }, 
 // node_modules/lit-element/lit-element.js
-R = globalThis, z = class extends x {
+rn = globalThis, I = class extends x {
 	constructor() {
 		super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
 	}
@@ -497,7 +497,7 @@ R = globalThis, z = class extends x {
 	}
 	update(e) {
 		let t = this.render();
-		this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = en(t, this.renderRoot, this.renderOptions);
+		this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = nn(t, this.renderRoot, this.renderOptions);
 	}
 	connectedCallback() {
 		super.connectedCallback(), this._$Do?.setConnected(!0);
@@ -506,11 +506,15 @@ R = globalThis, z = class extends x {
 		super.disconnectedCallback(), this._$Do?.setConnected(!1);
 	}
 	render() {
-		return N;
+		return j;
 	}
 };
-z._$litElement$ = !0, z.finalized = !0, R.litElementHydrateSupport?.({ LitElement: z }), (0, R.litElementPolyfillSupport)?.({ LitElement: z }), (R.litElementVersions ??= []).push("4.2.2");
-function B(e, t) {
+I._$litElement$ = !0, I.finalized = !0, rn.litElementHydrateSupport?.({ LitElement: I }), (0, rn.litElementPolyfillSupport)?.({ LitElement: I }), (rn.litElementVersions ??= []).push("4.2.2");
+// src/factories.ts
+function L(e) {
+	return JSON.parse(JSON.stringify(e));
+}
+function R(e, t) {
 	let n = new Set(t);
 	for (let t = 1; t < 1e5; t += 1) {
 		let r = `${e}_${t}`;
@@ -518,7 +522,7 @@ function B(e, t) {
 	}
 	return `${e}_${Date.now()}`;
 }
-function tn(e, t) {
+function z(e, t) {
 	let n = e;
 	for (let e of t) {
 		if (n == null) return;
@@ -526,7 +530,7 @@ function tn(e, t) {
 	}
 	return n;
 }
-function nn(e) {
+function an(e) {
 	if (e.type === "rect") return Math.max(0, e.width) * Math.max(0, e.height);
 	if (e.type === "circle") {
 		let t = Math.max(0, Math.min(360, e.sweep_deg ?? 360));
@@ -539,7 +543,7 @@ function nn(e) {
 	}
 	return Math.abs(t) / 2;
 }
-function rn(e) {
+function on(e) {
 	return e === "circle" ? {
 		type: "circle",
 		x: 0,
@@ -563,22 +567,22 @@ function rn(e) {
 		height: 5
 	};
 }
-function V(e) {
-	return e.kind === "zone" ? Number(e.duration_s) || 0 : e.kind === "serial" ? e.steps.reduce((e, t) => e + V(t), 0) : e.steps.reduce((e, t) => Math.max(e, V(t)), 0);
+function B(e) {
+	return e.kind === "zone" ? Number(e.duration_s) || 0 : e.kind === "serial" ? e.steps.reduce((e, t) => e + B(t), 0) : e.steps.reduce((e, t) => Math.max(e, B(t)), 0);
 }
-function H(e) {
+function V(e) {
 	if (e == null || !Number.isFinite(e)) return "—";
 	let t = Math.round(e), n = Math.floor(t / 3600), r = Math.floor(t % 3600 / 60), i = t % 60;
 	return n > 0 ? `${n}h ${String(r).padStart(2, "0")}m` : r > 0 ? `${r}m ${String(i).padStart(2, "0")}s` : `${i}s`;
 }
-function U(e, t = 1) {
+function H(e, t = 1) {
 	return e == null || !Number.isFinite(e) ? "—" : String(Number(e.toFixed(t)));
 }
-function an(e) {
+function sn(e) {
 	return (e.emitters ?? []).reduce((e, t) => e + (Number(t.flow_lpm) || 0), 0);
 }
 // src/geometry.ts
-function on(e) {
+function cn(e) {
 	if (e.type === "rect") {
 		let t = (e.rotation_deg ?? 0) * Math.PI / 180;
 		if (Math.abs(e.rotation_deg ?? 0) < 1e-9) return {
@@ -646,7 +650,7 @@ function on(e) {
 		maxY: Math.max(...n)
 	};
 }
-function sn(e, t) {
+function ln(e, t) {
 	return e === null ? { ...t } : {
 		minX: Math.min(e.minX, t.minX),
 		minY: Math.min(e.minY, t.minY),
@@ -654,14 +658,14 @@ function sn(e, t) {
 		maxY: Math.max(e.maxY, t.maxY)
 	};
 }
-function cn(e, t, n, r, i) {
+function un(e, t, n, r, i) {
 	let a = Math.max(0, Math.min(360, r));
 	if (a >= 359.999) return `M ${e - n} ${t} A ${n} ${n} 0 1 0 ${e + n} ${t} A ${n} ${n} 0 1 0 ${e - n} ${t} Z`;
 	let o = (i - a / 2) * Math.PI / 180, s = (i + a / 2) * Math.PI / 180, c = e + n * Math.sin(o), l = t - n * Math.cos(o), u = e + n * Math.sin(s), d = t - n * Math.cos(s);
 	return `M ${e} ${t} L ${c} ${l} A ${n} ${n} 0 ${+(a > 180)} 1 ${u} ${d} Z`;
 }
 // src/main.ts
-var ln, un = [
+var dn, er = [
 	{
 		id: "zones",
 		label: "Zones"
@@ -690,7 +694,7 @@ var ln, un = [
 		id: "preview",
 		label: "Timeline preview"
 	}
-], dn = [
+], tr = [
 	"Jan",
 	"Feb",
 	"Mar",
@@ -703,7 +707,7 @@ var ln, un = [
 	"Oct",
 	"Nov",
 	"Dec"
-], er = [
+], nr = [
 	"Mon",
 	"Tue",
 	"Wed",
@@ -711,7 +715,7 @@ var ln, un = [
 	"Fri",
 	"Sat",
 	"Sun"
-], tr = [
+], rr = [
 	1,
 	2,
 	3,
@@ -724,7 +728,7 @@ var ln, un = [
 	10,
 	11,
 	12
-], nr = [
+], ir = [
 	0,
 	1,
 	2,
@@ -732,7 +736,7 @@ var ln, un = [
 	4,
 	5,
 	6
-], rr = [
+], ar = [
 	"#1565c0",
 	"#2e7d32",
 	"#6a1b9a",
@@ -741,23 +745,23 @@ var ln, un = [
 	"#ad1457",
 	"#4527a0"
 ];
-function ir(e, t) {
-	return e.color || rr[t % rr.length];
+function or(e, t) {
+	return e.color || ar[t % ar.length];
 }
-function ar(e) {
+function sr(e) {
 	if (e.type === "rect") {
-		let t = e.rotation_deg ?? 0, n = t ? `, ${U(t, 1)}°` : "";
-		return `${U(e.width, 2)} × ${U(e.height, 2)} m @ (${U(e.x, 2)}, ${U(e.y, 2)})${n}`;
+		let t = e.rotation_deg ?? 0, n = t ? `, ${H(t, 1)}°` : "";
+		return `${H(e.width, 2)} × ${H(e.height, 2)} m @ (${H(e.x, 2)}, ${H(e.y, 2)})${n}`;
 	}
 	if (e.type === "circle") {
 		let t = e.sweep_deg ?? 360, n = e.azimuth_deg ?? 0;
-		return `${t >= 359.999 ? `R ${U(e.radius, 2)} m` : `${U(t, 1)}° @ ${U(n, 1)}° · R ${U(e.radius, 2)} m`} @ (${U(e.x, 2)}, ${U(e.y, 2)})`;
+		return `${t >= 359.999 ? `R ${H(e.radius, 2)} m` : `${H(t, 1)}° @ ${H(n, 1)}° · R ${H(e.radius, 2)} m`} @ (${H(e.x, 2)}, ${H(e.y, 2)})`;
 	}
 	let t = e.points.map(([e]) => e), n = e.points.map(([, e]) => e), r = Math.min(...t), i = Math.min(...n), a = Math.max(...t) - r, o = Math.max(...n) - i;
-	return `${e.points.length} pts · ${U(a, 2)} × ${U(o, 2)} m @ (${U(r, 2)}, ${U(i, 2)})`;
+	return `${e.points.length} pts · ${H(a, 2)} × ${H(o, 2)} m @ (${H(r, 2)}, ${H(i, 2)})`;
 }
-function or(e) {
-	return e.type === "rect" ? M`<svg
+function cr(e) {
+	return e.type === "rect" ? A`<svg
       class="summary-icon"
       width="14"
       height="14"
@@ -770,7 +774,7 @@ function or(e) {
       aria-hidden="true"
     >
       <rect x="2.5" y="4" width="11" height="8" rx="1" />
-    </svg>` : e.type === "circle" ? (e.sweep_deg ?? 360) < 359.999 ? M`<svg
+    </svg>` : e.type === "circle" ? (e.sweep_deg ?? 360) < 359.999 ? A`<svg
         class="summary-icon"
         width="14"
         height="14"
@@ -783,7 +787,7 @@ function or(e) {
         aria-hidden="true"
       >
         <path d="M4 8L11.79 3.5A9 9 0 0 1 11.79 12.5Z" />
-      </svg>` : M`<svg
+      </svg>` : A`<svg
       class="summary-icon"
       width="14"
       height="14"
@@ -796,7 +800,7 @@ function or(e) {
       aria-hidden="true"
     >
       <circle cx="8" cy="8" r="5.5" />
-    </svg>` : M`<svg
+    </svg>` : A`<svg
     class="summary-icon"
     width="14"
     height="14"
@@ -811,39 +815,39 @@ function or(e) {
     <path d="M8 2.5l5 3.2-1.9 6H4.9L3 5.7 8 2.5z" />
   </svg>`;
 }
-function sr(e, t) {
-	let n = [], r = t.position ? `(${U(t.position[0], 2)}, ${U(t.position[1], 2)})` : "";
+function lr(e, t) {
+	let n = [], r = t.position ? `(${H(t.position[0], 2)}, ${H(t.position[1], 2)})` : "";
 	if (t.type === "sector") {
-		let e = t.sweep_deg ?? 360, i = t.azimuth_deg ?? 0, a = e >= 359.999 ? `R ${U(t.radius ?? 1, 2)} m` : `${U(e, 1)}° @ ${U(i, 1)}° · R ${U(t.radius ?? 1, 2)} m`;
+		let e = t.sweep_deg ?? 360, i = t.azimuth_deg ?? 0, a = e >= 359.999 ? `R ${H(t.radius ?? 1, 2)} m` : `${H(e, 1)}° @ ${H(i, 1)}° · R ${H(t.radius ?? 1, 2)} m`;
 		n.push(r ? `${a} @ ${r}` : a);
 	} else if (t.type === "rect") {
-		let e = t.rotation_deg ?? 0, i = e ? `, ${U(e, 1)}°` : "";
-		n.push(`${U(t.width ?? 1, 2)} × ${U(t.length ?? 1, 2)} m${r ? ` @ ${r}` : ""}${i}`);
+		let e = t.rotation_deg ?? 0, i = e ? `, ${H(e, 1)}°` : "";
+		n.push(`${H(t.width ?? 1, 2)} × ${H(t.length ?? 1, 2)} m${r ? ` @ ${r}` : ""}${i}`);
 	} else r && n.push(`@ ${r}`);
-	if (n.push(`${U(t.flow_lpm, 2)} L/min`), t.area_id) {
+	if (n.push(`${H(t.flow_lpm, 2)} L/min`), t.area_id) {
 		let r = e.areas.find((e) => e.id === t.area_id);
 		n.push(r?.name || t.area_id);
 	}
 	return n.join(" · ");
 }
-function cr(e, t) {
+function ur(e, t) {
 	let n = [t.entity_id || "No valve entity"], r = t.emitters ?? [];
-	r.length > 0 ? (n.push(`${r.length} emitter${r.length === 1 ? "" : "s"}`), n.push(`${U(an(t), 2)} L/min`)) : t.flow_lpm !== void 0 && n.push(`${U(t.flow_lpm, 2)} L/min`);
+	r.length > 0 ? (n.push(`${r.length} emitter${r.length === 1 ? "" : "s"}`), n.push(`${H(sn(t), 2)} L/min`)) : t.flow_lpm !== void 0 && n.push(`${H(t.flow_lpm, 2)} L/min`);
 	let i = e.controllers.find((e) => e.id === t.controller_id);
 	return i && n.push(i.name || i.id), n.join(" · ");
 }
-function W(e) {
+function U(e) {
 	return typeof e == "number" && Number.isFinite(e);
 }
-function lr(e) {
+function dr(e) {
 	let t = [];
-	return W(e.max_flow_lpm) && t.push(`Max ${U(e.max_flow_lpm, 2)} L/min`), W(e.pressure_bar) && t.push(`${U(e.pressure_bar, 2)} bar`), W(e.max_pressure_bar) && t.push(`Max ${U(e.max_pressure_bar, 2)} bar`), W(e.volume_l) && t.push(`${U(e.volume_l, 1)} L`), t.length > 0 ? t.join(" · ") : "No limits configured";
+	return U(e.max_flow_lpm) && t.push(`Max ${H(e.max_flow_lpm, 2)} L/min`), U(e.pressure_bar) && t.push(`${H(e.pressure_bar, 2)} bar`), U(e.max_pressure_bar) && t.push(`Max ${H(e.max_pressure_bar, 2)} bar`), U(e.volume_l) && t.push(`${H(e.volume_l, 1)} L`), t.length > 0 ? t.join(" · ") : "No limits configured";
 }
-function ur(e) {
+function ei(e) {
 	let t = [];
-	return W(e.max_flow_lpm) && t.push(`Max ${U(e.max_flow_lpm, 2)} L/min`), W(e.length_m) && t.push(`${U(e.length_m, 1)} m`), W(e.diameter_mm) && t.push(`${U(e.diameter_mm, 1)} mm`), t.length > 0 ? t.join(" · ") : "No limits configured";
+	return U(e.max_flow_lpm) && t.push(`Max ${H(e.max_flow_lpm, 2)} L/min`), U(e.length_m) && t.push(`${H(e.length_m, 1)} m`), U(e.diameter_mm) && t.push(`${H(e.diameter_mm, 1)} mm`), t.length > 0 ? t.join(" · ") : "No limits configured";
 }
-var G = {
+var W = {
 	source: "#1565c0",
 	rainwater: "#0097a7",
 	reservoir: "#5d4037",
@@ -851,7 +855,7 @@ var G = {
 	manifold: "#6a1b9a",
 	zone: "#2e7d32",
 	emitter: "#c2185b"
-}, K = {
+}, G = {
 	source: "Mains source",
 	rainwater: "Rainwater harvesting",
 	reservoir: "Reservoir / tank",
@@ -859,50 +863,50 @@ var G = {
 	manifold: "Manifold / junction",
 	zone: "Zone / valve",
 	emitter: "Emitter"
-}, dr = /* @__PURE__ */ new Set(["rainwater", "reservoir"]), ei = [
+}, ti = /* @__PURE__ */ new Set(["rainwater", "reservoir"]), ni = [
 	"source",
 	"rainwater",
 	"reservoir",
 	"pump",
 	"manifold"
-], ti = [
-	...ei,
+], ri = [
+	...ni,
 	"zone",
 	"emitter"
-], q = 54, ni = 142, ri = 236, ii = 72, ai = 26, J = 44, oi = 24;
-function si(e) {
+], K = 54, ii = 142, ai = 236, oi = 72, si = 26, q = 44, ci = 24;
+function li(e) {
 	switch (e) {
-		case "source": return M`<path d="M8 2c2.2 2.8 4.1 4.9 4.1 7.1a4.1 4.1 0 0 1-8.2 0C3.9 6.9 5.8 4.8 8 2z" />`;
-		case "rainwater": return M`<path d="M4.7 9.2a2.4 2.4 0 0 1-.2-4.8 3.4 3.4 0 0 1 6.4-.7 2.8 2.8 0 0 1 0 5.5z" />
+		case "source": return A`<path d="M8 2c2.2 2.8 4.1 4.9 4.1 7.1a4.1 4.1 0 0 1-8.2 0C3.9 6.9 5.8 4.8 8 2z" />`;
+		case "rainwater": return A`<path d="M4.7 9.2a2.4 2.4 0 0 1-.2-4.8 3.4 3.4 0 0 1 6.4-.7 2.8 2.8 0 0 1 0 5.5z" />
         <path d="M5.3 11.2 4.6 12.7M8 11.2l-.7 1.5M10.7 11.2l-.7 1.5" />`;
-		case "reservoir": return M`<ellipse cx="8" cy="4.2" rx="5.3" ry="1.9" />
+		case "reservoir": return A`<ellipse cx="8" cy="4.2" rx="5.3" ry="1.9" />
         <path d="M2.7 4.2v7c0 1 2.4 1.9 5.3 1.9s5.3-.9 5.3-1.9v-7" />`;
-		case "pump": return M`<circle cx="8" cy="8" r="5.6" />
+		case "pump": return A`<circle cx="8" cy="8" r="5.6" />
         <path d="M6.7 5.5 10.4 8l-3.7 2.5z" fill="currentColor" stroke="none" />`;
-		case "zone": return M`<path d="M2.5 5.2 8 8l5.5-2.8v5.6L8 8l-5.5 2.8z" />`;
-		case "emitter": return M`<path d="M3.5 11.5h4M5.5 11.5V8" />
+		case "zone": return A`<path d="M2.5 5.2 8 8l5.5-2.8v5.6L8 8l-5.5 2.8z" />`;
+		case "emitter": return A`<path d="M3.5 11.5h4M5.5 11.5V8" />
         <path d="M5.5 8c0-1.8 1.4-2.8 2.6-1.8" />
         <path d="M8.2 6.1 11 4M8.7 8.2l3.1.4M8.3 10l2.3 1.5" />`;
-		default: return M`<path d="M2.2 8h4M6.2 8 10.5 4.4M6.2 8l4.3 3.6" />
+		default: return A`<path d="M2.2 8h4M6.2 8 10.5 4.4M6.2 8l4.3 3.6" />
         <circle cx="2.2" cy="8" r="1.2" />
         <circle cx="11.8" cy="3.8" r="1.2" />
         <circle cx="11.8" cy="12.2" r="1.2" />`;
 	}
 }
-function ci(e, t) {
-	return Math.max(ni, Math.min(ri, Math.ceil(Math.max(e.length * 6.9, t.length * 5.7)) + J + oi));
+function ui(e, t) {
+	return Math.max(ii, Math.min(ai, Math.ceil(Math.max(e.length * 6.9, t.length * 5.7)) + q + ci));
 }
-function li(e) {
-	let t = e.name || e.id, n = [K[e.kind] ?? e.kind];
-	W(e.max_flow_lpm) ? n.push(`${U(e.max_flow_lpm, 1)} L/min`) : W(e.volume_l) && n.push(`${U(e.volume_l, 0)} L`);
+function di(e) {
+	let t = e.name || e.id, n = [G[e.kind] ?? e.kind];
+	U(e.max_flow_lpm) ? n.push(`${H(e.max_flow_lpm, 1)} L/min`) : U(e.volume_l) && n.push(`${H(e.volume_l, 0)} L`);
 	let r = n.join(" · ");
 	return {
 		title: t,
 		subtitle: r,
-		width: ci(t, r)
+		width: ui(t, r)
 	};
 }
-function ui(e, t, n) {
+function ea(e, t, n) {
 	let r = new Set(e.hydraulics.nodes.map((e) => e.id));
 	if (t.supply_node && r.has(t.supply_node)) return t.supply_node;
 	if (t.controller_id) {
@@ -911,46 +915,46 @@ function ui(e, t, n) {
 	}
 	return n.length === 1 ? n[0] : void 0;
 }
-function di(e) {
+function ta(e) {
 	let t = [], n = [];
 	for (let n of e.hydraulics.nodes) {
-		let e = li(n);
+		let e = di(n);
 		t.push({
 			id: n.id,
 			kind: n.kind,
 			...e,
-			color: G[n.kind],
-			summary: lr(n)
+			color: W[n.kind],
+			summary: dr(n)
 		});
 	}
 	for (let r of e.hydraulics.edges) t.some((e) => e.id === r.from) && t.some((e) => e.id === r.to) && n.push({
 		from: r.from,
 		to: r.to,
-		label: W(r.max_flow_lpm) ? `${U(r.max_flow_lpm, 1)} L/min` : void 0,
-		summary: ur(r)
+		label: U(r.max_flow_lpm) ? `${H(r.max_flow_lpm, 1)} L/min` : void 0,
+		summary: ei(r)
 	});
 	let r = new Set(n.map((e) => e.to)), i = e.hydraulics.nodes.filter((e) => !r.has(e.id)).map((e) => e.id);
 	for (let r of e.zones) {
-		let a = `zone:${r.id}`, o = r.name || r.id, s = r.emitters ?? [], c = s.length > 0 ? an(r) : r.flow_lpm ?? null, l = [s.length > 0 ? `${s.length} emitter${s.length === 1 ? "" : "s"}` : "Zone valve"];
-		l.push(c === null ? "Flow unknown" : `${U(c, 2)} L/min`);
+		let a = `zone:${r.id}`, o = r.name || r.id, s = r.emitters ?? [], c = s.length > 0 ? sn(r) : r.flow_lpm ?? null, l = [s.length > 0 ? `${s.length} emitter${s.length === 1 ? "" : "s"}` : "Zone valve"];
+		l.push(c === null ? "Flow unknown" : `${H(c, 2)} L/min`);
 		let u = l.join(" · ");
 		t.push({
 			id: a,
 			kind: "zone",
 			title: o,
 			subtitle: u,
-			width: ci(o, u),
-			color: G.zone,
-			summary: cr(e, r)
+			width: ui(o, u),
+			color: W.zone,
+			summary: ur(e, r)
 		});
-		let d = ui(e, r, i);
+		let d = ea(e, r, i);
 		d && n.push({
 			from: d,
 			to: a,
-			summary: c === null ? "Supply link" : `Supplies ${U(c, 2)} L/min`,
+			summary: c === null ? "Supply link" : `Supplies ${H(c, 2)} L/min`,
 			derived: !0
 		}), s.forEach((i, o) => {
-			let s = `emitter:${r.id}:${o}`, c = `Emitter ${o + 1}`, l = [i.type === "sector" ? "Sector" : i.type === "rect" ? "Rect throw" : "Dripper", `${U(i.flow_lpm, 2)} L/min`];
+			let s = `emitter:${r.id}:${o}`, c = `Emitter ${o + 1}`, l = [i.type === "sector" ? "Sector" : i.type === "rect" ? "Rect throw" : "Dripper", `${H(i.flow_lpm, 2)} L/min`];
 			if (i.area_id) {
 				let t = e.areas.find((e) => e.id === i.area_id);
 				l.push(t?.name || i.area_id);
@@ -961,13 +965,13 @@ function di(e) {
 				kind: "emitter",
 				title: c,
 				subtitle: u,
-				width: ci(c, u),
-				color: G.emitter,
-				summary: sr(e, i)
+				width: ui(c, u),
+				color: W.emitter,
+				summary: lr(e, i)
 			}), n.push({
 				from: a,
 				to: s,
-				summary: `${U(i.flow_lpm, 2)} L/min`,
+				summary: `${H(i.flow_lpm, 2)} L/min`,
 				derived: !0
 			});
 		});
@@ -977,18 +981,18 @@ function di(e) {
 		edges: n
 	};
 }
-function ea(e, t, n) {
+function na(e, t, n) {
 	let r = Math.max(3, Math.floor(t / n));
 	return e.length > r ? `${e.slice(0, r - 1)}…` : e;
 }
-var ta = [
+var ra = [
 	"switch",
 	"valve",
 	"input_boolean",
 	"light",
 	"fan"
 ];
-function Y(e) {
+function J(e) {
 	if (!e) return "Unknown error";
 	if (typeof e == "string") return e;
 	if (e.message && e.code) return `${e.message} (${e.code})`;
@@ -1000,16 +1004,44 @@ function Y(e) {
 		return String(e);
 	}
 }
-function na(e, t) {
+var ia = "irrigate.emitter", aa = 1;
+function oa(e) {
+	if (!e || typeof e != "object" || e.type !== "sector" && e.type !== "rect" && e.type !== "drip" || !U(e.flow_lpm) || !Array.isArray(e.position) || e.position.length !== 2 || !e.position.every((e) => U(e)) || e.area_id !== void 0 && typeof e.area_id != "string") return !1;
+	for (let t of [
+		"radius",
+		"sweep_deg",
+		"azimuth_deg",
+		"width",
+		"length",
+		"rotation_deg"
+	]) if (e[t] !== void 0 && !U(e[t])) return !1;
+	return !(e.type === "sector" && !U(e.radius) || e.type === "rect" && (!U(e.width) || !U(e.length)));
+}
+function sa(e) {
+	return JSON.stringify({
+		type: ia,
+		version: aa,
+		emitter: e
+	});
+}
+function ca(e) {
+	try {
+		let t = JSON.parse(e);
+		return t.type !== ia || t.version !== aa || !oa(t.emitter) ? null : L(t.emitter);
+	} catch {
+		return null;
+	}
+}
+function la(e, t) {
 	if (e.kind === "zone") return e.zone_id === t ? null : e;
-	let n = e.steps.map((e) => na(e, t)).filter((e) => e !== null);
+	let n = e.steps.map((e) => la(e, t)).filter((e) => e !== null);
 	return n.length === 0 ? null : {
 		kind: e.kind,
 		steps: n
 	};
 }
-function X(e, t, n = {}) {
-	return j`<input
+function Y(e, t, n = {}) {
+	return k`<input
     type=${n.type ?? "text"}
     class=${n.mono ? "mono" : ""}
     .value=${e ?? ""}
@@ -1018,17 +1050,17 @@ function X(e, t, n = {}) {
     @input=${(e) => t(e.target.value)}
   />`;
 }
-function ra(e, t, n, r = {}) {
-	return j`<ha-entity-picker
+function ua(e, t, n, r = {}) {
+	return k`<ha-entity-picker
     .hass=${e}
     .value=${t ?? ""}
-    .includeDomains=${r.domains ?? ta}
+    .includeDomains=${r.domains ?? ra}
     .ariaLabel=${r.label ?? ""}
     allow-custom-entity
     @value-changed=${(e) => n(e.detail.value || void 0)}
   ></ha-entity-picker>`;
 }
-async function ia(e) {
+async function da(e) {
 	await customElements.whenDefined("ha-entity-picker"), await e.updateComplete;
 	let t = e.shadowRoot?.querySelector("ha-generic-picker");
 	if (!t) return;
@@ -1041,14 +1073,14 @@ async function ia(e) {
 	let i = document.createElement("style");
 	i.dataset.irrigatePickerHeight = "", i.textContent = "ha-combo-box-item { --ha-combo-box-item-min-height: 36px !important; }", r.appendChild(i);
 }
-function Z(e, t, n = {}) {
-	return j`<input
+function X(e, t, n = {}) {
+	return k`<input
     type="number"
     .value=${e == null ? "" : String(e)}
     placeholder=${n.placeholder ?? ""}
     step=${n.step ?? "any"}
-    min=${n.min ?? P}
-    max=${n.max ?? P}
+    min=${n.min ?? M}
+    max=${n.max ?? M}
     ?disabled=${n.disabled ?? !1}
     @change=${(e) => t(function(e) {
 		if (e.trim() === "") return;
@@ -1057,24 +1089,24 @@ function Z(e, t, n = {}) {
 	}(e.target.value))}
   />`;
 }
-function aa(e, t, n = {}) {
-	return Z(e == null ? void 0 : e / 60, (e) => t(e === void 0 ? void 0 : e * 60), {
+function eo(e, t, n = {}) {
+	return X(e == null ? void 0 : e / 60, (e) => t(e === void 0 ? void 0 : e * 60), {
 		min: 0,
 		step: "any",
 		...n
 	});
 }
-function Q(e, t, n, r = {}) {
-	return j`<select
+function Z(e, t, n, r = {}) {
+	return k`<select
     ?disabled=${r.disabled ?? !1}
     @change=${(e) => n(e.target.value)}
   >
-    ${r.placeholder === void 0 ? P : j`<option value="" ?selected=${!e}>${r.placeholder}</option>`}
-    ${t.map((t) => j`<option value=${t.value} ?selected=${e === t.value}>${t.label}</option>`)}
+    ${r.placeholder === void 0 ? M : k`<option value="" ?selected=${!e}>${r.placeholder}</option>`}
+    ${t.map((t) => k`<option value=${t.value} ?selected=${e === t.value}>${t.label}</option>`)}
   </select>`;
 }
-function oa(e, t, n) {
-	return j`<label class="check">
+function to(e, t, n) {
+	return k`<label class="check">
     <input
       type="checkbox"
       .checked=${e}
@@ -1083,16 +1115,16 @@ function oa(e, t, n) {
     <span>${n}</span>
   </label>`;
 }
-function $(e, t, n) {
-	return j`<label class="field">
+function Q(e, t, n) {
+	return k`<label class="field">
     <span class="label">${e}</span>
     ${t}
-    ${n ? j`<span class="hint">${n}</span>` : P}
+    ${n ? k`<span class="hint">${n}</span>` : M}
   </label>`;
 }
-var sa = class extends z {
+var $ = class extends I {
 	constructor(...e) {
-		super(...e), this.hass = null, this.config = null, this.loading = !0, this.saving = !1, this.dirty = !1, this.error = null, this.status = null, this.warnings = [], this.entryId = null, this.tab = "zones", this.plan = null, this.previewSeq = "", this.previewMode = "scale", this.previewScale = 1, this.previewDurationMin = 10, this.previewLoading = !1, this.previewError = null, this.loadStarted = !1, this.collapsed = /* @__PURE__ */ new Set();
+		super(...e), this.hass = null, this.config = null, this.loading = !0, this.saving = !1, this.dirty = !1, this.error = null, this.status = null, this.warnings = [], this.entryId = null, this.tab = "zones", this.plan = null, this.previewSeq = "", this.previewMode = "scale", this.previewScale = 1, this.previewDurationMin = 10, this.previewLoading = !1, this.previewError = null, this.loadStarted = !1, this.collapsed = /* @__PURE__ */ new Set(), this.clipboardEmitter = null;
 	}
 	connectedCallback() {
 		super.connectedCallback(), this.maybeLoad();
@@ -1104,7 +1136,7 @@ var sa = class extends z {
 		this.syncEntityPickerHeights();
 	}
 	syncEntityPickerHeights() {
-		for (let e of this.renderRoot.querySelectorAll("ha-entity-picker")) ia(e);
+		for (let e of this.renderRoot.querySelectorAll("ha-entity-picker")) da(e);
 	}
 	maybeLoad() {
 		this.hass && !this.loadStarted && (this.loadStarted = !0, this.load());
@@ -1119,7 +1151,7 @@ var sa = class extends z {
 			let e = await this.callWS({ type: "irrigate/config/get" });
 			this.entryId = e.entry_id, this.config = e.config, this.warnings = e.warnings ?? [], this.dirty = !1, this.status = null, this.plan = null, this.previewError = null, this.ensurePreviewSequence();
 		} catch (e) {
-			this.error = Y(e);
+			this.error = J(e);
 		} finally {
 			this.loading = !1;
 		}
@@ -1138,7 +1170,7 @@ var sa = class extends z {
 				});
 				this.config = e.config, this.warnings = e.warnings ?? [], this.dirty = !1, this.status = "Configuration saved", this.ensurePreviewSequence();
 			} catch (e) {
-				this.error = Y(e);
+				this.error = J(e);
 			} finally {
 				this.saving = !1;
 			}
@@ -1150,11 +1182,7 @@ var sa = class extends z {
 	}
 	mutate(e) {
 		if (!this.config) return;
-		let t = (
-		// src/factories.ts
-		function(e) {
-			return JSON.parse(JSON.stringify(e));
-		})(this.config);
+		let t = L(this.config);
 		e(t), this.config = t, this.dirty = !0, this.status = null, this.error = null, this.plan = null, this.previewError = null;
 	}
 	setField(e, t) {
@@ -1210,7 +1238,7 @@ var sa = class extends z {
 	renderCollapseAllButton(e, t = {}) {
 		let n = this.allCollapsed(e), r = n ? "Expand all" : "Collapse all";
 		if (t.iconOnly) {
-			let i = t.label ? `${r} ${t.label}` : r, a = n ? M`<svg
+			let i = t.label ? `${r} ${t.label}` : r, a = n ? A`<svg
             width="14"
             height="14"
             viewBox="0 0 16 16"
@@ -1222,7 +1250,7 @@ var sa = class extends z {
             aria-hidden="true"
           >
             <path d="M3 2l5 5 5-5M3 9l5 5 5-5" />
-          </svg>` : M`<svg
+          </svg>` : A`<svg
             width="14"
             height="14"
             viewBox="0 0 16 16"
@@ -1235,7 +1263,7 @@ var sa = class extends z {
           >
             <path d="M3 7l5-5 5 5M3 14l5-5 5 5" />
           </svg>`;
-			return j`<button
+			return k`<button
         class="small icon-button"
         ?disabled=${e.length === 0}
         title=${i}
@@ -1245,7 +1273,7 @@ var sa = class extends z {
         ${a}
       </button>`;
 		}
-		return j`<button
+		return k`<button
       ?disabled=${e.length === 0}
       @click=${() => this.toggleAllCollapsed(e)}
     >
@@ -1283,7 +1311,7 @@ var sa = class extends z {
 				});
 			}), this.ensurePreviewSequence(), this.status = "Imported; review and Save to validate";
 		} catch (e) {
-			this.error = `Import failed: ${Y(e)}`;
+			this.error = `Import failed: ${J(e)}`;
 		}
 	}
 	async runPreview() {
@@ -1298,7 +1326,7 @@ var sa = class extends z {
 				};
 				this.previewMode === "scale" ? e.scale = this.previewScale > 0 ? this.previewScale : 1 : e.duration_s = Math.max(0, this.previewDurationMin * 60), this.plan = await this.callWS(e);
 			} catch (e) {
-				this.plan = null, this.previewError = Y(e);
+				this.plan = null, this.previewError = J(e);
 			} finally {
 				this.previewLoading = !1;
 			}
@@ -1307,7 +1335,7 @@ var sa = class extends z {
 	addZone() {
 		this.mutate((e) => {
 			e.zones.push({
-				id: B("zone", e.zones.map((e) => e.id)),
+				id: R("zone", e.zones.map((e) => e.id)),
 				name: `Zone ${e.zones.length + 1}`,
 				entity_id: "",
 				allow_manual: !0,
@@ -1322,7 +1350,7 @@ var sa = class extends z {
 			n.zones.splice(e, 1);
 			let i = [];
 			for (let e of n.sequences) {
-				let t = na(e.root, r);
+				let t = la(e.root, r);
 				t && (e.root = t, i.push(e));
 			}
 			n.sequences = i;
@@ -1343,6 +1371,47 @@ var sa = class extends z {
 			}), delete n.flow_lpm;
 		});
 	}
+	async writeClipboardEmitter(e) {
+		this.clipboardEmitter = L(e);
+		try {
+			await navigator.clipboard?.writeText(sa(e));
+		} catch {}
+	}
+	async readClipboardEmitter() {
+		try {
+			let e = await navigator.clipboard?.readText();
+			if (e) {
+				let t = ca(e);
+				if (t) return t;
+			}
+		} catch {}
+		return this.clipboardEmitter ? L(this.clipboardEmitter) : null;
+	}
+	cutEmitter(e, t) {
+		let n = this.config?.zones[e], r = n?.emitters?.[t];
+		if (!n || !r) return;
+		let i = L(r);
+		this.mutate((n) => {
+			let r = n.zones[e];
+			r && (r.emitters?.splice(t, 1), delete r.flow_lpm);
+		}), this.writeClipboardEmitter(i), this.status = "Emitter cut to clipboard";
+	}
+	async pasteEmitter(e) {
+		let t = this.config?.zones[e];
+		if (!t) return;
+		let n = t.id, r = t.name || t.id;
+		this.error = null;
+		let i = await this.readClipboardEmitter();
+		if (!i) {
+			this.status = null, this.error = "Clipboard does not contain an Irrigate emitter";
+			return;
+		}
+		let a = -1;
+		this.mutate((e) => {
+			let t = e.zones.find((e) => e.id === n);
+			t && (t.emitters = t.emitters ?? [], a = t.emitters.length, t.emitters.push(L(i)), delete t.flow_lpm);
+		}), a < 0 || (this.collapsed.delete(`emitter:${n}:${a}`), this.status = `Emitter pasted into ${r}`);
+	}
 	removeEmitter(e, t) {
 		this.mutate((n) => {
 			let r = n.zones[e];
@@ -1358,7 +1427,7 @@ var sa = class extends z {
 	addArea() {
 		this.mutate((e) => {
 			e.areas.push({
-				id: B("area", e.areas.map((e) => e.id)),
+				id: R("area", e.areas.map((e) => e.id)),
 				name: `Area ${e.areas.length + 1}`,
 				shape: {
 					type: "rect",
@@ -1382,13 +1451,13 @@ var sa = class extends z {
 	setAreaShapeType(e, t) {
 		this.mutate((n) => {
 			let r = n.areas[e];
-			r && (r.shape = rn(t));
+			r && (r.shape = on(t));
 		});
 	}
 	addCutout(e) {
 		this.mutate((t) => {
 			let n = t.areas[e];
-			n && (n.cutouts = n.cutouts ?? [], n.cutouts.push(rn("rect")));
+			n && (n.cutouts = n.cutouts ?? [], n.cutouts.push(on("rect")));
 		});
 	}
 	removeCutout(e, t) {
@@ -1399,13 +1468,13 @@ var sa = class extends z {
 	setCutoutShapeType(e, t, n) {
 		this.mutate((r) => {
 			let i = r.areas[e];
-			i?.cutouts?.[t] && (i.cutouts[t] = rn(n));
+			i?.cutouts?.[t] && (i.cutouts[t] = on(n));
 		});
 	}
 	createController() {
 		this.mutate((e) => {
 			e.controllers.push({
-				id: B("controller", e.controllers.map((e) => e.id)),
+				id: R("controller", e.controllers.map((e) => e.id)),
 				name: `Controller ${e.controllers.length + 1}`,
 				max_parallel_zones: 1,
 				preamble_s: 0,
@@ -1425,7 +1494,7 @@ var sa = class extends z {
 	addSequence() {
 		let e = function(e) {
 			if (e.zones.length !== 0) return {
-				id: B("sequence", e.sequences.map((e) => e.id)),
+				id: R("sequence", e.sequences.map((e) => e.id)),
 				name: `Sequence ${e.sequences.length + 1}`,
 				root: {
 					kind: "serial",
@@ -1451,7 +1520,7 @@ var sa = class extends z {
 	addStep(e, t, n) {
 		let r = this.config;
 		r && r.zones.length !== 0 && this.mutate((r) => {
-			let i = tn(r.sequences[e], t);
+			let i = z(r.sequences[e], t);
 			if (!i || !Array.isArray(i.steps)) return;
 			let a = r.zones[0].id;
 			n === "zone" ? i.steps.push({
@@ -1470,14 +1539,14 @@ var sa = class extends z {
 	}
 	removeStep(e, t) {
 		this.mutate((n) => {
-			let r = t.slice(0, -2), i = t[t.length - 1], a = tn(n.sequences[e], r);
+			let r = t.slice(0, -2), i = t[t.length - 1], a = z(n.sequences[e], r);
 			!a || !Array.isArray(a.steps) || typeof i != "number" || a.steps.length <= 1 || a.steps.splice(i, 1);
 		});
 	}
 	addSchedule() {
 		let e = function(e) {
 			if (e.sequences.length !== 0) return {
-				id: B("schedule", e.schedules.map((e) => e.id)),
+				id: R("schedule", e.schedules.map((e) => e.id)),
 				name: `Schedule ${e.schedules.length + 1}`,
 				enabled: !0,
 				sequence_id: e.sequences[0].id,
@@ -1538,7 +1607,7 @@ var sa = class extends z {
 	addNode() {
 		this.mutate((e) => {
 			e.hydraulics.nodes.push({
-				id: B("node", e.hydraulics.nodes.map((e) => e.id)),
+				id: R("node", e.hydraulics.nodes.map((e) => e.id)),
 				name: `Node ${e.hydraulics.nodes.length + 1}`,
 				kind: e.hydraulics.nodes.length === 0 ? "source" : "manifold"
 			});
@@ -1571,12 +1640,12 @@ var sa = class extends z {
 		});
 	}
 	render() {
-		return this.loading ? j`<div class="page"><div class="card empty">Loading Irrigate configuration…</div></div>` : this.config ? j`
+		return this.loading ? k`<div class="page"><div class="card empty">Loading Irrigate configuration…</div></div>` : this.config ? k`
       <div class="page">
         ${this.renderTopbar()}
         ${this.renderMessages()}
         <nav class="tabs">
-          ${un.map((e) => j`<button
+          ${er.map((e) => k`<button
               class="tab ${this.tab === e.id ? "active" : ""}"
               @click=${() => this.selectTab(e.id)}
             >
@@ -1585,16 +1654,16 @@ var sa = class extends z {
         </nav>
         <main>${this.renderActiveTab()}</main>
       </div>
-    ` : j`<div class="page">
+    ` : k`<div class="page">
         <div class="card empty">
           <p>Could not load the configuration.</p>
-          ${this.error ? j`<p class="error-text">${this.error}</p>` : P}
+          ${this.error ? k`<p class="error-text">${this.error}</p>` : M}
           <button class="primary" @click=${() => this.load()}>Retry</button>
         </div>
       </div>`;
 	}
 	renderTopbar() {
-		return j`<header class="topbar">
+		return k`<header class="topbar">
       <div class="brand">
         <div class="logo">💧</div>
         <div>
@@ -1620,18 +1689,18 @@ var sa = class extends z {
     </header>`;
 	}
 	renderMessages() {
-		return j`
-      ${this.error ? j`<div class="banner error">
+		return k`
+      ${this.error ? k`<div class="banner error">
             <div><strong>Error:</strong> ${this.error}</div>
             <button class="small" @click=${() => this.error = null}>Dismiss</button>
-          </div>` : P}
-      ${this.status ? j`<div class="banner ok">${this.status}</div>` : P}
-      ${this.warnings.length > 0 ? j`<div class="banner warn">
+          </div>` : M}
+      ${this.status ? k`<div class="banner ok">${this.status}</div>` : M}
+      ${this.warnings.length > 0 ? k`<div class="banner warn">
             <strong>Advisories</strong>
             <ul>
-              ${this.warnings.map((e) => j`<li>${e}</li>`)}
+              ${this.warnings.map((e) => k`<li>${e}</li>`)}
             </ul>
-          </div>` : P}
+          </div>` : M}
     `;
 	}
 	renderActiveTab() {
@@ -1647,7 +1716,7 @@ var sa = class extends z {
 	}
 	renderZones() {
 		let e = this.config;
-		return j`
+		return k`
       <div class="section-head">
         <div>
           <h2>Zones</h2>
@@ -1660,7 +1729,7 @@ var sa = class extends z {
       </div>
       <div class="split">
         <div>
-          ${e.zones.length === 0 ? j`<div class="card empty">No zones yet. Add your first valve zone to get started.</div>` : e.zones.map((e, t) => this.renderZone(e, t))}
+          ${e.zones.length === 0 ? k`<div class="card empty">No zones yet. Add your first valve zone to get started.</div>` : e.zones.map((e, t) => this.renderZone(e, t))}
         </div>
         <div class="card preview-card">
           <h3>Layout preview</h3>
@@ -1682,8 +1751,8 @@ var sa = class extends z {
 		})), o = n.areas.map((e) => ({
 			value: e.id,
 			label: e.name || e.id
-		})), s = e.emitters ?? [], c = `zone:${e.id}`, l = cr(n, e);
-		return j`<details
+		})), s = e.emitters ?? [], c = `zone:${e.id}`, l = ur(n, e);
+		return k`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(c)}
       @toggle=${(e) => this.recordToggle(c, e)}
@@ -1705,14 +1774,14 @@ var sa = class extends z {
         </button>
       </summary>
       <div class="grid">
-        ${$("Name", X(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
-        ${$("Valve entity", ra(this.hass, e.entity_id, (e) => this.setField([...r, "entity_id"], e ?? ""), { label: "Valve entity" }), "Entity that opens this valve (switch, valve, etc.).")}
-        ${$("Controller", Q(e.controller_id, i, (e) => this.setField([...r, "controller_id"], e || void 0), { placeholder: "None (standalone)" }))}
-        ${$("Supply node", Q(e.supply_node, a, (e) => this.setField([...r, "supply_node"], e || void 0), { placeholder: "From controller or default root" }))}
-        ${$("Max runtime (min)", aa(e.max_runtime_s, (e) => this.setField([...r, "max_runtime_s"], e), { placeholder: "Unlimited" }), "Safety cap per activation. Blank means unlimited.")}
+        ${Q("Name", Y(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
+        ${Q("Valve entity", ua(this.hass, e.entity_id, (e) => this.setField([...r, "entity_id"], e ?? ""), { label: "Valve entity" }), "Entity that opens this valve (switch, valve, etc.).")}
+        ${Q("Controller", Z(e.controller_id, i, (e) => this.setField([...r, "controller_id"], e || void 0), { placeholder: "None (standalone)" }))}
+        ${Q("Supply node", Z(e.supply_node, a, (e) => this.setField([...r, "supply_node"], e || void 0), { placeholder: "From controller or default root" }))}
+        ${Q("Max runtime (min)", eo(e.max_runtime_s, (e) => this.setField([...r, "max_runtime_s"], e), { placeholder: "Unlimited" }), "Safety cap per activation. Blank means unlimited.")}
         <div class="field">
           <span class="label">Manual runs</span>
-          ${oa(e.allow_manual !== !1, (e) => this.setField([...r, "allow_manual"], e), "Allow manual / ad-hoc runs")}
+          ${to(e.allow_manual !== !1, (e) => this.setField([...r, "allow_manual"], e), "Allow manual / ad-hoc runs")}
         </div>
       </div>
 
@@ -1724,14 +1793,21 @@ var sa = class extends z {
 			iconOnly: !0,
 			label: "emitters"
 		})}
+            <button
+              class="small"
+              title="Paste a cut emitter from the clipboard into this zone"
+              @click=${() => this.pasteEmitter(t)}
+            >
+              Paste emitter
+            </button>
             <button class="small" @click=${() => this.addEmitter(t)}>+ Add emitter</button>
           </div>
         </div>
-        ${s.length === 0 ? j`<div class="grid">
-              ${$("Design flow (L/min)", Z(e.flow_lpm, (e) => this.setField([...r, "flow_lpm"], e), { placeholder: "Optional" }), "Total zone flow, or add emitters below to derive it.")}
-            </div>` : j`<div class="row wrap">
+        ${s.length === 0 ? k`<div class="grid">
+              ${Q("Design flow (L/min)", X(e.flow_lpm, (e) => this.setField([...r, "flow_lpm"], e), { placeholder: "Optional" }), "Total zone flow, or add emitters below to derive it.")}
+            </div>` : k`<div class="row wrap">
               <span class="muted small">Design flow from emitters:</span>
-              <strong>${U(an(e), 2)} L/min</strong>
+              <strong>${H(sn(e), 2)} L/min</strong>
               <span class="muted small">(${s.length} emitter${s.length === 1 ? "" : "s"})</span>
             </div>`}
         ${s.map((e, n) => this.renderEmitter(e, t, n, o))}
@@ -1744,11 +1820,11 @@ var sa = class extends z {
 			t,
 			"emitters",
 			n
-		], s = `emitter:${a.id}:${n}`, c = sr(i, e), l = (t, n) => {
+		], s = `emitter:${a.id}:${n}`, c = lr(i, e), l = (t, n) => {
 			let r = [e.position?.[0] ?? 0, e.position?.[1] ?? 0];
 			r[t] = n ?? 0, this.setField([...o, "position"], r);
 		};
-		return j`<details
+		return k`<details
       class="subcard collapsible"
       ?open=${!this.collapsed.has(s)}
       @toggle=${(e) => this.recordToggle(s, e)}
@@ -1758,7 +1834,7 @@ var sa = class extends z {
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <strong>Emitter ${n + 1}</strong>
           <span class="collapsed-summary">
-            ${e.type === "rect" ? M`<svg
+            ${e.type === "rect" ? A`<svg
       class="summary-icon"
       width="14"
       height="14"
@@ -1771,7 +1847,7 @@ var sa = class extends z {
       aria-hidden="true"
     >
       <rect x="2.5" y="4" width="11" height="8" rx="1" />
-    </svg>` : e.type === "sector" ? (e.sweep_deg ?? 360) < 359.999 ? M`<svg
+    </svg>` : e.type === "sector" ? (e.sweep_deg ?? 360) < 359.999 ? A`<svg
         class="summary-icon"
         width="14"
         height="14"
@@ -1784,7 +1860,7 @@ var sa = class extends z {
         aria-hidden="true"
       >
         <path d="M4 8L11.79 3.5A9 9 0 0 1 11.79 12.5Z" />
-      </svg>` : M`<svg
+      </svg>` : A`<svg
       class="summary-icon"
       width="14"
       height="14"
@@ -1797,7 +1873,7 @@ var sa = class extends z {
       aria-hidden="true"
     >
       <circle cx="8" cy="8" r="5.5" />
-    </svg>` : M`<svg
+    </svg>` : A`<svg
     class="summary-icon"
     width="14"
     height="14"
@@ -1813,17 +1889,28 @@ var sa = class extends z {
   </svg>`}<span>${c}</span>
           </span>
         </div>
-        <button
-          class="danger small"
-          @click=${(e) => {
+        <div class="row">
+          <button
+            class="small"
+            title="Cut emitter to clipboard"
+            @click=${(e) => {
+			e.preventDefault(), e.stopPropagation(), this.cutEmitter(t, n);
+		}}
+          >
+            Cut
+          </button>
+          <button
+            class="danger small"
+            @click=${(e) => {
 			e.preventDefault(), e.stopPropagation(), this.removeEmitter(t, n);
 		}}
-        >
-          Remove
-        </button>
+          >
+            Remove
+          </button>
+        </div>
       </summary>
       <div class="grid">
-        ${$("Type", Q(e.type, [
+        ${Q("Type", Z(e.type, [
 			{
 				value: "sector",
 				label: "Sector / spray head"
@@ -1837,27 +1924,27 @@ var sa = class extends z {
 				label: "Point dripper"
 			}
 		], (e) => this.setEmitterType(t, n, e)))}
-        ${$("Flow (L/min)", Z(e.flow_lpm, (e) => this.setField([...o, "flow_lpm"], e ?? 0), { min: 0 }))}
-        ${$("Target area", Q(e.area_id, r, (e) => this.setField([...o, "area_id"], e || void 0), { placeholder: "Unassigned" }))}
+        ${Q("Flow (L/min)", X(e.flow_lpm, (e) => this.setField([...o, "flow_lpm"], e ?? 0), { min: 0 }))}
+        ${Q("Target area", Z(e.area_id, r, (e) => this.setField([...o, "area_id"], e || void 0), { placeholder: "Unassigned" }))}
         <div class="field-row">
-          ${$("Position X (m)", Z(e.position?.[0], (e) => l(0, e)))}
-          ${$("Position Y (m)", Z(e.position?.[1], (e) => l(1, e)))}
+          ${Q("Position X (m)", X(e.position?.[0], (e) => l(0, e)))}
+          ${Q("Position Y (m)", X(e.position?.[1], (e) => l(1, e)))}
         </div>
-        ${e.type === "sector" ? $("Radius (m)", Z(e.radius, (e) => this.setField([...o, "radius"], e ?? 1), { min: 0 })) : P}
-        ${e.type === "sector" ? $("Sweep (°)", Z(e.sweep_deg ?? 360, (e) => this.setField([...o, "sweep_deg"], e ?? 360), {
+        ${e.type === "sector" ? Q("Radius (m)", X(e.radius, (e) => this.setField([...o, "radius"], e ?? 1), { min: 0 })) : M}
+        ${e.type === "sector" ? Q("Sweep (°)", X(e.sweep_deg ?? 360, (e) => this.setField([...o, "sweep_deg"], e ?? 360), {
 			min: 0,
 			max: 360
-		})) : P}
-        ${e.type === "sector" ? $("Azimuth (°)", Z(e.azimuth_deg ?? 0, (e) => this.setField([...o, "azimuth_deg"], e ?? 0)), "0 = north, increasing clockwise.") : P}
-        ${e.type === "rect" ? $("Width (m)", Z(e.width, (e) => this.setField([...o, "width"], e ?? 1), { min: 0 })) : P}
-        ${e.type === "rect" ? $("Length (m)", Z(e.length, (e) => this.setField([...o, "length"], e ?? 1), { min: 0 })) : P}
-        ${e.type === "rect" ? $("Rotation (°)", Z(e.rotation_deg ?? 0, (e) => this.setField([...o, "rotation_deg"], e ?? 0))) : P}
+		})) : M}
+        ${e.type === "sector" ? Q("Azimuth (°)", X(e.azimuth_deg ?? 0, (e) => this.setField([...o, "azimuth_deg"], e ?? 0)), "0 = north, increasing clockwise.") : M}
+        ${e.type === "rect" ? Q("Width (m)", X(e.width, (e) => this.setField([...o, "width"], e ?? 1), { min: 0 })) : M}
+        ${e.type === "rect" ? Q("Length (m)", X(e.length, (e) => this.setField([...o, "length"], e ?? 1), { min: 0 })) : M}
+        ${e.type === "rect" ? Q("Rotation (°)", X(e.rotation_deg ?? 0, (e) => this.setField([...o, "rotation_deg"], e ?? 0))) : M}
       </div>
     </details>`;
 	}
 	renderAreas() {
 		let e = this.config;
-		return j`
+		return k`
       <div class="section-head">
         <div>
           <h2>Areas & layout</h2>
@@ -1872,7 +1959,7 @@ var sa = class extends z {
       </div>
       <div class="split">
         <div>
-          ${e.areas.length === 0 ? j`<div class="card empty">No areas yet. Areas are optional but unlock mm/h and ET calculations.</div>` : e.areas.map((e, t) => this.renderArea(e, t))}
+          ${e.areas.length === 0 ? k`<div class="card empty">No areas yet. Areas are optional but unlock mm/h and ET calculations.</div>` : e.areas.map((e, t) => this.renderArea(e, t))}
         </div>
         <div class="card preview-card">
           <h3>Layout preview</h3>
@@ -1883,8 +1970,8 @@ var sa = class extends z {
     `;
 	}
 	renderArea(e, t) {
-		let n = ["areas", t], r = e.shape, i = e.cutouts ?? [], a = `area:${e.id}`, o = i.length > 0 ? ` · ${i.length} cutout${i.length === 1 ? "" : "s"}` : "", s = `${ar(r)}${o}`;
-		return j`<details
+		let n = ["areas", t], r = e.shape, i = e.cutouts ?? [], a = `area:${e.id}`, o = i.length > 0 ? ` · ${i.length} cutout${i.length === 1 ? "" : "s"}` : "", s = `${sr(r)}${o}`;
+		return k`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(a)}
       @toggle=${(e) => this.recordToggle(a, e)}
@@ -1894,11 +1981,11 @@ var sa = class extends z {
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
-          <span class="chip">${U(function(e) {
-			let t = (e.cutouts ?? []).reduce((e, t) => e + nn(t), 0);
-			return Math.max(0, nn(e.shape) - t);
+          <span class="chip">${H(function(e) {
+			let t = (e.cutouts ?? []).reduce((e, t) => e + an(t), 0);
+			return Math.max(0, an(e.shape) - t);
 		}(e), 1)} m²</span>
-          <span class="collapsed-summary">${or(r)}<span>${s}</span></span>
+          <span class="collapsed-summary">${cr(r)}<span>${s}</span></span>
         </div>
         <button
           class="danger small"
@@ -1911,14 +1998,14 @@ var sa = class extends z {
       </summary>
       <div class="area-fields">
         <div class="field-row">
-          ${$("Name", X(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
-          ${$("Target (mm/day)", Z(e.target_mm_per_day, (e) => this.setField([...n, "target_mm_per_day"], e), {
+          ${Q("Name", Y(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
+          ${Q("Target (mm/day)", X(e.target_mm_per_day, (e) => this.setField([...n, "target_mm_per_day"], e), {
 			min: 0,
 			placeholder: "Optional"
 		}), "Used later for ET-driven runtime targets.")}
         </div>
         <div class="field-row">
-          ${$("Shape", Q(r.type, [
+          ${Q("Shape", Z(r.type, [
 			{
 				value: "rect",
 				label: "Rectangle"
@@ -1932,17 +2019,17 @@ var sa = class extends z {
 				label: "Polygon"
 			}
 		], (e) => this.setAreaShapeType(t, e)))}
-          ${$("Colour", j`<div class="color-field">
+          ${Q("Colour", k`<div class="color-field">
               ${function(e, t) {
-			return j`<input
+			return k`<input
     type="color"
     .value=${e}
     @change=${(e) => t(e.target.value)}
   />`;
-		}(ir(e, t), (e) => this.setField([...n, "color"], e))}
-              ${e.color ? j`<button class="small" @click=${() => this.setField([...n, "color"], void 0)}>
+		}(or(e, t), (e) => this.setField([...n, "color"], e))}
+              ${e.color ? k`<button class="small" @click=${() => this.setField([...n, "color"], void 0)}>
                     Auto
-                  </button>` : P}
+                  </button>` : M}
             </div>`, "Used for the layout preview.")}
         </div>
         ${this.renderShapeParams(r, [...n, "shape"])}
@@ -1958,7 +2045,7 @@ var sa = class extends z {
             <button class="small" @click=${() => this.addCutout(t)}>+ Add cutout</button>
           </div>
         </div>
-        ${i.length === 0 ? j`<p class="muted small">
+        ${i.length === 0 ? k`<p class="muted small">
               Optional exclusion subshapes subtracted from the area, such as paths, sheds or beds.
             </p>` : i.map((e, n) => this.renderCutout(t, n, e))}
       </div>
@@ -1970,8 +2057,8 @@ var sa = class extends z {
 			e,
 			"cutouts",
 			t
-		], i = `cutout:${this.config?.areas[e]?.id ?? e}:${t}`, a = ar(n);
-		return j`<details
+		], i = `cutout:${this.config?.areas[e]?.id ?? e}:${t}`, a = sr(n);
+		return k`<details
       class="subcard collapsible"
       ?open=${!this.collapsed.has(i)}
       @toggle=${(e) => this.recordToggle(i, e)}
@@ -1980,7 +2067,7 @@ var sa = class extends z {
         <div class="card-title">
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <strong>Cutout ${t + 1}</strong>
-          <span class="collapsed-summary">${or(n)}<span>${a}</span></span>
+          <span class="collapsed-summary">${cr(n)}<span>${a}</span></span>
         </div>
         <button
           class="danger small"
@@ -1993,7 +2080,7 @@ var sa = class extends z {
       </summary>
       <div class="area-fields">
         <div class="field-row single">
-          ${$("Shape", Q(n.type, [
+          ${Q("Shape", Z(n.type, [
 			{
 				value: "rect",
 				label: "Rectangle"
@@ -2014,40 +2101,40 @@ var sa = class extends z {
 	}
 	renderShapeParams(e, t) {
 		let n = (e, n) => this.setField([...t, e], n);
-		return e.type === "rect" ? j`
+		return e.type === "rect" ? k`
         <div class="field-row">
-          ${$("X (m)", Z(e.x, (e) => n("x", e ?? 0)))}
-          ${$("Y (m)", Z(e.y, (e) => n("y", e ?? 0)))}
+          ${Q("X (m)", X(e.x, (e) => n("x", e ?? 0)))}
+          ${Q("Y (m)", X(e.y, (e) => n("y", e ?? 0)))}
         </div>
         <div class="field-row">
-          ${$("Width (m)", Z(e.width, (e) => n("width", e ?? 1), { min: 0 }))}
-          ${$("Height (m)", Z(e.height, (e) => n("height", e ?? 1), { min: 0 }))}
+          ${Q("Width (m)", X(e.width, (e) => n("width", e ?? 1), { min: 0 }))}
+          ${Q("Height (m)", X(e.height, (e) => n("height", e ?? 1), { min: 0 }))}
         </div>
         <div class="field-row">
-          ${$("Rotation (°)", Z(e.rotation_deg ?? 0, (e) => n("rotation_deg", e ?? 0), {
+          ${Q("Rotation (°)", X(e.rotation_deg ?? 0, (e) => n("rotation_deg", e ?? 0), {
 			min: -360,
 			max: 720
 		}), "Rotates around the rectangle centre, clockwise.")}
         </div>
-      ` : e.type === "circle" ? j`
+      ` : e.type === "circle" ? k`
         <div class="field-row">
-          ${$("X (m)", Z(e.x, (e) => n("x", e ?? 0)))}
-          ${$("Y (m)", Z(e.y, (e) => n("y", e ?? 0)))}
+          ${Q("X (m)", X(e.x, (e) => n("x", e ?? 0)))}
+          ${Q("Y (m)", X(e.y, (e) => n("y", e ?? 0)))}
         </div>
         <div class="field-row">
-          ${$("Radius (m)", Z(e.radius, (e) => n("radius", e ?? 1), { min: 0 }))}
-          ${$("Sweep (°)", Z(e.sweep_deg ?? 360, (e) => n("sweep_deg", e ?? 360), {
+          ${Q("Radius (m)", X(e.radius, (e) => n("radius", e ?? 1), { min: 0 }))}
+          ${Q("Sweep (°)", X(e.sweep_deg ?? 360, (e) => n("sweep_deg", e ?? 360), {
 			min: 0,
 			max: 360
 		}))}
         </div>
         <div class="field-row">
-          ${$("Azimuth (°)", Z(e.azimuth_deg ?? 0, (e) => n("azimuth_deg", e ?? 0), {
+          ${Q("Azimuth (°)", X(e.azimuth_deg ?? 0, (e) => n("azimuth_deg", e ?? 0), {
 			min: -360,
 			max: 720
 		}), "0° = north, increasing clockwise. 360° sweep is a full circle.")}
         </div>
-      ` : j`<label class="field">
+      ` : k`<label class="field">
       <span class="label">Polygon points (one x, y pair per line, metres)</span>
       <textarea
         rows="5"
@@ -2069,11 +2156,11 @@ var sa = class extends z {
 	}
 	layoutBounds(e) {
 		let t = null;
-		for (let n of e.areas) t = sn(t, on(n.shape));
+		for (let n of e.areas) t = ln(t, cn(n.shape));
 		for (let n of e.zones) for (let e of n.emitters ?? []) {
 			if (!e.position) continue;
 			let [n, r] = e.position, i = .5;
-			e.type === "sector" ? i = e.radius ?? 1 : e.type === "rect" && (i = Math.max((e.width ?? 1) / 2, (e.length ?? 1) / 2)), t = sn(t, {
+			e.type === "sector" ? i = e.radius ?? 1 : e.type === "rect" && (i = Math.max((e.width ?? 1) / 2, (e.length ?? 1) / 2)), t = ln(t, {
 				minX: n - i,
 				minY: r - i,
 				maxX: n + i,
@@ -2095,15 +2182,15 @@ var sa = class extends z {
 				maxX: e.maxX + t,
 				maxY: e.maxY + t
 			};
-		}(t, Math.max(n, r) * .08 + .5), a = i.maxX - i.minX, o = i.maxY - i.minY, s = `${i.minX} ${i.minY} ${a} ${o}`, c = Math.max(n, r) * .018, l = new Map(e.areas.map((e, t) => [e.id, ir(e, t)]));
-		return j`<svg viewBox=${s} preserveAspectRatio="xMidYMid meet" class="layout-svg">
+		}(t, Math.max(n, r) * .08 + .5), a = i.maxX - i.minX, o = i.maxY - i.minY, s = `${i.minX} ${i.minY} ${a} ${o}`, c = Math.max(n, r) * .018, l = new Map(e.areas.map((e, t) => [e.id, or(e, t)]));
+		return k`<svg viewBox=${s} preserveAspectRatio="xMidYMid meet" class="layout-svg">
       <defs>
         <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">
           <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#9e9e9e" stroke-width="0.02" opacity="0.35" />
         </pattern>
         ${e.areas.map((e, t) => {
 			let n = e.cutouts ?? [];
-			return n.length === 0 ? P : M`<mask
+			return n.length === 0 ? M : A`<mask
             id=${`area-cutout-mask-${t}`}
             maskUnits="userSpaceOnUse"
             x=${i.minX}
@@ -2123,15 +2210,15 @@ var sa = class extends z {
         height=${o}
         fill="url(#grid)"
       />
-      ${e.areas.map((e, t) => this.renderAreaSvg(e, l.get(e.id) ?? rr[0], t))}
+      ${e.areas.map((e, t) => this.renderAreaSvg(e, l.get(e.id) ?? ar[0], t))}
       ${e.zones.map((e) => (e.emitters ?? []).map((t) => this.renderEmitterSvg(t, e.name || e.id, c)))}
     </svg>`;
 	}
 	renderShapeSvg(e, t, n) {
-		let r = n === void 0 ? P : M`<title>${n}</title>`;
+		let r = n === void 0 ? M : A`<title>${n}</title>`;
 		if (e.type === "rect") {
-			let n = e.rotation_deg ?? 0, i = n ? `rotate(${n} ${e.x + e.width / 2} ${e.y + e.height / 2})` : P;
-			return M`<rect
+			let n = e.rotation_deg ?? 0, i = n ? `rotate(${n} ${e.x + e.width / 2} ${e.y + e.height / 2})` : M;
+			return A`<rect
         x=${e.x}
         y=${e.y}
         width=${e.width}
@@ -2144,30 +2231,30 @@ var sa = class extends z {
 		}
 		if (e.type === "circle") {
 			let n = e.sweep_deg ?? 360;
-			return n >= 359.999 ? M`<circle cx=${e.x} cy=${e.y} r=${e.radius} style=${t}>
+			return n >= 359.999 ? A`<circle cx=${e.x} cy=${e.y} r=${e.radius} style=${t}>
           ${r}
-        </circle>` : M`<path
-        d=${cn(e.x, e.y, e.radius, n, e.azimuth_deg ?? 0)}
+        </circle>` : A`<path
+        d=${un(e.x, e.y, e.radius, n, e.azimuth_deg ?? 0)}
         style=${t}
       >
         ${r}
       </path>`;
 		}
-		return M`<polygon points=${e.points.map(([e, t]) => `${e},${t}`).join(" ")} style=${t}>
+		return A`<polygon points=${e.points.map(([e, t]) => `${e},${t}`).join(" ")} style=${t}>
       ${r}
     </polygon>`;
 	}
 	renderAreaSvg(e, t, n) {
 		let r = e.name || e.id, i = e.cutouts ?? [], a = `fill:${t};fill-opacity:0.22;stroke:${t};stroke-width:0.05;vector-effect:non-scaling-stroke`, o = `fill:none;stroke:${t};stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke`, s = this.renderShapeSvg(e.shape, a, r);
-		return M`<g>
-      ${i.length > 0 ? M`<g mask="url(#${`area-cutout-mask-${n}`})">${s}</g>` : s}
+		return A`<g>
+      ${i.length > 0 ? A`<g mask="url(#${`area-cutout-mask-${n}`})">${s}</g>` : s}
       ${i.map((e, t) => this.renderShapeSvg(e, o, `${r} · cutout ${t + 1}`))}
     </g>`;
 	}
 	renderEmitterSvg(e, t, n) {
-		if (!e.position) return P;
-		let [r, i] = e.position, a = `${t} · ${e.type} · ${U(e.flow_lpm, 2)} L/min`, o = "fill:#1565c0;fill-opacity:0.28;stroke:#0d47a1;stroke-width:0.035;vector-effect:non-scaling-stroke";
-		if (e.type === "drip") return M`<g>
+		if (!e.position) return M;
+		let [r, i] = e.position, a = `${t} · ${e.type} · ${H(e.flow_lpm, 2)} L/min`, o = "fill:#1565c0;fill-opacity:0.28;stroke:#0d47a1;stroke-width:0.035;vector-effect:non-scaling-stroke";
+		if (e.type === "drip") return A`<g>
         <circle
           cx=${r}
           cy=${i}
@@ -2180,17 +2267,17 @@ var sa = class extends z {
         />
         <circle cx=${r} cy=${i} r=${n * .45} fill="#0d47a1" />
         <title>
-          ${a} @ (${U(r, 2)}, ${U(i, 2)})
+          ${a} @ (${H(r, 2)}, ${H(i, 2)})
         </title>
       </g>`;
-		if (e.type === "sector") return M`<path
-        d=${cn(r, i, e.radius ?? 1, e.sweep_deg ?? 360, e.azimuth_deg ?? 0)}
+		if (e.type === "sector") return A`<path
+        d=${un(r, i, e.radius ?? 1, e.sweep_deg ?? 360, e.azimuth_deg ?? 0)}
         style=${o}
       >
         <title>${a}</title>
       </path>`;
 		let s = e.width ?? 1, c = e.length ?? 1;
-		return M`<rect
+		return A`<rect
       x=${r - s / 2}
       y=${i - c / 2}
       width=${s}
@@ -2203,7 +2290,7 @@ var sa = class extends z {
 	}
 	renderControllers() {
 		let e = this.config;
-		return j`
+		return k`
       <div class="section-head">
         <div>
           <h2>Controllers</h2>
@@ -2216,7 +2303,7 @@ var sa = class extends z {
           <button class="primary" @click=${this.createController}>+ Add controller</button>
         </div>
       </div>
-      ${e.controllers.length === 0 ? j`<div class="card empty">Zones can run without a controller. Add one to model shared hardware limits.</div>` : e.controllers.map((e, t) => this.renderController(e, t))}
+      ${e.controllers.length === 0 ? k`<div class="card empty">Zones can run without a controller. Add one to model shared hardware limits.</div>` : e.controllers.map((e, t) => this.renderController(e, t))}
     `;
 	}
 	renderController(e, t) {
@@ -2231,7 +2318,7 @@ var sa = class extends z {
 			}
 			return n.length > 0 ? n.join(" · ") : "No limits configured";
 		}(n, e);
-		return j`<details
+		return k`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(a)}
       @toggle=${(e) => this.recordToggle(a, e)}
@@ -2253,23 +2340,23 @@ var sa = class extends z {
         </button>
       </summary>
       <div class="grid">
-        ${$("Name", X(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back garden manifold" }))}
-        ${$("Master valve / pump entity", ra(this.hass, e.master_valve, (e) => this.setField([...r, "master_valve"], e), { label: "Master valve or pump entity" }), "Optional shared valve or pump switch opened before zones.")}
-        ${$("Supply node", Q(e.supply_node, i, (e) => this.setField([...r, "supply_node"], e || void 0), { placeholder: "Default hydraulic root" }))}
-        ${$("Max parallel zones", Z(e.max_parallel_zones, (e) => this.setField([...r, "max_parallel_zones"], e), {
+        ${Q("Name", Y(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back garden manifold" }))}
+        ${Q("Master valve / pump entity", ua(this.hass, e.master_valve, (e) => this.setField([...r, "master_valve"], e), { label: "Master valve or pump entity" }), "Optional shared valve or pump switch opened before zones.")}
+        ${Q("Supply node", Z(e.supply_node, i, (e) => this.setField([...r, "supply_node"], e || void 0), { placeholder: "Default hydraulic root" }))}
+        ${Q("Max parallel zones", X(e.max_parallel_zones, (e) => this.setField([...r, "max_parallel_zones"], e), {
 			min: 1,
 			step: 1,
 			placeholder: "Unlimited"
 		}))}
-        ${$("Preamble (s)", Z(e.preamble_s, (e) => this.setField([...r, "preamble_s"], e ?? 0), { min: 0 }), "Delay between opening the master valve and the first zone.")}
-        ${$("Postamble (s)", Z(e.postamble_s, (e) => this.setField([...r, "postamble_s"], e ?? 0), { min: 0 }), "Delay before closing the master valve after the last zone.")}
-        ${$("Inter-zone delay (s)", Z(e.inter_zone_delay_s, (e) => this.setField([...r, "inter_zone_delay_s"], e ?? 0), { min: 0 }))}
+        ${Q("Preamble (s)", X(e.preamble_s, (e) => this.setField([...r, "preamble_s"], e ?? 0), { min: 0 }), "Delay between opening the master valve and the first zone.")}
+        ${Q("Postamble (s)", X(e.postamble_s, (e) => this.setField([...r, "postamble_s"], e ?? 0), { min: 0 }), "Delay before closing the master valve after the last zone.")}
+        ${Q("Inter-zone delay (s)", X(e.inter_zone_delay_s, (e) => this.setField([...r, "inter_zone_delay_s"], e ?? 0), { min: 0 }))}
       </div>
     </details>`;
 	}
 	renderSequences() {
 		let e = this.config;
-		return j`
+		return k`
       <div class="section-head">
         <div>
           <h2>Sequences</h2>
@@ -2284,17 +2371,17 @@ var sa = class extends z {
           </button>
         </div>
       </div>
-      ${e.zones.length === 0 ? j`<div class="card empty">Add at least one zone before creating sequences.</div>` : e.sequences.length === 0 ? j`<div class="card empty">No sequences yet. Create one to schedule or preview a run.</div>` : e.sequences.map((e, t) => this.renderSequence(e, t))}
+      ${e.zones.length === 0 ? k`<div class="card empty">Add at least one zone before creating sequences.</div>` : e.sequences.length === 0 ? k`<div class="card empty">No sequences yet. Create one to schedule or preview a run.</div>` : e.sequences.map((e, t) => this.renderSequence(e, t))}
     `;
 	}
 	renderSequence(e, t) {
-		let n = V(e.root), r = `sequence:${e.id}`, i = function(e) {
+		let n = B(e.root), r = `sequence:${e.id}`, i = function(e) {
 			let t = [], n = (e) => {
 				e.kind === "zone" ? t.push(e.zone_id) : e.steps.forEach(n);
 			};
 			return n(e.root), `${e.root.kind === "zone" ? "Single zone" : e.root.kind === "serial" ? "Serial" : "Parallel"} · ${t.length} zone step${t.length === 1 ? "" : "s"}`;
 		}(e);
-		return j`<details
+		return k`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(r)}
       @toggle=${(e) => this.recordToggle(r, e)}
@@ -2304,7 +2391,7 @@ var sa = class extends z {
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
-          <span class="chip">Total ${H(n)}</span>
+          <span class="chip">Total ${V(n)}</span>
           <span class="collapsed-summary">${i}</span>
         </div>
         <div class="row">
@@ -2327,7 +2414,7 @@ var sa = class extends z {
         </div>
       </summary>
       <div class="grid">
-        ${$("Name", X(e.name, (e) => this.setField([
+        ${Q("Name", Y(e.name, (e) => this.setField([
 			"sequences",
 			t,
 			"name"
@@ -2344,8 +2431,8 @@ var sa = class extends z {
 		t && (this.previewSeq = t.id, this.plan = null, this.previewError = null, this.tab = "preview", this.runPreview());
 	}
 	renderStep(e, t, n, r, i) {
-		let a = this.config, o = tn(t, n);
-		if (!o) return j`<div class="step-leaf muted">Missing step</div>`;
+		let a = this.config, o = z(t, n);
+		if (!o) return k`<div class="step-leaf muted">Missing step</div>`;
 		if (o.kind !== "serial" && o.kind !== "parallel") {
 			let t = a.zones.map((e) => ({
 				value: e.id,
@@ -2355,18 +2442,18 @@ var sa = class extends z {
 				e,
 				...n
 			];
-			return j`<div class="step-leaf">
+			return k`<div class="step-leaf">
         <span class="step-badge">Valve</span>
         <div class="step-leaf-main">
-          ${Q(o.zone_id, t, (e) => this.setField([...r, "zone_id"], e))}
+          ${Z(o.zone_id, t, (e) => this.setField([...r, "zone_id"], e))}
           <label class="inline-field">
             <span>Duration (min)</span>
-            ${aa(o.duration_s, (e) => this.setField([...r, "duration_s"], e ?? 0), { min: 0 })}
+            ${eo(o.duration_s, (e) => this.setField([...r, "duration_s"], e ?? 0), { min: 0 })}
           </label>
         </div>
-        ${i ? j`<button class="danger small icon-button" title="Remove step" @click=${() => this.removeStep(e, n)}>
+        ${i ? k`<button class="danger small icon-button" title="Remove step" @click=${() => this.removeStep(e, n)}>
               ×
-            </button>` : P}
+            </button>` : M}
       </div>`;
 		}
 		let s = [
@@ -2374,21 +2461,21 @@ var sa = class extends z {
 			e,
 			...n
 		];
-		return j`<div class="step-group ${o.kind}">
+		return k`<div class="step-group ${o.kind}">
       <div class="step-group-head">
         <span class="step-badge ${o.kind}">${o.kind === "serial" ? "Serial" : "Parallel"}</span>
-        ${Q(o.kind, [{
+        ${Z(o.kind, [{
 			value: "serial",
 			label: "Serial — one after another"
 		}, {
 			value: "parallel",
 			label: "Parallel — at the same time"
 		}], (e) => this.setField([...s, "kind"], e))}
-        <span class="chip">${H(V(o))}</span>
+        <span class="chip">${V(B(o))}</span>
         <div class="spacer"></div>
-        ${i ? j`<button class="danger small" @click=${() => this.removeStep(e, n)}>
+        ${i ? k`<button class="danger small" @click=${() => this.removeStep(e, n)}>
               Remove group
-            </button>` : P}
+            </button>` : M}
       </div>
       <div class="step-list">
         ${o.steps.map((r, i) => this.renderStep(e, t, [
@@ -2417,7 +2504,7 @@ var sa = class extends z {
 	}
 	renderSchedules() {
 		let e = this.config;
-		return j`
+		return k`
       <div class="section-head">
         <div>
           <h2>Schedules</h2>
@@ -2432,7 +2519,7 @@ var sa = class extends z {
           </button>
         </div>
       </div>
-      ${e.sequences.length === 0 ? j`<div class="card empty">Create a sequence before adding schedules.</div>` : e.schedules.length === 0 ? j`<div class="card empty">No schedules yet.</div>` : e.schedules.map((e, t) => this.renderSchedule(e, t))}
+      ${e.sequences.length === 0 ? k`<div class="card empty">Create a sequence before adding schedules.</div>` : e.schedules.length === 0 ? k`<div class="card empty">No schedules yet.</div>` : e.schedules.map((e, t) => this.renderSchedule(e, t))}
     `;
 	}
 	renderSchedule(e, t) {
@@ -2446,12 +2533,12 @@ var sa = class extends z {
 			let n = t.when ?? {
 				type: "time",
 				time: "06:00"
-			}, r = [n.type === "time" ? n.time : `${n.event === "sunrise" ? "Sunrise" : "Sunset"}${n.offset_s ? ` ${n.offset_s > 0 ? "+" : ""}${U(n.offset_s, 0)}s` : ""}`, e.sequences.find((e) => e.id === t.sequence_id)?.name || t.sequence_id];
+			}, r = [n.type === "time" ? n.time : `${n.event === "sunrise" ? "Sunrise" : "Sunset"}${n.offset_s ? ` ${n.offset_s > 0 ? "+" : ""}${H(n.offset_s, 0)}s` : ""}`, e.sequences.find((e) => e.id === t.sequence_id)?.name || t.sequence_id];
 			t.anchor === "finish" && r.push("finish anchor");
 			let i = t.runtime ?? { type: "fixed" };
-			return i.type === "scale" ? r.push(`×${U(i.factor ?? 1, 2)}`) : i.type === "duration" && r.push(H(i.duration_s)), r.join(" · ");
+			return i.type === "scale" ? r.push(`×${H(i.factor ?? 1, 2)}`) : i.type === "duration" && r.push(V(i.duration_s)), r.join(" · ");
 		}(n, e);
-		return j`<details
+		return k`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(s)}
       @toggle=${(e) => this.recordToggle(s, e)}
@@ -2488,15 +2575,15 @@ var sa = class extends z {
       </summary>
 
       <div class="grid">
-        ${$("Name", X(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Summer mornings" }))}
-        ${$("Sequence", Q(e.sequence_id, o, (e) => this.setField([...r, "sequence_id"], e)))}
+        ${Q("Name", Y(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Summer mornings" }))}
+        ${Q("Sequence", Z(e.sequence_id, o, (e) => this.setField([...r, "sequence_id"], e)))}
         <div class="field">
           <span class="label">State</span>
-          ${oa(e.enabled !== !1, (e) => this.setField([...r, "enabled"], e), "Enabled")}
+          ${to(e.enabled !== !1, (e) => this.setField([...r, "enabled"], e), "Enabled")}
         </div>
         <div class="field">
           <span class="label">Anchor</span>
-          ${Q(e.anchor ?? "start", [{
+          ${Z(e.anchor ?? "start", [{
 			value: "start",
 			label: "Trigger when the run starts"
 		}, {
@@ -2509,15 +2596,15 @@ var sa = class extends z {
       <div class="subsection">
         <h4>When</h4>
         <div class="grid">
-          ${$("Trigger type", Q(i.type, [{
+          ${Q("Trigger type", Z(i.type, [{
 			value: "time",
 			label: "Clock time"
 		}, {
 			value: "sun",
 			label: "Sun event"
 		}], (e) => this.setScheduleWhenType(t, e)))}
-          ${i.type === "time" ? $("Time (local)", function(e, t) {
-			return j`<input
+          ${i.type === "time" ? Q("Time (local)", function(e, t) {
+			return k`<input
     type="time"
     .value=${e ?? "06:00"}
     @change=${(e) => t(e.target.value || "06:00")}
@@ -2525,8 +2612,8 @@ var sa = class extends z {
 		}(i.time, (e) => this.setField([...r, "when"], {
 			type: "time",
 			time: e
-		}))) : j`
-                ${$("Sun event", Q(i.event, [{
+		}))) : k`
+                ${Q("Sun event", Z(i.event, [{
 			value: "sunrise",
 			label: "Sunrise"
 		}, {
@@ -2537,7 +2624,7 @@ var sa = class extends z {
 			event: e,
 			offset_s: i.offset_s ?? 0
 		})))}
-                ${$("Offset (s)", Z(i.offset_s ?? 0, (e) => this.setField([...r, "when"], {
+                ${Q("Offset (s)", X(i.offset_s ?? 0, (e) => this.setField([...r, "when"], {
 			type: "sun",
 			event: i.event,
 			offset_s: e ?? 0
@@ -2549,13 +2636,13 @@ var sa = class extends z {
           <div class="field">
             <span class="label">Months ${e.months === void 0 ? "(all year)" : ""}</span>
             <div class="check-grid">
-              ${dn.map((n, r) => {
+              ${tr.map((n, r) => {
 			let i = r + 1;
-			return j`<label class="check compact">
+			return k`<label class="check compact">
                   <input
                     type="checkbox"
                     .checked=${e.months === void 0 || e.months.includes(i)}
-                    @change=${() => this.toggleScheduleValue(t, "months", i, tr)}
+                    @change=${() => this.toggleScheduleValue(t, "months", i, rr)}
                   />
                   <span>${n}</span>
                 </label>`;
@@ -2565,11 +2652,11 @@ var sa = class extends z {
           <div class="field">
             <span class="label">Weekdays ${e.weekdays === void 0 ? "(every day)" : ""}</span>
             <div class="check-grid">
-              ${er.map((n, r) => j`<label class="check compact">
+              ${nr.map((n, r) => k`<label class="check compact">
                   <input
                     type="checkbox"
                     .checked=${e.weekdays === void 0 || e.weekdays.includes(r)}
-                    @change=${() => this.toggleScheduleValue(t, "weekdays", r, nr)}
+                    @change=${() => this.toggleScheduleValue(t, "weekdays", r, ir)}
                   />
                   <span>${n}</span>
                 </label>`)}
@@ -2581,7 +2668,7 @@ var sa = class extends z {
       <div class="subsection">
         <h4>Runtime policy</h4>
         <div class="grid">
-          ${$("Policy", Q(a.type, [
+          ${Q("Policy", Z(a.type, [
 			{
 				value: "fixed",
 				label: "Fixed sequence durations"
@@ -2595,21 +2682,21 @@ var sa = class extends z {
 				label: "Fit sequence into total duration"
 			}
 		], (e) => this.setScheduleRuntimeType(t, e)))}
-          ${a.type === "scale" ? $("Factor", Z(a.factor ?? 1, (e) => this.setField([...r, "runtime"], {
+          ${a.type === "scale" ? Q("Factor", X(a.factor ?? 1, (e) => this.setField([...r, "runtime"], {
 			type: "scale",
 			factor: e ?? 1
-		}), { min: .001 })) : P}
-          ${a.type === "duration" ? $("Total duration (min)", aa(a.duration_s, (e) => this.setField([...r, "runtime"], {
+		}), { min: .001 })) : M}
+          ${a.type === "duration" ? Q("Total duration (min)", eo(a.duration_s, (e) => this.setField([...r, "runtime"], {
 			type: "duration",
 			duration_s: e ?? 0
-		}), { placeholder: "e.g. 20" })) : P}
+		}), { placeholder: "e.g. 20" })) : M}
         </div>
       </div>
     </details>`;
 	}
 	renderHydraulics() {
-		let e = this.config, { nodes: t, edges: n } = e.hydraulics, r = di(e), i = ti.filter((e) => r.nodes.some((t) => t.kind === e));
-		return j`
+		let e = this.config, { nodes: t, edges: n } = e.hydraulics, r = ta(e), i = ri.filter((e) => r.nodes.some((t) => t.kind === e));
+		return k`
       <div class="section-head">
         <div>
           <h2>Hydraulics</h2>
@@ -2625,20 +2712,20 @@ var sa = class extends z {
         </div>
       </div>
 
-      ${r.nodes.length === 0 ? j`<div class="card empty">
+      ${r.nodes.length === 0 ? k`<div class="card empty">
             No hydraulic nodes yet. Add a water source (mains supply, rainwater harvesting or reservoir), and
             optionally a pump or manifold, to model supply limits.
-          </div>` : j`<div class="card">
+          </div>` : k`<div class="card">
             <h3>Network schematic</h3>
             <p class="muted small">
               Flow runs left to right. Solid links are configured connections and labels show their max flow;
               dashed links connect zones and emitters from their supply settings.
             </p>
             <div class="hydraulic-legend">
-              ${i.map((e) => j`<span class="hydraulic-legend-item">
+              ${i.map((e) => k`<span class="hydraulic-legend-item">
                   <span
                     class="hydraulic-legend-icon"
-                    style="background:${G[e]}"
+                    style="background:${W[e]}"
                   >
                     <svg
                       class="hydraulic-icon"
@@ -2647,10 +2734,10 @@ var sa = class extends z {
                       height="13"
                       aria-hidden="true"
                     >
-                      ${si(e)}
+                      ${li(e)}
                     </svg>
                   </span>
-                  ${K[e]}
+                  ${G[e]}
                 </span>`)}
             </div>
             <div class="svg-wrap">${this.renderHydraulicSvg(e)}</div>
@@ -2669,7 +2756,7 @@ var sa = class extends z {
         </div>
         <div class="row">${this.renderCollapseAllButton(this.edgeCollapseKeys())}</div>
       </div>
-      ${n.length === 0 ? j`<div class="card empty">No connections yet. Add nodes and connect them to form a tree.</div>` : n.map((e, t) => this.renderEdge(e, t))}
+      ${n.length === 0 ? k`<div class="card empty">No connections yet. Add nodes and connect them to form a tree.</div>` : n.map((e, t) => this.renderEdge(e, t))}
     `;
 	}
 	renderNode(e, t) {
@@ -2677,8 +2764,8 @@ var sa = class extends z {
 			"hydraulics",
 			"nodes",
 			t
-		], r = `node:${e.id}`, i = lr(e);
-		return j`<details
+		], r = `node:${e.id}`, i = dr(e);
+		return k`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(r)}
       @toggle=${(e) => this.recordToggle(r, e)}
@@ -2688,7 +2775,7 @@ var sa = class extends z {
           <span class="collapse-caret" aria-hidden="true">▸</span>
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
-          <span class="kind-badge" style="background:${G[e.kind] ?? "#607d8b"}">
+          <span class="kind-badge" style="background:${W[e.kind] ?? "#607d8b"}">
             <svg
               class="hydraulic-icon"
               viewBox="0 0 16 16"
@@ -2696,9 +2783,9 @@ var sa = class extends z {
               height="13"
               aria-hidden="true"
             >
-              ${si(e.kind)}
+              ${li(e.kind)}
             </svg>
-            ${K[e.kind] ?? e.kind}
+            ${G[e.kind] ?? e.kind}
           </span>
           <span class="collapsed-summary">${i}</span>
         </div>
@@ -2712,27 +2799,27 @@ var sa = class extends z {
         </button>
       </summary>
       <div class="grid">
-        ${$("Name", X(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Main intake" }))}
-        ${$("Kind", Q(e.kind, ei.map((e) => ({
+        ${Q("Name", Y(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Main intake" }))}
+        ${Q("Kind", Z(e.kind, ni.map((e) => ({
 			value: e,
-			label: K[e]
+			label: G[e]
 		})), (e) => this.setField([...n, "kind"], e)))}
-        ${$("Max flow (L/min)", Z(e.max_flow_lpm, (e) => this.setField([...n, "max_flow_lpm"], e), {
+        ${Q("Max flow (L/min)", X(e.max_flow_lpm, (e) => this.setField([...n, "max_flow_lpm"], e), {
 			min: 0,
 			placeholder: "Unknown"
 		}))}
-        ${$("Supply pressure (bar)", Z(e.pressure_bar, (e) => this.setField([...n, "pressure_bar"], e), {
+        ${Q("Supply pressure (bar)", X(e.pressure_bar, (e) => this.setField([...n, "pressure_bar"], e), {
 			min: 0,
 			placeholder: "Optional"
 		}))}
-        ${e.kind === "pump" ? $("Max pressure (bar)", Z(e.max_pressure_bar, (e) => this.setField([...n, "max_pressure_bar"], e), {
+        ${e.kind === "pump" ? Q("Max pressure (bar)", X(e.max_pressure_bar, (e) => this.setField([...n, "max_pressure_bar"], e), {
 			min: 0,
 			placeholder: "Optional"
-		})) : P}
-        ${dr.has(e.kind) ? $("Volume (L)", Z(e.volume_l, (e) => this.setField([...n, "volume_l"], e), {
+		})) : M}
+        ${ti.has(e.kind) ? Q("Volume (L)", X(e.volume_l, (e) => this.setField([...n, "volume_l"], e), {
 			min: 0,
 			placeholder: "Optional"
-		})) : P}
+		})) : M}
       </div>
     </details>`;
 	}
@@ -2743,9 +2830,9 @@ var sa = class extends z {
 			t
 		], i = n.hydraulics.nodes.map((e) => ({
 			value: e.id,
-			label: `${e.name || e.id} (${K[e.kind] ?? e.kind})`
-		})), a = (e) => n.hydraulics.nodes.find((t) => t.id === e)?.name || e, o = `edge:${e.from}:${e.to}:${t}`, s = ur(e);
-		return j`<details
+			label: `${e.name || e.id} (${G[e.kind] ?? e.kind})`
+		})), a = (e) => n.hydraulics.nodes.find((t) => t.id === e)?.name || e, o = `edge:${e.from}:${e.to}:${t}`, s = ei(e);
+		return k`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(o)}
       @toggle=${(e) => this.recordToggle(o, e)}
@@ -2766,17 +2853,17 @@ var sa = class extends z {
         </button>
       </summary>
       <div class="grid">
-        ${$("From", Q(e.from, i, (e) => this.setField([...r, "from"], e)))}
-        ${$("To", Q(e.to, i, (e) => this.setField([...r, "to"], e)))}
-        ${$("Max flow (L/min)", Z(e.max_flow_lpm, (e) => this.setField([...r, "max_flow_lpm"], e), {
+        ${Q("From", Z(e.from, i, (e) => this.setField([...r, "from"], e)))}
+        ${Q("To", Z(e.to, i, (e) => this.setField([...r, "to"], e)))}
+        ${Q("Max flow (L/min)", X(e.max_flow_lpm, (e) => this.setField([...r, "max_flow_lpm"], e), {
 			min: 0,
 			placeholder: "Unknown"
 		}))}
-        ${$("Length (m)", Z(e.length_m, (e) => this.setField([...r, "length_m"], e), {
+        ${Q("Length (m)", X(e.length_m, (e) => this.setField([...r, "length_m"], e), {
 			min: 0,
 			placeholder: "Optional"
 		}))}
-        ${$("Diameter (mm)", Z(e.diameter_mm, (e) => this.setField([...r, "diameter_mm"], e), {
+        ${Q("Diameter (mm)", X(e.diameter_mm, (e) => this.setField([...r, "diameter_mm"], e), {
 			min: 0,
 			placeholder: "Optional"
 		}))}
@@ -2784,8 +2871,8 @@ var sa = class extends z {
     </details>`;
 	}
 	renderHydraulicSvg(e) {
-		let t = di(e);
-		if (t.nodes.length === 0) return j``;
+		let t = ta(e);
+		if (t.nodes.length === 0) return k``;
 		let { width: n, height: r, boxes: i } = function(e, t) {
 			let n = new Map(e.map((e) => [e.id, e])), r = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Map(), a = /* @__PURE__ */ new Set();
 			for (let t of e) r.set(t.id, []), i.set(t.id, []);
@@ -2803,9 +2890,9 @@ var sa = class extends z {
 			for (let t of e) s.has(t.id) || (s.set(t.id, 0), o.push(t.id));
 			let u = Math.max(0, ...s.values()), d = Array.from({ length: u + 1 }, () => []);
 			for (let t of e) d[s.get(t.id) ?? 0].push(t.id);
-			let f = d.map((e) => Math.max(0, ...e.map((e) => n.get(e).width))), p = [], m = ai;
-			for (let e = 0; e <= u; e += 1) p.push(m), m += f[e] + ii;
-			let h = m - ii + ai, g = e.filter((e) => (r.get(e.id) ?? []).length === 0).map((e) => e.id), ee = new Map(g.map((e, t) => [e, t])), _ = /* @__PURE__ */ new Map();
+			let f = d.map((e) => Math.max(0, ...e.map((e) => n.get(e).width))), p = [], m = si;
+			for (let e = 0; e <= u; e += 1) p.push(m), m += f[e] + oi;
+			let h = m - oi + si, g = e.filter((e) => (r.get(e.id) ?? []).length === 0).map((e) => e.id), ee = new Map(g.map((e, t) => [e, t])), _ = /* @__PURE__ */ new Map();
 			for (let e = u; e >= 0; --e) {
 				let t = d[e].map((e, t) => {
 					let n = r.get(e) ?? [], i;
@@ -2842,13 +2929,13 @@ var sa = class extends z {
 			}
 			let v = Math.min(0, ..._.values());
 			if (v < 0) for (let [e, t] of _) _.set(e, t - v);
-			let y = Math.max(0, ..._.values()) + q + 52, b = /* @__PURE__ */ new Map();
+			let y = Math.max(0, ..._.values()) + K + 52, b = /* @__PURE__ */ new Map();
 			for (let t of e) {
 				let e = s.get(t.id) ?? 0;
 				b.set(t.id, {
 					node: t,
 					x: p[e] + (f[e] - t.width) / 2,
-					y: (_.get(t.id) ?? 0) + ai,
+					y: (_.get(t.id) ?? 0) + si,
 					width: t.width,
 					title: t.title,
 					subtitle: t.subtitle
@@ -2860,12 +2947,12 @@ var sa = class extends z {
 				boxes: b
 			};
 		}(t.nodes, t.edges);
-		return j`<svg viewBox="0 0 ${n} ${r}" class="hydraulic-svg">
+		return k`<svg viewBox="0 0 ${n} ${r}" class="hydraulic-svg">
       ${t.edges.map((e) => {
 			let t = i.get(e.from), n = i.get(e.to);
-			if (!t || !n) return P;
-			let r = t.x + t.width, a = t.y + q / 2, o = n.x, s = n.y + q / 2, c = Math.max(22, (o - r) * .55), l = (r + o - 2) / 2, u = (a + s) / 2, d = e.derived ? "#8a9aa3" : "#78909c", f = t.title, p = n.title;
-			return M`<g class="hydraulic-edge">
+			if (!t || !n) return M;
+			let r = t.x + t.width, a = t.y + K / 2, o = n.x, s = n.y + K / 2, c = Math.max(22, (o - r) * .55), l = (r + o - 2) / 2, u = (a + s) / 2, d = e.derived ? "#8a9aa3" : "#78909c", f = t.title, p = n.title;
+			return A`<g class="hydraulic-edge">
           <path
             d="M ${r} ${a} C ${r + c} ${a} ${o - c} ${s} ${o - 2} ${s}"
             fill="none"
@@ -2877,47 +2964,47 @@ var sa = class extends z {
             points="${o - 10},${s - 5} ${o - 2},${s} ${o - 10},${s + 5}"
             fill=${d}
           />
-          ${e.label ? M`<text x=${l} y=${u - 7} text-anchor="middle" class="svg-edge-label">
+          ${e.label ? A`<text x=${l} y=${u - 7} text-anchor="middle" class="svg-edge-label">
                 ${e.label}
-              </text>` : P}
+              </text>` : M}
           <title>${f} → ${p} · ${e.summary}</title>
         </g>`;
 		})}
       ${t.nodes.map((e) => {
 			let t = i.get(e.id);
-			if (!t) return P;
-			let n = t.y + q / 2, r = t.width - J - oi, a = ea(t.title, r, 6.9), o = ea(t.subtitle, r, 5.7);
-			return M`<g class="hydraulic-node">
+			if (!t) return M;
+			let n = t.y + K / 2, r = t.width - q - ci, a = na(t.title, r, 6.9), o = na(t.subtitle, r, 5.7);
+			return A`<g class="hydraulic-node">
           <g transform="translate(${t.x} ${t.y})">
             ${function(e, t, n, r) {
-				return e === "rainwater" ? M`<rect width=${t} height=${n} rx=${n / 2} fill=${r} />` : e === "reservoir" ? M`<path d="M 12 0 H ${t - 12} C ${t - 2} 0 ${t} ${n * .28} ${t} ${n / 2} C ${t} ${n * .72} ${t - 2} ${n} ${t - 12} ${n} H 12 C 2 ${n} 0 ${n * .72} 0 ${n / 2} C 0 ${n * .28} 2 0 12 0 Z" fill=${r} />` : e === "pump" ? M`<path d="M ${13} 0 H ${t - 13} L ${t} ${13} V ${n - 13} L ${t - 13} ${n} H ${13} L 0 ${n - 13} V ${13} Z" fill=${r} />` : e === "manifold" ? M`<path d="M ${15} 0 H ${t - 15} L ${t} ${n / 2} L ${t - 15} ${n} H ${15} L 0 ${n / 2} Z" fill=${r} />` : e === "zone" ? M`<path d="M 14 0 H ${t - 14} L ${t} 14 V ${n} L 14 ${n} L 0 ${n - 14} V 0 Z" fill=${r} />` : e === "emitter" ? M`<rect width=${t} height=${n} rx="10" fill=${r} />` : M`<path d="M 12 0 H ${t - 14} L ${t} ${n / 2} L ${t - 14} ${n} H 12 Q 0 ${n} 0 ${n - 12} V 12 Q 0 0 12 0 Z" fill=${r} />`;
-			}(e.kind, t.width, q, e.color)}
+				return e === "rainwater" ? A`<rect width=${t} height=${n} rx=${n / 2} fill=${r} />` : e === "reservoir" ? A`<path d="M 12 0 H ${t - 12} C ${t - 2} 0 ${t} ${n * .28} ${t} ${n / 2} C ${t} ${n * .72} ${t - 2} ${n} ${t - 12} ${n} H 12 C 2 ${n} 0 ${n * .72} 0 ${n / 2} C 0 ${n * .28} 2 0 12 0 Z" fill=${r} />` : e === "pump" ? A`<path d="M ${13} 0 H ${t - 13} L ${t} ${13} V ${n - 13} L ${t - 13} ${n} H ${13} L 0 ${n - 13} V ${13} Z" fill=${r} />` : e === "manifold" ? A`<path d="M ${15} 0 H ${t - 15} L ${t} ${n / 2} L ${t - 15} ${n} H ${15} L 0 ${n / 2} Z" fill=${r} />` : e === "zone" ? A`<path d="M 14 0 H ${t - 14} L ${t} 14 V ${n} L 14 ${n} L 0 ${n - 14} V 0 Z" fill=${r} />` : e === "emitter" ? A`<rect width=${t} height=${n} rx="10" fill=${r} />` : A`<path d="M 12 0 H ${t - 14} L ${t} ${n / 2} L ${t - 14} ${n} H 12 Q 0 ${n} 0 ${n - 12} V 12 Q 0 0 12 0 Z" fill=${r} />`;
+			}(e.kind, t.width, K, e.color)}
           </g>
           <circle cx=${t.x + 24} cy=${n} r="12" fill="rgba(255, 255, 255, 0.18)" />
           <g
             class="hydraulic-icon hydraulic-node-icon"
             transform="translate(${t.x + 16} ${t.y + 19})"
           >
-            ${si(e.kind)}
+            ${li(e.kind)}
           </g>
-          <text x=${t.x + J} y=${n - 2} class="svg-node-title">
+          <text x=${t.x + q} y=${n - 2} class="svg-node-title">
             ${a}
           </text>
-          <text x=${t.x + J} y=${n + 12} class="svg-node-sub">
+          <text x=${t.x + q} y=${n + 12} class="svg-node-sub">
             ${o}
           </text>
-          <title>${e.title} · ${K[e.kind]} · ${e.summary}</title>
+          <title>${e.title} · ${G[e.kind]} · ${e.summary}</title>
         </g>`;
 		})}
     </svg>`;
 	}
 	renderPreview() {
 		let e = this.config;
-		if (e.sequences.length === 0) return j`<div class="card empty">
+		if (e.sequences.length === 0) return k`<div class="card empty">
         Create at least one sequence first, then preview its timeline and diagnostics here.
       </div>`;
 		let t = e.sequences.some((e) => e.id === this.previewSeq) ? this.previewSeq : e.sequences[0].id;
-		return j`
+		return k`
       <div class="section-head">
         <div>
           <h2>Timeline preview</h2>
@@ -2929,13 +3016,13 @@ var sa = class extends z {
       </div>
       <div class="card">
         <div class="grid">
-          ${$("Sequence", Q(t, e.sequences.map((e) => ({
+          ${Q("Sequence", Z(t, e.sequences.map((e) => ({
 			value: e.id,
 			label: `${e.name || e.id} (${e.id})`
 		})), (e) => {
 			this.previewSeq = e, this.plan = null, this.previewError = null;
 		}))}
-          ${$("Runtime mode", Q(this.previewMode, [{
+          ${Q("Runtime mode", Z(this.previewMode, [{
 			value: "scale",
 			label: "Scale durations by factor"
 		}, {
@@ -2944,9 +3031,9 @@ var sa = class extends z {
 		}], (e) => {
 			this.previewMode = e === "duration" ? "duration" : "scale", this.plan = null, this.previewError = null;
 		}))}
-          ${this.previewMode === "scale" ? $("Scale factor", Z(this.previewScale, (e) => {
+          ${this.previewMode === "scale" ? Q("Scale factor", X(this.previewScale, (e) => {
 			this.previewScale = e ?? 1, this.plan = null, this.previewError = null;
-		}, { min: .001 })) : $("Total duration (min)", Z(this.previewDurationMin, (e) => {
+		}, { min: .001 })) : Q("Total duration (min)", X(this.previewDurationMin, (e) => {
 			this.previewDurationMin = e ?? 10, this.plan = null, this.previewError = null;
 		}, { min: 0 }))}
           <div class="field align-end">
@@ -2965,8 +3052,8 @@ var sa = class extends z {
           errors block the run.
         </p>
       </div>
-      ${this.previewError ? j`<div class="banner error"><strong>Preview failed:</strong> ${this.previewError}</div>` : P}
-      ${this.plan ? this.renderPlan(this.plan) : j`<div class="card empty">Choose a sequence and runtime mode, then compute the timeline.</div>`}
+      ${this.previewError ? k`<div class="banner error"><strong>Preview failed:</strong> ${this.previewError}</div>` : M}
+      ${this.plan ? this.renderPlan(this.plan) : k`<div class="card empty">Choose a sequence and runtime mode, then compute the timeline.</div>`}
     `;
 	}
 	renderPlan(e) {
@@ -2982,15 +3069,15 @@ var sa = class extends z {
 			.75,
 			1
 		], a = this.config;
-		return j`
+		return k`
       <div class="stat-grid">
         <div class="stat">
           <span class="muted small">Total duration</span>
-          <strong>${H(e.total_duration_s)}</strong>
+          <strong>${V(e.total_duration_s)}</strong>
         </div>
         <div class="stat">
           <span class="muted small">Scale factor</span>
-          <strong>×${U(e.scale, 3)}</strong>
+          <strong>×${H(e.scale, 3)}</strong>
         </div>
         <div class="stat">
           <span class="muted small">Activations</span>
@@ -3008,19 +3095,19 @@ var sa = class extends z {
         </div>
       </div>
 
-      ${e.analysis.errors.length > 0 ? j`<div class="banner error">
+      ${e.analysis.errors.length > 0 ? k`<div class="banner error">
             <strong>Errors — this sequence cannot run as planned</strong>
             <ul>
-              ${e.analysis.errors.map((e) => j`<li>${e}</li>`)}
+              ${e.analysis.errors.map((e) => k`<li>${e}</li>`)}
             </ul>
-          </div>` : P}
-      ${e.analysis.warnings.length + e.config_warnings.length > 0 ? j`<div class="banner warn">
+          </div>` : M}
+      ${e.analysis.warnings.length + e.config_warnings.length > 0 ? k`<div class="banner warn">
             <strong>Warnings</strong>
             <ul>
-              ${e.analysis.warnings.map((e) => j`<li>${e}</li>`)}
-              ${e.config_warnings.map((e) => j`<li>${e}</li>`)}
+              ${e.analysis.warnings.map((e) => k`<li>${e}</li>`)}
+              ${e.config_warnings.map((e) => k`<li>${e}</li>`)}
             </ul>
-          </div>` : j`<div class="banner ok">No errors or warnings for this plan.</div>`}
+          </div>` : k`<div class="banner ok">No errors or warnings for this plan.</div>`}
 
       <div class="card">
         <h3>Timeline</h3>
@@ -3028,20 +3115,20 @@ var sa = class extends z {
           <div class="gantt-row gantt-axis-row">
             <div class="gantt-label muted small">Zone</div>
             <div class="gantt-track axis">
-              ${i.map((t) => j`<span class="tick" style="left:${t * 100}%">
-                    ${H(e.total_duration_s * t)}
+              ${i.map((t) => k`<span class="tick" style="left:${t * 100}%">
+                    ${V(e.total_duration_s * t)}
                   </span>`)}
             </div>
           </div>
-          ${r.map(([n, r]) => j`<div class="gantt-row">
+          ${r.map(([n, r]) => k`<div class="gantt-row">
               <div class="gantt-label">${r.name}</div>
               <div class="gantt-track">
                 ${r.leaves.map((n) => {
-			let i = n.start_s / t * 100, a = Math.max(n.duration_s / t * 100, .8), o = n.duration_s >= e.total_duration_s * .12 ? H(n.duration_s) : "";
-			return j`<div
+			let i = n.start_s / t * 100, a = Math.max(n.duration_s / t * 100, .8), o = n.duration_s >= e.total_duration_s * .12 ? V(n.duration_s) : "";
+			return k`<div
                     class="gantt-bar"
                     style="left:${i}%;width:${a}%"
-                    title="${r.name}: ${H(n.start_s)} → ${H(n.end_s)} (${H(n.duration_s)})"
+                    title="${r.name}: ${V(n.start_s)} → ${V(n.end_s)} (${V(n.duration_s)})"
                   >
                     ${o}
                   </div>`;
@@ -3065,12 +3152,12 @@ var sa = class extends z {
               </tr>
             </thead>
             <tbody>
-              ${Object.entries(e.zone_metrics).map(([t, n]) => j`<tr>
+              ${Object.entries(e.zone_metrics).map(([t, n]) => k`<tr>
                 <td>${((e) => a.zones.find((t) => t.id === e)?.name || e)(t)}</td>
-                <td>${H(e.zone_totals[t] ?? 0)}</td>
-                <td>${U(n.flow_lpm, 2)}</td>
-                <td>${U(n.area_m2, 1)}</td>
-                <td>${U(n.precip_mm_h, 2)}</td>
+                <td>${V(e.zone_totals[t] ?? 0)}</td>
+                <td>${H(n.flow_lpm, 2)}</td>
+                <td>${H(n.area_m2, 1)}</td>
+                <td>${H(n.precip_mm_h, 2)}</td>
               </tr>`)}
             </tbody>
           </table>
@@ -3079,7 +3166,7 @@ var sa = class extends z {
     `;
 	}
 };
-ln = sa, ln.properties = {
+dn = $, dn.properties = {
 	hass: { attribute: !1 },
 	config: { state: !0 },
 	loading: { state: !0 },
@@ -3097,7 +3184,7 @@ ln = sa, ln.properties = {
 	previewDurationMin: { state: !0 },
 	previewLoading: { state: !0 },
 	previewError: { state: !0 }
-}, ln.styles = e`
+}, dn.styles = e`
     :host {
       display: block;
       min-height: 100vh;
@@ -3926,5 +4013,5 @@ ln = sa, ln.properties = {
         grid-template-columns: minmax(0, 1fr);
       }
     }
-  `, customElements.get("irrigate-configurator") || customElements.define("irrigate-configurator", sa);
-export { sa as IrrigateConfigurator };
+  `, customElements.get("irrigate-configurator") || customElements.define("irrigate-configurator", $);
+export { $ as IrrigateConfigurator };
