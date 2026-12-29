@@ -1,12 +1,12 @@
 // node_modules/@lit/reactive-element/css-tag.js
-var o = globalThis, m = o.ShadowRoot && (o.ShadyCSS === void 0 || o.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, h = Symbol(), _ = /* @__PURE__ */ new WeakMap(), i = class {
+var o = globalThis, h = o.ShadowRoot && (o.ShadyCSS === void 0 || o.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, g = Symbol(), _ = /* @__PURE__ */ new WeakMap(), i = class {
 	constructor(e, t, n) {
-		if (this._$cssResult$ = !0, n !== h) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
+		if (this._$cssResult$ = !0, n !== g) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
 		this.cssText = e, this.t = t;
 	}
 	get styleSheet() {
 		let e = this.o, t = this.t;
-		if (m && e === void 0) {
+		if (h && e === void 0) {
 			let n = t !== void 0 && t.length === 1;
 			n && (e = _.get(t)), e === void 0 && ((this.o = e = new CSSStyleSheet()).replaceSync(this.cssText), n && _.set(t, e));
 		}
@@ -15,27 +15,27 @@ var o = globalThis, m = o.ShadowRoot && (o.ShadyCSS === void 0 || o.ShadyCSS.nat
 	toString() {
 		return this.cssText;
 	}
-}, a = (e) => new i(typeof e == "string" ? e : e + "", void 0, h), e = (e, ...t) => new i(e.length === 1 ? e[0] : t.reduce((t, n, r) => t + ((e) => {
+}, a = (e) => new i(typeof e == "string" ? e : e + "", void 0, g), e = (e, ...t) => new i(e.length === 1 ? e[0] : t.reduce((t, n, r) => t + ((e) => {
 	if (!0 === e._$cssResult$) return e.cssText;
 	if (typeof e == "number") return e;
 	throw Error("Value passed to 'css' function must be a 'css' function result: " + e + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
-})(n) + e[r + 1], e[0]), e, h), s = (e, t) => {
-	if (m) e.adoptedStyleSheets = t.map((e) => e instanceof CSSStyleSheet ? e : e.styleSheet);
+})(n) + e[r + 1], e[0]), e, g), s = (e, t) => {
+	if (h) e.adoptedStyleSheets = t.map((e) => e instanceof CSSStyleSheet ? e : e.styleSheet);
 	else for (let n of t) {
 		let t = document.createElement("style"), r = o.litNonce;
 		r !== void 0 && t.setAttribute("nonce", r), t.textContent = n.cssText, e.appendChild(t);
 	}
-}, c = m ? (e) => e : (e) => e instanceof CSSStyleSheet ? ((e) => {
+}, c = h ? (e) => e : (e) => e instanceof CSSStyleSheet ? ((e) => {
 	let t = "";
 	for (let n of e.cssRules) t += n.cssText;
 	return a(t);
 })(e) : e, 
 // node_modules/@lit/reactive-element/reactive-element.js
-{ is: l, defineProperty: u, getOwnPropertyDescriptor: d, getOwnPropertyNames: f, getOwnPropertySymbols: p, getPrototypeOf: ee } = Object, t = globalThis, n = t.trustedTypes, g = n ? n.emptyScript : "", r = t.reactiveElementPolyfillSupport, v = (e, t) => e, y = {
+{ is: l, defineProperty: u, getOwnPropertyDescriptor: d, getOwnPropertyNames: f, getOwnPropertySymbols: p, getPrototypeOf: m } = Object, t = globalThis, n = t.trustedTypes, ee = n ? n.emptyScript : "", r = t.reactiveElementPolyfillSupport, v = (e, t) => e, y = {
 	toAttribute(e, t) {
 		switch (t) {
 			case Boolean:
-				e = e ? g : null;
+				e = e ? ee : null;
 				break;
 			case Object:
 			case Array: e = e == null ? e : JSON.stringify(e);
@@ -106,7 +106,7 @@ var x = class extends HTMLElement {
 	}
 	static _$Ei() {
 		if (this.hasOwnProperty(v("elementProperties"))) return;
-		let e = ee(this);
+		let e = m(this);
 		e.finalize(), e.l !== void 0 && (this.l = [...e.l]), this.elementProperties = new Map(e.elementProperties);
 	}
 	static finalize() {
@@ -255,15 +255,15 @@ var x = class extends HTMLElement {
 };
 x.elementStyles = [], x.shadowRootOptions = { mode: "open" }, x[v("elementProperties")] = /* @__PURE__ */ new Map(), x[v("finalized")] = /* @__PURE__ */ new Map(), r?.({ ReactiveElement: x }), (t.reactiveElementVersions ??= []).push("2.1.2");
 // node_modules/lit-html/lit-html.js
-var S = globalThis, ne = (e) => e, C = S.trustedTypes, re = C ? C.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, ie = "$lit$", w = `lit$${Math.random().toFixed(9).slice(2)}$`, ae = "?" + w, oe = `<${ae}>`, T = document, E = () => T.createComment(""), D = (e) => e === null || typeof e != "object" && typeof e != "function", se = Array.isArray, O = "[ 	\n\f\r]", k = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ce = /-->/g, le = />/g, A = RegExp(`>|${O}(?:([^\\s"'>=/]+)(${O}*=${O}*(?:[^ 	
+var ne = globalThis, re = (e) => e, S = ne.trustedTypes, ie = S ? S.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, ae = "$lit$", C = `lit$${Math.random().toFixed(9).slice(2)}$`, oe = "?" + C, se = `<${oe}>`, w = document, T = () => w.createComment(""), E = (e) => e === null || typeof e != "object" && typeof e != "function", D = Array.isArray, O = "[ 	\n\f\r]", k = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ce = /-->/g, le = />/g, A = RegExp(`>|${O}(?:([^\\s"'>=/]+)(${O}*=${O}*(?:[^ 	
 \f\r"'\`<>=]|("|')|))|$)`, "g"), ue = /'/g, de = /"/g, et = /^(?:script|style|textarea|title)$/i, tt = (e) => (t, ...n) => ({
 	_$litType$: e,
 	strings: t,
 	values: n
-}), j = tt(1), M = tt(2), N = Symbol.for("lit-noChange"), P = Symbol.for("lit-nothing"), nt = /* @__PURE__ */ new WeakMap(), F = T.createTreeWalker(T, 129);
+}), j = tt(1), M = tt(2), N = Symbol.for("lit-noChange"), P = Symbol.for("lit-nothing"), nt = /* @__PURE__ */ new WeakMap(), F = w.createTreeWalker(w, 129);
 function rt(e, t) {
-	if (!se(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
-	return re === void 0 ? t : re.createHTML(t);
+	if (!D(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
+	return ie === void 0 ? t : ie.createHTML(t);
 }
 var it = (e, t) => {
 	let n = e.length - 1, r = [], i, a = t === 2 ? "<svg>" : t === 3 ? "<math>" : "", o = k;
@@ -271,7 +271,7 @@ var it = (e, t) => {
 		let n = e[t], s, c, l = -1, u = 0;
 		for (; u < n.length && (o.lastIndex = u, (c = o.exec(n)) !== null);) u = o.lastIndex, o === k ? c[1] === "!--" ? o = ce : c[1] === void 0 ? c[2] === void 0 ? c[3] !== void 0 && (o = A) : (et.test(c[2]) && (i = RegExp("</" + c[2], "g")), o = A) : o = le : o === A ? c[0] === ">" ? (o = i ?? k, l = -1) : c[1] === void 0 ? l = -2 : (l = o.lastIndex - c[2].length, s = c[1], o = c[3] === void 0 ? A : c[3] === "\"" ? de : ue) : o === de || o === ue ? o = A : o === ce || o === le ? o = k : (o = A, i = void 0);
 		let d = o === A && e[t + 1].startsWith("/>") ? " " : "";
-		a += o === k ? n + oe : l >= 0 ? (r.push(s), n.slice(0, l) + ie + n.slice(l) + w + d) : n + w + (l === -2 ? t : d);
+		a += o === k ? n + se : l >= 0 ? (r.push(s), n.slice(0, l) + ae + n.slice(l) + C + d) : n + C + (l === -2 ? t : d);
 	}
 	return [rt(e, a + (e[n] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), r];
 }, at = class e {
@@ -285,8 +285,8 @@ var it = (e, t) => {
 		}
 		for (; (i = F.nextNode()) !== null && c.length < s;) {
 			if (i.nodeType === 1) {
-				if (i.hasAttributes()) for (let e of i.getAttributeNames()) if (e.endsWith(ie)) {
-					let t = u[o++], n = i.getAttribute(e).split(w), r = /([.?@])?(.*)/.exec(t);
+				if (i.hasAttributes()) for (let e of i.getAttributeNames()) if (e.endsWith(ae)) {
+					let t = u[o++], n = i.getAttribute(e).split(C), r = /([.?@])?(.*)/.exec(t);
 					c.push({
 						type: 1,
 						index: a,
@@ -294,45 +294,45 @@ var it = (e, t) => {
 						strings: n,
 						ctor: r[1] === "." ? ct : r[1] === "?" ? lt : r[1] === "@" ? ut : L
 					}), i.removeAttribute(e);
-				} else e.startsWith(w) && (c.push({
+				} else e.startsWith(C) && (c.push({
 					type: 6,
 					index: a
 				}), i.removeAttribute(e));
 				if (et.test(i.tagName)) {
-					let e = i.textContent.split(w), t = e.length - 1;
+					let e = i.textContent.split(C), t = e.length - 1;
 					if (t > 0) {
-						i.textContent = C ? C.emptyScript : "";
-						for (let n = 0; n < t; n++) i.append(e[n], E()), F.nextNode(), c.push({
+						i.textContent = S ? S.emptyScript : "";
+						for (let n = 0; n < t; n++) i.append(e[n], T()), F.nextNode(), c.push({
 							type: 2,
 							index: ++a
 						});
-						i.append(e[t], E());
+						i.append(e[t], T());
 					}
 				}
 			} else if (i.nodeType === 8) {
-				if (i.data === ae) c.push({
+				if (i.data === oe) c.push({
 					type: 2,
 					index: a
 				});
 				else {
 					let e = -1;
-					for (; (e = i.data.indexOf(w, e + 1)) !== -1;) c.push({
+					for (; (e = i.data.indexOf(C, e + 1)) !== -1;) c.push({
 						type: 7,
 						index: a
-					}), e += w.length - 1;
+					}), e += C.length - 1;
 				}
 			}
 			a++;
 		}
 	}
 	static createElement(e, t) {
-		let n = T.createElement("template");
+		let n = w.createElement("template");
 		return n.innerHTML = e, n;
 	}
 };
 function I(e, t, n = e, r) {
 	if (t === N) return t;
-	let i = r === void 0 ? n._$Cl : n._$Co?.[r], a = D(t) ? void 0 : t._$litDirective$;
+	let i = r === void 0 ? n._$Cl : n._$Co?.[r], a = E(t) ? void 0 : t._$litDirective$;
 	return i?.constructor !== a && (i?._$AO?.(!1), a === void 0 ? i = void 0 : (i = new a(e))._$AT(e, n, r), r === void 0 ? n._$Cl = i : (n._$Co ??= [])[r] = i), i !== void 0 && (t = I(e, i._$AS(e, t.values), i, r)), t;
 }
 var ot = class {
@@ -346,7 +346,7 @@ var ot = class {
 		return this._$AM._$AU;
 	}
 	u(e) {
-		let { el: { content: t }, parts: n } = this._$AD, r = (e?.creationScope ?? T).importNode(t, !0);
+		let { el: { content: t }, parts: n } = this._$AD, r = (e?.creationScope ?? w).importNode(t, !0);
 		F.currentNode = r;
 		let i = F.nextNode(), a = 0, o = 0, s = n[0];
 		for (; s !== void 0;) {
@@ -356,7 +356,7 @@ var ot = class {
 			}
 			a !== s?.index && (i = F.nextNode(), a++);
 		}
-		return F.currentNode = T, r;
+		return F.currentNode = w, r;
 	}
 	p(e) {
 		let t = 0;
@@ -380,7 +380,7 @@ var ot = class {
 		return this._$AB;
 	}
 	_$AI(e, t = this) {
-		e = I(this, e, t), D(e) ? e === P || e == null || e === "" ? (this._$AH !== P && this._$AR(), this._$AH = P) : e !== this._$AH && e !== N && this._(e) : e._$litType$ === void 0 ? e.nodeType === void 0 ? ((e) => se(e) || typeof e?.[Symbol.iterator] == "function")(e) ? this.k(e) : this._(e) : this.T(e) : this.$(e);
+		e = I(this, e, t), E(e) ? e === P || e == null || e === "" ? (this._$AH !== P && this._$AR(), this._$AH = P) : e !== this._$AH && e !== N && this._(e) : e._$litType$ === void 0 ? e.nodeType === void 0 ? ((e) => D(e) || typeof e?.[Symbol.iterator] == "function")(e) ? this.k(e) : this._(e) : this.T(e) : this.$(e);
 	}
 	O(e) {
 		return this._$AA.parentNode.insertBefore(e, this._$AB);
@@ -389,7 +389,7 @@ var ot = class {
 		this._$AH !== e && (this._$AR(), this._$AH = this.O(e));
 	}
 	_(e) {
-		this._$AH !== P && D(this._$AH) ? this._$AA.nextSibling.data = e : this.T(T.createTextNode(e)), this._$AH = e;
+		this._$AH !== P && E(this._$AH) ? this._$AA.nextSibling.data = e : this.T(w.createTextNode(e)), this._$AH = e;
 	}
 	$(e) {
 		let { values: t, _$litType$: n } = e, r = typeof n == "number" ? this._$AC(e) : (n.el === void 0 && (n.el = at.createElement(rt(n.h, n.h[0]), this.options)), n);
@@ -404,15 +404,15 @@ var ot = class {
 		return t === void 0 && nt.set(e.strings, t = new at(e)), t;
 	}
 	k(t) {
-		se(this._$AH) || (this._$AH = [], this._$AR());
+		D(this._$AH) || (this._$AH = [], this._$AR());
 		let n = this._$AH, r, i = 0;
-		for (let a of t) i === n.length ? n.push(r = new e(this.O(E()), this.O(E()), this, this.options)) : r = n[i], r._$AI(a), i++;
+		for (let a of t) i === n.length ? n.push(r = new e(this.O(T()), this.O(T()), this, this.options)) : r = n[i], r._$AI(a), i++;
 		i < n.length && (this._$AR(r && r._$AB.nextSibling, i), n.length = i);
 	}
 	_$AR(e = this._$AA.nextSibling, t) {
 		for (this._$AP?.(!1, !0, t); e !== this._$AB;) {
-			let t = ne(e).nextSibling;
-			ne(e).remove(), e = t;
+			let t = re(e).nextSibling;
+			re(e).remove(), e = t;
 		}
 	}
 	setConnected(e) {
@@ -430,10 +430,10 @@ var ot = class {
 	}
 	_$AI(e, t = this, n, r) {
 		let i = this.strings, a = !1;
-		if (i === void 0) e = I(this, e, t, 0), (a = !D(e) || e !== this._$AH && e !== N) && (this._$AH = e);
+		if (i === void 0) e = I(this, e, t, 0), (a = !E(e) || e !== this._$AH && e !== N) && (this._$AH = e);
 		else {
 			let r = e, o, s;
-			for (e = i[0], o = 0; o < i.length - 1; o++) (s = I(this, r[n + o], t, o)) === N && (s = this._$AH[o]), a ||= !D(s) || s !== this._$AH[o], s === P ? e = P : e !== P && (e += (s ?? "") + i[o + 1]), this._$AH[o] = s;
+			for (e = i[0], o = 0; o < i.length - 1; o++) (s = I(this, r[n + o], t, o)) === N && (s = this._$AH[o]), a ||= !E(s) || s !== this._$AH[o], s === P ? e = P : e !== P && (e += (s ?? "") + i[o + 1]), this._$AH[o] = s;
 		}
 		a && !r && this.j(e);
 	}
@@ -477,17 +477,17 @@ var ot = class {
 		I(this, e);
 	}
 };
-(0, S.litHtmlPolyfillSupport)?.(at, st), (S.litHtmlVersions ??= []).push("3.3.3");
+(0, ne.litHtmlPolyfillSupport)?.(at, st), (ne.litHtmlVersions ??= []).push("3.3.3");
 var en = (e, t, n) => {
 	let r = n?.renderBefore ?? t, i = r._$litPart$;
 	if (i === void 0) {
 		let e = n?.renderBefore ?? null;
-		r._$litPart$ = i = new st(t.insertBefore(E(), e), e, void 0, n ?? {});
+		r._$litPart$ = i = new st(t.insertBefore(T(), e), e, void 0, n ?? {});
 	}
 	return i._$AI(e), i;
 }, 
 // node_modules/lit-element/lit-element.js
-tn = globalThis, R = class extends x {
+R = globalThis, z = class extends x {
 	constructor() {
 		super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
 	}
@@ -509,8 +509,8 @@ tn = globalThis, R = class extends x {
 		return N;
 	}
 };
-R._$litElement$ = !0, R.finalized = !0, tn.litElementHydrateSupport?.({ LitElement: R }), (0, tn.litElementPolyfillSupport)?.({ LitElement: R }), (tn.litElementVersions ??= []).push("4.2.2");
-function z(e, t) {
+z._$litElement$ = !0, z.finalized = !0, R.litElementHydrateSupport?.({ LitElement: z }), (0, R.litElementPolyfillSupport)?.({ LitElement: z }), (R.litElementVersions ??= []).push("4.2.2");
+function B(e, t) {
 	let n = new Set(t);
 	for (let t = 1; t < 1e5; t += 1) {
 		let r = `${e}_${t}`;
@@ -518,7 +518,7 @@ function z(e, t) {
 	}
 	return `${e}_${Date.now()}`;
 }
-function nn(e, t) {
+function tn(e, t) {
 	let n = e;
 	for (let e of t) {
 		if (n == null) return;
@@ -526,7 +526,7 @@ function nn(e, t) {
 	}
 	return n;
 }
-function rn(e) {
+function nn(e) {
 	if (e.type === "rect") return Math.max(0, e.width) * Math.max(0, e.height);
 	if (e.type === "circle") {
 		let t = Math.max(0, Math.min(360, e.sweep_deg ?? 360));
@@ -539,7 +539,7 @@ function rn(e) {
 	}
 	return Math.abs(t) / 2;
 }
-function B(e) {
+function rn(e) {
 	return e === "circle" ? {
 		type: "circle",
 		x: 0,
@@ -1090,7 +1090,7 @@ function $(e, t, n) {
     ${n ? j`<span class="hint">${n}</span>` : P}
   </label>`;
 }
-var sa = class extends R {
+var sa = class extends z {
 	constructor(...e) {
 		super(...e), this.hass = null, this.config = null, this.loading = !0, this.saving = !1, this.dirty = !1, this.error = null, this.status = null, this.warnings = [], this.entryId = null, this.tab = "zones", this.plan = null, this.previewSeq = "", this.previewMode = "scale", this.previewScale = 1, this.previewDurationMin = 10, this.previewLoading = !1, this.previewError = null, this.loadStarted = !1, this.collapsed = /* @__PURE__ */ new Set();
 	}
@@ -1307,7 +1307,7 @@ var sa = class extends R {
 	addZone() {
 		this.mutate((e) => {
 			e.zones.push({
-				id: z("zone", e.zones.map((e) => e.id)),
+				id: B("zone", e.zones.map((e) => e.id)),
 				name: `Zone ${e.zones.length + 1}`,
 				entity_id: "",
 				allow_manual: !0,
@@ -1358,7 +1358,7 @@ var sa = class extends R {
 	addArea() {
 		this.mutate((e) => {
 			e.areas.push({
-				id: z("area", e.areas.map((e) => e.id)),
+				id: B("area", e.areas.map((e) => e.id)),
 				name: `Area ${e.areas.length + 1}`,
 				shape: {
 					type: "rect",
@@ -1382,13 +1382,13 @@ var sa = class extends R {
 	setAreaShapeType(e, t) {
 		this.mutate((n) => {
 			let r = n.areas[e];
-			r && (r.shape = B(t));
+			r && (r.shape = rn(t));
 		});
 	}
 	addCutout(e) {
 		this.mutate((t) => {
 			let n = t.areas[e];
-			n && (n.cutouts = n.cutouts ?? [], n.cutouts.push(B("rect")));
+			n && (n.cutouts = n.cutouts ?? [], n.cutouts.push(rn("rect")));
 		});
 	}
 	removeCutout(e, t) {
@@ -1399,13 +1399,13 @@ var sa = class extends R {
 	setCutoutShapeType(e, t, n) {
 		this.mutate((r) => {
 			let i = r.areas[e];
-			i?.cutouts?.[t] && (i.cutouts[t] = B(n));
+			i?.cutouts?.[t] && (i.cutouts[t] = rn(n));
 		});
 	}
 	createController() {
 		this.mutate((e) => {
 			e.controllers.push({
-				id: z("controller", e.controllers.map((e) => e.id)),
+				id: B("controller", e.controllers.map((e) => e.id)),
 				name: `Controller ${e.controllers.length + 1}`,
 				max_parallel_zones: 1,
 				preamble_s: 0,
@@ -1425,7 +1425,7 @@ var sa = class extends R {
 	addSequence() {
 		let e = function(e) {
 			if (e.zones.length !== 0) return {
-				id: z("sequence", e.sequences.map((e) => e.id)),
+				id: B("sequence", e.sequences.map((e) => e.id)),
 				name: `Sequence ${e.sequences.length + 1}`,
 				root: {
 					kind: "serial",
@@ -1451,7 +1451,7 @@ var sa = class extends R {
 	addStep(e, t, n) {
 		let r = this.config;
 		r && r.zones.length !== 0 && this.mutate((r) => {
-			let i = nn(r.sequences[e], t);
+			let i = tn(r.sequences[e], t);
 			if (!i || !Array.isArray(i.steps)) return;
 			let a = r.zones[0].id;
 			n === "zone" ? i.steps.push({
@@ -1470,14 +1470,14 @@ var sa = class extends R {
 	}
 	removeStep(e, t) {
 		this.mutate((n) => {
-			let r = t.slice(0, -2), i = t[t.length - 1], a = nn(n.sequences[e], r);
+			let r = t.slice(0, -2), i = t[t.length - 1], a = tn(n.sequences[e], r);
 			!a || !Array.isArray(a.steps) || typeof i != "number" || a.steps.length <= 1 || a.steps.splice(i, 1);
 		});
 	}
 	addSchedule() {
 		let e = function(e) {
 			if (e.sequences.length !== 0) return {
-				id: z("schedule", e.schedules.map((e) => e.id)),
+				id: B("schedule", e.schedules.map((e) => e.id)),
 				name: `Schedule ${e.schedules.length + 1}`,
 				enabled: !0,
 				sequence_id: e.sequences[0].id,
@@ -1538,7 +1538,7 @@ var sa = class extends R {
 	addNode() {
 		this.mutate((e) => {
 			e.hydraulics.nodes.push({
-				id: z("node", e.hydraulics.nodes.map((e) => e.id)),
+				id: B("node", e.hydraulics.nodes.map((e) => e.id)),
 				name: `Node ${e.hydraulics.nodes.length + 1}`,
 				kind: e.hydraulics.nodes.length === 0 ? "source" : "manifold"
 			});
@@ -1893,8 +1893,8 @@ var sa = class extends R {
           <h3>${e.name || e.id}</h3>
           <code class="id-chip">${e.id}</code>
           <span class="chip">${U(function(e) {
-			let t = (e.cutouts ?? []).reduce((e, t) => e + rn(t), 0);
-			return Math.max(0, rn(e.shape) - t);
+			let t = (e.cutouts ?? []).reduce((e, t) => e + nn(t), 0);
+			return Math.max(0, nn(e.shape) - t);
 		}(e), 1)} m²</span>
           <span class="collapsed-summary">${or(r)}<span>${s}</span></span>
         </div>
@@ -2326,7 +2326,7 @@ var sa = class extends R {
 		t && (this.previewSeq = t.id, this.plan = null, this.previewError = null, this.tab = "preview", this.runPreview());
 	}
 	renderStep(e, t, n, r, i) {
-		let a = this.config, o = nn(t, n);
+		let a = this.config, o = tn(t, n);
 		if (!o) return j`<div class="step-leaf muted">Missing step</div>`;
 		if (o.kind !== "serial" && o.kind !== "parallel") {
 			let t = a.zones.map((e) => ({
@@ -2783,80 +2783,54 @@ var sa = class extends R {
 				}
 			}
 			for (let t of e) s.has(t.id) || (s.set(t.id, 0), o.push(t.id));
-			let u = new Map(e.map((e) => [e.id, []]));
-			for (let t of e) {
-				let e = i.get(t.id) ?? [];
-				e.length > 0 && u.get(e[0]).push(t.id);
-			}
-			let d = Math.max(0, ...s.values()), f = Array.from({ length: d + 1 }, () => []);
-			for (let t of e) f[s.get(t.id) ?? 0].push(t.id);
-			let p = f.map((e) => Math.max(0, ...e.map((e) => n.get(e).width))), ee = [], m = ai;
-			for (let e = 0; e <= d; e += 1) ee.push(m), m += p[e] + ii;
-			let h = m - ii + ai, g = /* @__PURE__ */ new Map(), _ = /* @__PURE__ */ new Set(), v = 0, y = (e) => {
-				let t = g.get(e);
-				if (t !== void 0) return t;
-				if (_.has(e)) return 0;
-				_.add(e);
-				let n = u.get(e) ?? [], r;
-				if (n.length === 0) r = v * 76, v += 1;
-				else {
-					let e = n.map(y);
-					r = (e[0] + e[e.length - 1]) / 2;
-				}
-				return _.delete(e), g.set(e, r), r;
-			};
-			for (let e of o) y(e);
-			for (let t of e) y(t.id);
-			let b = (e, t) => {
-				if (t < 0) return !1;
-				let n = s.get(e) ?? 0;
-				for (let r of f[n]) {
-					if (r === e) continue;
-					let n = g.get(r) ?? 0;
-					if (!(t + 76 <= n || n + 76 <= t)) return !1;
-				}
-				return !0;
-			}, te = (e, t) => {
-				if (b(e, t)) return t;
-				let n = s.get(e) ?? 0, r = [0, t];
-				for (let t of f[n]) {
-					if (t === e) continue;
-					let n = g.get(t) ?? 0;
-					r.push(n - 76, n + 76);
-				}
-				let i = t, a = 1e400;
-				for (let n of r) {
-					if (!b(e, n)) continue;
-					let r = Math.abs(n - t);
-					(r < a || r === a && n < i) && (i = n, a = r);
-				}
-				return a === 1e400 ? t : i;
-			};
-			for (let e = 1; e <= d; e += 1) {
-				let t = [];
-				for (let n of f[e]) {
-					let e = [...new Set(i.get(n) ?? [])];
-					if (e.length > 1) {
-						let r = e.map((e) => (g.get(e) ?? 0) + q / 2), i = r.reduce((e, t) => e + t, 0) / r.length;
-						t.push({
-							id: n,
-							desired: i - q / 2
+			let u = Math.max(0, ...s.values()), d = Array.from({ length: u + 1 }, () => []);
+			for (let t of e) d[s.get(t.id) ?? 0].push(t.id);
+			let f = d.map((e) => Math.max(0, ...e.map((e) => n.get(e).width))), p = [], m = ai;
+			for (let e = 0; e <= u; e += 1) p.push(m), m += f[e] + ii;
+			let h = m - ii + ai, g = e.filter((e) => (r.get(e.id) ?? []).length === 0).map((e) => e.id), ee = new Map(g.map((e, t) => [e, t])), _ = /* @__PURE__ */ new Map();
+			for (let e = u; e >= 0; --e) {
+				let t = d[e].map((e, t) => {
+					let n = r.get(e) ?? [], i;
+					if (n.length === 0) i = (ee.get(e) ?? 0) * 76;
+					else {
+						let e = n.map((e) => _.get(e) ?? 0);
+						i = (Math.min(...e) + Math.max(...e)) / 2;
+					}
+					return {
+						id: e,
+						order: t,
+						desired: i
+					};
+				});
+				t.sort((e, t) => e.desired - t.desired || e.order - t.order);
+				let n = [];
+				t.forEach((e, t) => {
+					for (n.push({
+						start: t,
+						end: t,
+						value: e.desired - t * 76
+					}); n.length >= 2;) {
+						let e = n[n.length - 1], t = n[n.length - 2];
+						if (t.value <= e.value) break;
+						let r = t.end - t.start + 1, i = e.end - e.start + 1, a = r + i, o = (t.value * r + e.value * i) / a;
+						n.splice(n.length - 2, 2, {
+							start: t.start,
+							end: e.end,
+							value: o
 						});
-					} else e.length === 1 && (u.get(e[0]) ?? []).length === 1 && t.push({
-						id: n,
-						desired: g.get(e[0]) ?? 0
-					});
-				}
-				t.sort((e, t) => e.desired - t.desired);
-				for (let e of t) g.set(e.id, te(e.id, e.desired));
+					}
+				});
+				for (let e of n) for (let n = e.start; n <= e.end; n += 1) _.set(t[n].id, e.value + n * 76);
 			}
-			let x = Math.max(0, ...g.values()) + q + 52, S = /* @__PURE__ */ new Map();
+			let v = Math.min(0, ..._.values());
+			if (v < 0) for (let [e, t] of _) _.set(e, t - v);
+			let y = Math.max(0, ..._.values()) + q + 52, b = /* @__PURE__ */ new Map();
 			for (let t of e) {
 				let e = s.get(t.id) ?? 0;
-				S.set(t.id, {
+				b.set(t.id, {
 					node: t,
-					x: ee[e] + (p[e] - t.width) / 2,
-					y: (g.get(t.id) ?? 0) + ai,
+					x: p[e] + (f[e] - t.width) / 2,
+					y: (_.get(t.id) ?? 0) + ai,
 					width: t.width,
 					title: t.title,
 					subtitle: t.subtitle
@@ -2864,8 +2838,8 @@ var sa = class extends R {
 			}
 			return {
 				width: h,
-				height: x,
-				boxes: S
+				height: y,
+				boxes: b
 			};
 		}(t.nodes, t.edges);
 		return j`<svg viewBox="0 0 ${n} ${r}" class="hydraulic-svg">

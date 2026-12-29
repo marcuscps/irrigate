@@ -696,15 +696,6 @@ function layoutSchematicNodes(
     }
   }
 
-  // Use one primary parent per node for vertical placement so merged nodes are not laid out twice.
-  const treeChildren = new Map(nodes.map((node) => [node.id, [] as string[]]));
-  for (const node of nodes) {
-    const parents = parentIds.get(node.id) ?? [];
-    if (parents.length > 0) {
-      treeChildren.get(parents[0])!.push(node.id);
-    }
-  }
-
   const maxDepth = Math.max(0, ...depth.values());
   const columns: string[][] = Array.from({ length: maxDepth + 1 }, () => []);
   for (const node of nodes) {
@@ -721,100 +712,57 @@ function layoutSchematicNodes(
   }
   const width = cursor - NODE_GAP_X + NODE_PAD;
 
-  const tops = new Map<string, number>();
-  const visiting = new Set<string>();
-  let leafCursor = 0;
-  const place = (id: string): number => {
-    const existing = tops.get(id);
-    if (existing !== undefined) {
-      return existing;
-    }
-    if (visiting.has(id)) {
-      return 0;
-    }
-    visiting.add(id);
-    const children = treeChildren.get(id) ?? [];
-    let top: number;
-    if (children.length === 0) {
-      top = leafCursor * (NODE_HEIGHT + NODE_GAP_Y);
-      leafCursor += 1;
-    } else {
-      const childTops = children.map(place);
-      top = (childTops[0] + childTops[childTops.length - 1]) / 2;
-    }
-    visiting.delete(id);
-    tops.set(id, top);
-    return top;
-  };
-  for (const root of roots) {
-    place(root);
-  }
-  for (const node of nodes) {
-    place(node.id);
-  }
-
+  // Lay out backwards from the sinks so each node is centred on the downstream nodes it feeds.
   const verticalSpacing = NODE_HEIGHT + NODE_GAP_Y;
-  const isFree = (id: string, candidate: number): boolean => {
-    if (candidate < 0) {
-      return false;
-    }
-    const level = depth.get(id) ?? 0;
-    for (const other of columns[level]) {
-      if (other === id) {
-        continue;
+  const sinks = nodes
+    .filter((node) => (childIds.get(node.id) ?? []).length === 0)
+    .map((node) => node.id);
+  const leafIndex = new Map(sinks.map((id, index) => [id, index]));
+  const tops = new Map<string, number>();
+  for (let level = maxDepth; level >= 0; level -= 1) {
+    const items = columns[level].map((id, order) => {
+      const children = childIds.get(id) ?? [];
+      let desired: number;
+      if (children.length === 0) {
+        desired = (leafIndex.get(id) ?? 0) * verticalSpacing;
+      } else {
+        const childTops = children.map((child) => tops.get(child) ?? 0);
+        desired = (Math.min(...childTops) + Math.max(...childTops)) / 2;
       }
-      const otherTop = tops.get(other) ?? 0;
-      if (candidate + verticalSpacing <= otherTop || otherTop + verticalSpacing <= candidate) {
-        continue;
+      return { id, order, desired };
+    });
+    items.sort((a, b) => a.desired - b.desired || a.order - b.order);
+    // Isotonic regression keeps nodes ordered and evenly spaced while staying nearest their targets.
+    const blocks: { start: number; end: number; value: number }[] = [];
+    items.forEach((item, index) => {
+      blocks.push({
+        start: index,
+        end: index,
+        value: item.desired - index * verticalSpacing,
+      });
+      while (blocks.length >= 2) {
+        const last = blocks[blocks.length - 1];
+        const prev = blocks[blocks.length - 2];
+        if (prev.value <= last.value) {
+          break;
+        }
+        const prevCount = prev.end - prev.start + 1;
+        const lastCount = last.end - last.start + 1;
+        const count = prevCount + lastCount;
+        const value = (prev.value * prevCount + last.value * lastCount) / count;
+        blocks.splice(blocks.length - 2, 2, { start: prev.start, end: last.end, value });
       }
-      return false;
-    }
-    return true;
-  };
-  const findFreeTop = (id: string, desired: number): number => {
-    if (isFree(id, desired)) {
-      return desired;
-    }
-    const level = depth.get(id) ?? 0;
-    const candidates = [0, desired];
-    for (const other of columns[level]) {
-      if (other === id) {
-        continue;
-      }
-      const otherTop = tops.get(other) ?? 0;
-      candidates.push(otherTop - verticalSpacing, otherTop + verticalSpacing);
-    }
-    let best = desired;
-    let bestDistance = Infinity;
-    for (const candidate of candidates) {
-      if (!isFree(id, candidate)) {
-        continue;
-      }
-      const distance = Math.abs(candidate - desired);
-      if (distance < bestDistance || (distance === bestDistance && candidate < best)) {
-        best = candidate;
-        bestDistance = distance;
-      }
-    }
-    return bestDistance === Infinity ? desired : best;
-  };
-
-  // Centre merged nodes between all their parents, then keep only-child chains aligned.
-  for (let level = 1; level <= maxDepth; level += 1) {
-    const adjustments: { id: string; desired: number }[] = [];
-    for (const id of columns[level]) {
-      const parents = [...new Set(parentIds.get(id) ?? [])];
-      if (parents.length > 1) {
-        const centers = parents.map((parent) => (tops.get(parent) ?? 0) + NODE_HEIGHT / 2);
-        const averageCenter = centers.reduce((sum, value) => sum + value, 0) / centers.length;
-        adjustments.push({ id, desired: averageCenter - NODE_HEIGHT / 2 });
-      } else if (parents.length === 1 && (treeChildren.get(parents[0]) ?? []).length === 1) {
-        adjustments.push({ id, desired: tops.get(parents[0]) ?? 0 });
+    });
+    for (const block of blocks) {
+      for (let index = block.start; index <= block.end; index += 1) {
+        tops.set(items[index].id, block.value + index * verticalSpacing);
       }
     }
-    adjustments.sort((a, b) => a.desired - b.desired);
-    for (const adjustment of adjustments) {
-      tops.set(adjustment.id, findFreeTop(adjustment.id, adjustment.desired));
+  }
+  const minTop = Math.min(0, ...tops.values());
+  if (minTop < 0) {
+    for (const [id, top] of tops) {
+      tops.set(id, top - minTop);
     }
   }
 
