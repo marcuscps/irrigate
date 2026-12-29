@@ -592,8 +592,73 @@ function layoutHydraulicNodes(
     place(node.id);
   }
 
-  const contentHeight =
-    leafCursor > 0 ? (leafCursor - 1) * (NODE_HEIGHT + NODE_GAP_Y) + NODE_HEIGHT : NODE_HEIGHT;
+  const verticalSpacing = NODE_HEIGHT + NODE_GAP_Y;
+  const isFree = (id: string, candidate: number): boolean => {
+    if (candidate < 0) {
+      return false;
+    }
+    const level = depth.get(id) ?? 0;
+    for (const other of columns[level]) {
+      if (other === id) {
+        continue;
+      }
+      const otherTop = tops.get(other) ?? 0;
+      if (candidate + verticalSpacing <= otherTop || otherTop + verticalSpacing <= candidate) {
+        continue;
+      }
+      return false;
+    }
+    return true;
+  };
+  const findFreeTop = (id: string, desired: number): number => {
+    if (isFree(id, desired)) {
+      return desired;
+    }
+    const level = depth.get(id) ?? 0;
+    const candidates = [0, desired];
+    for (const other of columns[level]) {
+      if (other === id) {
+        continue;
+      }
+      const otherTop = tops.get(other) ?? 0;
+      candidates.push(otherTop - verticalSpacing, otherTop + verticalSpacing);
+    }
+    let best = desired;
+    let bestDistance = Infinity;
+    for (const candidate of candidates) {
+      if (!isFree(id, candidate)) {
+        continue;
+      }
+      const distance = Math.abs(candidate - desired);
+      if (distance < bestDistance || (distance === bestDistance && candidate < best)) {
+        best = candidate;
+        bestDistance = distance;
+      }
+    }
+    return bestDistance === Infinity ? desired : best;
+  };
+
+  // Centre merged nodes between all their parents, then keep only-child chains aligned.
+  for (let level = 1; level <= maxDepth; level += 1) {
+    const adjustments: { id: string; desired: number }[] = [];
+    for (const id of columns[level]) {
+      const parents = [...new Set(parentIds.get(id) ?? [])];
+      if (parents.length > 1) {
+        const centers = parents.map((parent) => (tops.get(parent) ?? 0) + NODE_HEIGHT / 2);
+        const averageCenter = centers.reduce((sum, value) => sum + value, 0) / centers.length;
+        adjustments.push({ id, desired: averageCenter - NODE_HEIGHT / 2 });
+      } else if (parents.length === 1 && (treeChildren.get(parents[0]) ?? []).length === 1) {
+        adjustments.push({ id, desired: tops.get(parents[0]) ?? 0 });
+      }
+    }
+    adjustments.sort((a, b) => a.desired - b.desired);
+    for (const adjustment of adjustments) {
+      tops.set(adjustment.id, findFreeTop(adjustment.id, adjustment.desired));
+    }
+  }
+
+  const maxTop = Math.max(0, ...tops.values());
+  const contentHeight = maxTop + NODE_HEIGHT;
   const height = contentHeight + NODE_PAD * 2;
   const boxes = new Map<string, HydraulicNodeBox>();
   for (const node of nodes) {
