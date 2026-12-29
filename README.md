@@ -107,7 +107,10 @@ The normalized document contains these top-level sections:
   `length_m`, `diameter_mm`). Rainwater tanks and reservoirs are storage nodes
   with an optional volume. The network must be acyclic; nodes may have multiple
   incoming edges so feeds can merge (for example mains and rainwater into a
-  reservoir).
+  reservoir). The Hydraulics schematic also shows each zone as a demand node
+  connected from its resolved supply point (zone `supply_node`, else its
+  controller's `supply_node`, else the single network root), with its emitters
+  branching below it as dashed derived links.
 
 ## Panel and WebSocket API
 

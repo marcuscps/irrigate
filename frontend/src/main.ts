@@ -365,20 +365,26 @@ function edgeSummary(edge: HydraulicEdge): string {
   return parts.length > 0 ? parts.join(" · ") : "No limits configured";
 }
 
-const KIND_COLORS: Record<string, string> = {
+type SchematicKind = HydraulicKind | "zone" | "emitter";
+
+const KIND_COLORS: Record<SchematicKind, string> = {
   source: "#1565c0",
   rainwater: "#0097a7",
   reservoir: "#5d4037",
   pump: "#ef6c00",
   manifold: "#6a1b9a",
+  zone: "#2e7d32",
+  emitter: "#c2185b",
 };
 
-const KIND_LABELS: Record<string, string> = {
+const KIND_LABELS: Record<SchematicKind, string> = {
   source: "Mains source",
   rainwater: "Rainwater tank",
   reservoir: "Reservoir / tank",
   pump: "Pump",
   manifold: "Manifold / junction",
+  zone: "Zone / valve",
+  emitter: "Emitter",
 };
 
 const STORAGE_KINDS = new Set(["rainwater", "reservoir"]);
@@ -391,6 +397,8 @@ const HYDRAULIC_KINDS: HydraulicKind[] = [
   "manifold",
 ];
 
+const SCHEMATIC_KINDS: SchematicKind[] = [...HYDRAULIC_KINDS, "zone", "emitter"];
+
 const NODE_HEIGHT = 54;
 const NODE_MIN_WIDTH = 142;
 const NODE_MAX_WIDTH = 236;
@@ -400,7 +408,7 @@ const NODE_PAD = 26;
 const NODE_TEXT_LEFT = 44;
 const NODE_TEXT_RIGHT = 24;
 
-function hydraulicKindIcon(kind: HydraulicKind): TemplateResult {
+function hydraulicKindIcon(kind: SchematicKind): TemplateResult {
   switch (kind) {
     case "source":
       return svg`<path d="M8 2c2.2 2.8 4.1 4.9 4.1 7.1a4.1 4.1 0 0 1-8.2 0C3.9 6.9 5.8 4.8 8 2z" />`;
@@ -413,6 +421,12 @@ function hydraulicKindIcon(kind: HydraulicKind): TemplateResult {
     case "pump":
       return svg`<circle cx="8" cy="8" r="5.6" />
         <path d="M6.7 5.5 10.4 8l-3.7 2.5z" fill="currentColor" stroke="none" />`;
+    case "zone":
+      return svg`<path d="M2.5 5.2 8 8l5.5-2.8v5.6L8 8l-5.5 2.8z" />`;
+    case "emitter":
+      return svg`<path d="M3.5 11.5h4M5.5 11.5V8" />
+        <path d="M5.5 8c0-1.8 1.4-2.8 2.6-1.8" />
+        <path d="M8.2 6.1 11 4M8.7 8.2l3.1.4M8.3 10l2.3 1.5" />`;
     case "manifold":
     default:
       return svg`<path d="M2.2 8h4M6.2 8 10.5 4.4M6.2 8l4.3 3.6" />
@@ -423,7 +437,7 @@ function hydraulicKindIcon(kind: HydraulicKind): TemplateResult {
 }
 
 function hydraulicNodeShape(
-  kind: HydraulicKind,
+  kind: SchematicKind,
   width: number,
   height: number,
   color: string,
@@ -442,8 +456,26 @@ function hydraulicNodeShape(
     const p = 15;
     return svg`<path d="M ${p} 0 H ${width - p} L ${width} ${height / 2} L ${width - p} ${height} H ${p} L 0 ${height / 2} Z" fill=${color} />`;
   }
+  if (kind === "zone") {
+    return svg`<path d="M 14 0 H ${width - 14} L ${width} 14 V ${height} L 14 ${height} L 0 ${height - 14} V 0 Z" fill=${color} />`;
+  }
+  if (kind === "emitter") {
+    return svg`<rect width=${width} height=${height} rx="10" fill=${color} />`;
+  }
   const nose = 14;
   return svg`<path d="M 12 0 H ${width - nose} L ${width} ${height / 2} L ${width - nose} ${height} H 12 Q 0 ${height} 0 ${height - 12} V 12 Q 0 0 12 0 Z" fill=${color} />`;
+}
+
+function schematicNodeWidth(title: string, subtitle: string): number {
+  return Math.max(
+    NODE_MIN_WIDTH,
+    Math.min(
+      NODE_MAX_WIDTH,
+      Math.ceil(Math.max(title.length * 6.9, subtitle.length * 5.7)) +
+        NODE_TEXT_LEFT +
+        NODE_TEXT_RIGHT,
+    ),
+  );
 }
 
 function hydraulicNodeDisplay(node: HydraulicNode): {
@@ -459,16 +491,146 @@ function hydraulicNodeDisplay(node: HydraulicNode): {
     detailParts.push(`${formatNumber(node.volume_l, 0)} L`);
   }
   const subtitle = detailParts.join(" · ");
-  const width = Math.max(
-    NODE_MIN_WIDTH,
-    Math.min(
-      NODE_MAX_WIDTH,
-      Math.ceil(Math.max(title.length * 6.9, subtitle.length * 5.7)) +
-        NODE_TEXT_LEFT +
-        NODE_TEXT_RIGHT,
-    ),
-  );
-  return { title, subtitle, width };
+  return { title, subtitle, width: schematicNodeWidth(title, subtitle) };
+}
+
+interface SchematicNode {
+  id: string;
+  kind: SchematicKind;
+  title: string;
+  subtitle: string;
+  width: number;
+  color: string;
+  summary: string;
+}
+
+interface SchematicEdge {
+  from: string;
+  to: string;
+  label?: string;
+  summary: string;
+  derived?: boolean;
+}
+
+function resolveZoneSupplyNode(
+  config: Config,
+  zone: Zone,
+  roots: string[],
+): string | undefined {
+  const nodeIds = new Set(config.hydraulics.nodes.map((node) => node.id));
+  if (zone.supply_node && nodeIds.has(zone.supply_node)) {
+    return zone.supply_node;
+  }
+  if (zone.controller_id) {
+    const controller = config.controllers.find((item) => item.id === zone.controller_id);
+    if (controller?.supply_node && nodeIds.has(controller.supply_node)) {
+      return controller.supply_node;
+    }
+  }
+  return roots.length === 1 ? roots[0] : undefined;
+}
+
+function buildHydraulicSchematic(config: Config): {
+  nodes: SchematicNode[];
+  edges: SchematicEdge[];
+} {
+  const nodes: SchematicNode[] = [];
+  const edges: SchematicEdge[] = [];
+
+  for (const node of config.hydraulics.nodes) {
+    const display = hydraulicNodeDisplay(node);
+    nodes.push({
+      id: node.id,
+      kind: node.kind,
+      ...display,
+      color: KIND_COLORS[node.kind],
+      summary: nodeSummary(node),
+    });
+  }
+  for (const edge of config.hydraulics.edges) {
+    if (!nodes.some((node) => node.id === edge.from) || !nodes.some((node) => node.id === edge.to)) {
+      continue;
+    }
+    edges.push({
+      from: edge.from,
+      to: edge.to,
+      label: isSetNumber(edge.max_flow_lpm)
+        ? `${formatNumber(edge.max_flow_lpm, 1)} L/min`
+        : undefined,
+      summary: edgeSummary(edge),
+    });
+  }
+
+  const incoming = new Set(edges.map((edge) => edge.to));
+  const roots = config.hydraulics.nodes
+    .filter((node) => !incoming.has(node.id))
+    .map((node) => node.id);
+
+  for (const zone of config.zones) {
+    const zoneNodeId = `zone:${zone.id}`;
+    const zoneTitle = zone.name || zone.id;
+    const emitters = zone.emitters ?? [];
+    const flow = emitters.length > 0 ? emitterTotal(zone) : (zone.flow_lpm ?? null);
+    const detailParts = [
+      emitters.length > 0
+        ? `${emitters.length} emitter${emitters.length === 1 ? "" : "s"}`
+        : "Zone valve",
+    ];
+    detailParts.push(flow === null ? "Flow unknown" : `${formatNumber(flow, 2)} L/min`);
+    const zoneSubtitle = detailParts.join(" · ");
+    nodes.push({
+      id: zoneNodeId,
+      kind: "zone",
+      title: zoneTitle,
+      subtitle: zoneSubtitle,
+      width: schematicNodeWidth(zoneTitle, zoneSubtitle),
+      color: KIND_COLORS.zone,
+      summary: zoneSummary(config, zone),
+    });
+
+    const supply = resolveZoneSupplyNode(config, zone, roots);
+    if (supply) {
+      edges.push({
+        from: supply,
+        to: zoneNodeId,
+        summary:
+          flow === null
+            ? "Supply link"
+            : `Supplies ${formatNumber(flow, 2)} L/min`,
+        derived: true,
+      });
+    }
+
+    emitters.forEach((emitter, emitterIndex) => {
+      const emitterNodeId = `emitter:${zone.id}:${emitterIndex}`;
+      const emitterTitle = `Emitter ${emitterIndex + 1}`;
+      const typeLabel =
+        emitter.type === "sector" ? "Sector" : emitter.type === "rect" ? "Rect throw" : "Drip";
+      const emitterParts = [typeLabel, `${formatNumber(emitter.flow_lpm, 2)} L/min`];
+      if (emitter.area_id) {
+        const area = config.areas.find((item) => item.id === emitter.area_id);
+        emitterParts.push(area?.name || emitter.area_id);
+      }
+      const emitterSubtitle = emitterParts.join(" · ");
+      nodes.push({
+        id: emitterNodeId,
+        kind: "emitter",
+        title: emitterTitle,
+        subtitle: emitterSubtitle,
+        width: schematicNodeWidth(emitterTitle, emitterSubtitle),
+        color: KIND_COLORS.emitter,
+        summary: emitterSummary(config, emitter),
+      });
+      edges.push({
+        from: zoneNodeId,
+        to: emitterNodeId,
+        summary: `${formatNumber(emitter.flow_lpm, 2)} L/min`,
+        derived: true,
+      });
+    });
+  }
+
+  return { nodes, edges };
 }
 
 function clipSvgText(text: string, maxWidth: number, charWidth: number): string {
@@ -477,7 +639,7 @@ function clipSvgText(text: string, maxWidth: number, charWidth: number): string 
 }
 
 interface HydraulicNodeBox {
-  node: HydraulicNode;
+  node: SchematicNode;
   x: number;
   y: number;
   width: number;
@@ -485,9 +647,9 @@ interface HydraulicNodeBox {
   subtitle: string;
 }
 
-function layoutHydraulicNodes(
-  nodes: HydraulicNode[],
-  edges: HydraulicEdge[],
+function layoutSchematicNodes(
+  nodes: SchematicNode[],
+  edges: SchematicEdge[],
 ): { width: number; height: number; boxes: Map<string, HydraulicNodeBox> } {
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const childIds = new Map<string, string[]>();
@@ -548,9 +710,8 @@ function layoutHydraulicNodes(
   for (const node of nodes) {
     columns[depth.get(node.id) ?? 0].push(node.id);
   }
-  const displays = new Map(nodes.map((node) => [node.id, hydraulicNodeDisplay(node)]));
   const columnWidths = columns.map((ids) =>
-    Math.max(0, ...ids.map((id) => displays.get(id)!.width)),
+    Math.max(0, ...ids.map((id) => nodeById.get(id)!.width)),
   );
   const columnX: number[] = [];
   let cursor = NODE_PAD;
@@ -663,14 +824,13 @@ function layoutHydraulicNodes(
   const boxes = new Map<string, HydraulicNodeBox>();
   for (const node of nodes) {
     const level = depth.get(node.id) ?? 0;
-    const display = displays.get(node.id)!;
     boxes.set(node.id, {
       node,
-      x: columnX[level] + (columnWidths[level] - display.width) / 2,
+      x: columnX[level] + (columnWidths[level] - node.width) / 2,
       y: (tops.get(node.id) ?? 0) + NODE_PAD,
-      width: display.width,
-      title: display.title,
-      subtitle: display.subtitle,
+      width: node.width,
+      title: node.title,
+      subtitle: node.subtitle,
     });
   }
   return { width, height, boxes };
@@ -3002,6 +3162,10 @@ export class IrrigateConfigurator extends LitElement {
   private renderHydraulics(): TemplateResult {
     const config = this.config!;
     const { nodes, edges } = config.hydraulics;
+    const schematic = buildHydraulicSchematic(config);
+    const schematicKinds = SCHEMATIC_KINDS.filter((kind) =>
+      schematic.nodes.some((node) => node.kind === kind),
+    );
     return html`
       <div class="section-head">
         <div>
@@ -3018,7 +3182,7 @@ export class IrrigateConfigurator extends LitElement {
         </div>
       </div>
 
-      ${nodes.length === 0
+      ${schematic.nodes.length === 0
         ? html`<div class="card empty">
             No hydraulic nodes yet. Add a water source (mains, rainwater tank or reservoir), and optionally a
             pump or manifold, to model supply limits.
@@ -3026,15 +3190,15 @@ export class IrrigateConfigurator extends LitElement {
         : html`<div class="card">
             <h3>Network schematic</h3>
             <p class="muted small">
-              Branches are grouped under their parent node and flow left to right. Connection labels show
-              configured max flow in L/min.
+              Flow runs left to right. Solid links are configured connections and labels show their max flow;
+              dashed links connect zones and emitters from their supply settings.
             </p>
             <div class="hydraulic-legend">
-              ${HYDRAULIC_KINDS.map(
+              ${schematicKinds.map(
                 (kind) => html`<span class="hydraulic-legend-item">
                   <span
                     class="hydraulic-legend-icon"
-                    style="background:${KIND_COLORS[kind] ?? "#607d8b"}"
+                    style="background:${KIND_COLORS[kind]}"
                   >
                     <svg
                       class="hydraulic-icon"
@@ -3046,7 +3210,7 @@ export class IrrigateConfigurator extends LitElement {
                       ${hydraulicKindIcon(kind)}
                     </svg>
                   </span>
-                  ${KIND_LABELS[kind] ?? kind}
+                  ${KIND_LABELS[kind]}
                 </span>`,
               )}
             </div>
@@ -3060,7 +3224,8 @@ export class IrrigateConfigurator extends LitElement {
           <h2>Connections</h2>
           <p class="muted">
             Edges carry water from one node to another. Multiple incoming edges can merge feeds, but the
-            network must stay acyclic.
+            network must stay acyclic. Zone and emitter links in the schematic are derived from zone supply
+            settings.
           </p>
         </div>
         <div class="row">${this.renderCollapseAllButton(this.edgeCollapseKeys())}</div>
@@ -3121,7 +3286,7 @@ export class IrrigateConfigurator extends LitElement {
           "Kind",
           selectInput(
             node.kind,
-            Object.keys(KIND_LABELS).map((kind) => ({ value: kind, label: KIND_LABELS[kind] })),
+            HYDRAULIC_KINDS.map((kind) => ({ value: kind, label: KIND_LABELS[kind] })),
             (value) => this.setField([...base, "kind"], value),
           ),
         )}
@@ -3235,15 +3400,15 @@ export class IrrigateConfigurator extends LitElement {
   }
 
   private renderHydraulicSvg(config: Config): TemplateResult {
-    const { nodes, edges } = config.hydraulics;
-    if (nodes.length === 0) {
+    const schematic = buildHydraulicSchematic(config);
+    if (schematic.nodes.length === 0) {
       return html``;
     }
 
-    const { width, height, boxes } = layoutHydraulicNodes(nodes, edges);
+    const { width, height, boxes } = layoutSchematicNodes(schematic.nodes, schematic.edges);
 
     return html`<svg viewBox="0 0 ${width} ${height}" class="hydraulic-svg">
-      ${edges.map((edge) => {
+      ${schematic.edges.map((edge) => {
         const from = boxes.get(edge.from);
         const to = boxes.get(edge.to);
         if (!from || !to) {
@@ -3256,40 +3421,41 @@ export class IrrigateConfigurator extends LitElement {
         const dx = Math.max(22, (x2 - x1) * 0.55);
         const midX = (x1 + x2 - 2) / 2;
         const midY = (y1 + y2) / 2;
+        const stroke = edge.derived ? "#8a9aa3" : "#78909c";
         const fromLabel = from.title;
         const toLabel = to.title;
         return svg`<g class="hydraulic-edge">
           <path
             d="M ${x1} ${y1} C ${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2 - 2} ${y2}"
             fill="none"
-            stroke="#78909c"
+            stroke=${stroke}
             stroke-width="2"
+            stroke-dasharray=${edge.derived ? "6 5" : "none"}
           />
           <polygon
             points="${x2 - 10},${y2 - 5} ${x2 - 2},${y2} ${x2 - 10},${y2 + 5}"
-            fill="#78909c"
+            fill=${stroke}
           />
-          ${isSetNumber(edge.max_flow_lpm)
+          ${edge.label
             ? svg`<text x=${midX} y=${midY - 7} text-anchor="middle" class="svg-edge-label">
-                ${formatNumber(edge.max_flow_lpm, 1)} L/min
+                ${edge.label}
               </text>`
             : nothing}
-          <title>${fromLabel} → ${toLabel} · ${edgeSummary(edge)}</title>
+          <title>${fromLabel} → ${toLabel} · ${edge.summary}</title>
         </g>`;
       })}
-      ${nodes.map((node) => {
+      ${schematic.nodes.map((node) => {
         const box = boxes.get(node.id);
         if (!box) {
           return nothing;
         }
-        const color = KIND_COLORS[node.kind] ?? "#607d8b";
         const centerY = box.y + NODE_HEIGHT / 2;
         const maxTextWidth = box.width - NODE_TEXT_LEFT - NODE_TEXT_RIGHT;
         const title = clipSvgText(box.title, maxTextWidth, 6.9);
         const subtitle = clipSvgText(box.subtitle, maxTextWidth, 5.7);
         return svg`<g class="hydraulic-node">
           <g transform="translate(${box.x} ${box.y})">
-            ${hydraulicNodeShape(node.kind, box.width, NODE_HEIGHT, color)}
+            ${hydraulicNodeShape(node.kind, box.width, NODE_HEIGHT, node.color)}
           </g>
           <circle cx=${box.x + 24} cy=${centerY} r="12" fill="rgba(255, 255, 255, 0.18)" />
           <g
@@ -3304,9 +3470,7 @@ export class IrrigateConfigurator extends LitElement {
           <text x=${box.x + NODE_TEXT_LEFT} y=${centerY + 12} class="svg-node-sub">
             ${subtitle}
           </text>
-          <title>
-            ${box.title} · ${KIND_LABELS[node.kind] ?? node.kind} · ${nodeSummary(node)}
-          </title>
+          <title>${node.title} · ${KIND_LABELS[node.kind]} · ${node.summary}</title>
         </g>`;
       })}
     </svg>`;
@@ -4073,7 +4237,6 @@ export class IrrigateConfigurator extends LitElement {
       display: block;
       width: 100%;
       min-width: 420px;
-      max-height: 520px;
     }
 
     .hydraulic-legend {
