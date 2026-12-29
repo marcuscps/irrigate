@@ -1997,16 +1997,20 @@ var $ = class extends R {
         <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">
           <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#9e9e9e" stroke-width="0.02" opacity="0.35" />
         </pattern>
-        <pattern
-          id="cutout-hatch"
-          width="0.4"
-          height="0.4"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(45)"
-        >
-          <rect width="0.4" height="0.4" fill="var(--card-background-color, #fff)" />
-          <line x1="0" y1="0" x2="0" y2="0.4" stroke="#c62828" stroke-width="0.06" opacity="0.45" />
-        </pattern>
+        ${e.areas.map((e, t) => {
+			let n = e.cutouts ?? [];
+			return n.length === 0 ? j : k`<mask
+            id=${`area-cutout-mask-${t}`}
+            maskUnits="userSpaceOnUse"
+            x=${i.minX}
+            y=${i.minY}
+            width=${a}
+            height=${o}
+          >
+            ${this.renderShapeSvg(e.shape, "fill:#fff;stroke:none")}
+            ${n.map((e) => this.renderShapeSvg(e, "fill:#000;stroke:none"))}
+          </mask>`;
+		})}
       </defs>
       <rect
         x=${i.minX}
@@ -2015,13 +2019,14 @@ var $ = class extends R {
         height=${o}
         fill="url(#grid)"
       />
-      ${e.areas.map((e) => this.renderAreaSvg(e, c.get(e.id) ?? rr[0]))}
+      ${e.areas.map((e, t) => this.renderAreaSvg(e, c.get(e.id) ?? rr[0], t))}
       ${e.zones.map((e) => (e.emitters ?? []).map((t) => this.renderEmitterSvg(t, e.name || e.id)))}
     </svg>`;
 	}
 	renderShapeSvg(e, t, n) {
+		let r = n === void 0 ? j : k`<title>${n}</title>`;
 		if (e.type === "rect") {
-			let r = e.rotation_deg ?? 0, i = r ? `rotate(${r} ${e.x + e.width / 2} ${e.y + e.height / 2})` : j;
+			let n = e.rotation_deg ?? 0, i = n ? `rotate(${n} ${e.x + e.width / 2} ${e.y + e.height / 2})` : j;
 			return k`<rect
         x=${e.x}
         y=${e.y}
@@ -2030,29 +2035,29 @@ var $ = class extends R {
         transform=${i}
         style=${t}
       >
-        <title>${n}</title>
+        ${r}
       </rect>`;
 		}
 		if (e.type === "circle") {
-			let r = e.sweep_deg ?? 360;
-			return r >= 359.999 ? k`<circle cx=${e.x} cy=${e.y} r=${e.radius} style=${t}>
-          <title>${n}</title>
+			let n = e.sweep_deg ?? 360;
+			return n >= 359.999 ? k`<circle cx=${e.x} cy=${e.y} r=${e.radius} style=${t}>
+          ${r}
         </circle>` : k`<path
-        d=${cn(e.x, e.y, e.radius, r, e.azimuth_deg ?? 0)}
+        d=${cn(e.x, e.y, e.radius, n, e.azimuth_deg ?? 0)}
         style=${t}
       >
-        <title>${n}</title>
+        ${r}
       </path>`;
 		}
 		return k`<polygon points=${e.points.map(([e, t]) => `${e},${t}`).join(" ")} style=${t}>
-      <title>${n}</title>
+      ${r}
     </polygon>`;
 	}
-	renderAreaSvg(e, t) {
-		let n = e.name || e.id, r = `fill:${t};fill-opacity:0.22;stroke:${t};stroke-width:0.05;vector-effect:non-scaling-stroke`, i = `fill:url(#cutout-hatch);stroke:${t};stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke`;
+	renderAreaSvg(e, t, n) {
+		let r = e.name || e.id, i = e.cutouts ?? [], a = `fill:${t};fill-opacity:0.22;stroke:${t};stroke-width:0.05;vector-effect:non-scaling-stroke`, o = `fill:transparent;stroke:${t};stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke`, s = this.renderShapeSvg(e.shape, a, r);
 		return k`<g>
-      ${this.renderShapeSvg(e.shape, r, n)}
-      ${(e.cutouts ?? []).map((e, t) => this.renderShapeSvg(e, i, `${n} · cutout ${t + 1}`))}
+      ${i.length > 0 ? k`<g mask="url(#${`area-cutout-mask-${n}`})">${s}</g>` : s}
+      ${i.map((e, t) => this.renderShapeSvg(e, o, `${r} · cutout ${t + 1}`))}
     </g>`;
 	}
 	renderEmitterSvg(e, t) {

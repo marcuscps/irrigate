@@ -2257,16 +2257,25 @@ export class IrrigateConfigurator extends LitElement {
         <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">
           <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#9e9e9e" stroke-width="0.02" opacity="0.35" />
         </pattern>
-        <pattern
-          id="cutout-hatch"
-          width="0.4"
-          height="0.4"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(45)"
-        >
-          <rect width="0.4" height="0.4" fill="var(--card-background-color, #fff)" />
-          <line x1="0" y1="0" x2="0" y2="0.4" stroke="#c62828" stroke-width="0.06" opacity="0.45" />
-        </pattern>
+        ${config.areas.map((area, index) => {
+          const cutouts = area.cutouts ?? [];
+          if (cutouts.length === 0) {
+            return nothing;
+          }
+          return svg`<mask
+            id=${`area-cutout-mask-${index}`}
+            maskUnits="userSpaceOnUse"
+            x=${padded.minX}
+            y=${padded.minY}
+            width=${width}
+            height=${height}
+          >
+            ${this.renderShapeSvg(area.shape, "fill:#fff;stroke:none")}
+            ${cutouts.map((cutout) =>
+              this.renderShapeSvg(cutout, "fill:#000;stroke:none"),
+            )}
+          </mask>`;
+        })}
       </defs>
       <rect
         x=${padded.minX}
@@ -2275,14 +2284,17 @@ export class IrrigateConfigurator extends LitElement {
         height=${height}
         fill="url(#grid)"
       />
-      ${config.areas.map((area) => this.renderAreaSvg(area, areaColors.get(area.id) ?? AREA_COLORS[0]))}
+      ${config.areas.map((area, index) =>
+        this.renderAreaSvg(area, areaColors.get(area.id) ?? AREA_COLORS[0], index),
+      )}
       ${config.zones.map((zone) =>
         (zone.emitters ?? []).map((emitter) => this.renderEmitterSvg(emitter, zone.name || zone.id)),
       )}
     </svg>`;
   }
 
-  private renderShapeSvg(shape: AreaShape, style: string, title: string): TemplateResult {
+  private renderShapeSvg(shape: AreaShape, style: string, title?: string): TemplateResult {
+    const titleEl = title !== undefined ? svg`<title>${title}</title>` : nothing;
     if (shape.type === "rect") {
       const rotation = shape.rotation_deg ?? 0;
       const transform = rotation
@@ -2296,37 +2308,41 @@ export class IrrigateConfigurator extends LitElement {
         transform=${transform}
         style=${style}
       >
-        <title>${title}</title>
+        ${titleEl}
       </rect>`;
     }
     if (shape.type === "circle") {
       const sweep = shape.sweep_deg ?? 360;
       if (sweep >= 359.999) {
         return svg`<circle cx=${shape.x} cy=${shape.y} r=${shape.radius} style=${style}>
-          <title>${title}</title>
+          ${titleEl}
         </circle>`;
       }
       return svg`<path
         d=${sectorPath(shape.x, shape.y, shape.radius, sweep, shape.azimuth_deg ?? 0)}
         style=${style}
       >
-        <title>${title}</title>
+        ${titleEl}
       </path>`;
     }
     const points = shape.points.map(([x, y]) => `${x},${y}`).join(" ");
     return svg`<polygon points=${points} style=${style}>
-      <title>${title}</title>
+      ${titleEl}
     </polygon>`;
   }
 
-  private renderAreaSvg(area: Area, color: string): TemplateResult {
+  private renderAreaSvg(area: Area, color: string, index: number): TemplateResult {
     const title = area.name || area.id;
+    const cutouts = area.cutouts ?? [];
     const outerStyle = `fill:${color};fill-opacity:0.22;stroke:${color};stroke-width:0.05;vector-effect:non-scaling-stroke`;
-    const cutoutStyle = `fill:url(#cutout-hatch);stroke:${color};stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke`;
+    const cutoutStyle = `fill:transparent;stroke:${color};stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke`;
+    const outer = this.renderShapeSvg(area.shape, outerStyle, title);
     return svg`<g>
-      ${this.renderShapeSvg(area.shape, outerStyle, title)}
-      ${(area.cutouts ?? []).map((cutout, index) =>
-        this.renderShapeSvg(cutout, cutoutStyle, `${title} · cutout ${index + 1}`),
+      ${cutouts.length > 0
+        ? svg`<g mask="url(#${`area-cutout-mask-${index}`})">${outer}</g>`
+        : outer}
+      ${cutouts.map((cutout, cutoutIndex) =>
+        this.renderShapeSvg(cutout, cutoutStyle, `${title} · cutout ${cutoutIndex + 1}`),
       )}
     </g>`;
   }
