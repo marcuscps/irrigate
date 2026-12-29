@@ -364,6 +364,38 @@ def test_hydraulic_flow_ok_and_sequential_budget() -> None:
     )
 
 
+def test_merged_hydraulic_feeds_checked_upstream() -> None:
+    """Merged feeds put demand on every upstream branch."""
+    config = make_config(
+        zones=[zone("z1", 12, supply_node="tank")],
+        hydraulics={
+            "nodes": [
+                {"id": "mains", "name": "Water main", "kind": "source"},
+                {"id": "rain", "name": "Rainwater", "kind": "rainwater"},
+                {"id": "tank", "name": "Reservoir", "kind": "reservoir"},
+            ],
+            "edges": [
+                {"from": "mains", "to": "tank", "max_flow_lpm": 10},
+                {"from": "rain", "to": "tank", "max_flow_lpm": 20},
+            ],
+        },
+        sequences=[
+            {
+                "id": "seq",
+                "root": {"type": "serial", "steps": [{"zone": "z1", "duration_s": 60}]},
+            }
+        ],
+    )
+    plan = build_plan(config, "seq")
+    warnings = plan["analysis"]["warnings"]
+    assert any(
+        "Connection 'Water main' -> 'Reservoir' needs 12.0 L/min" in item
+        for item in warnings
+    )
+    assert not any("Rainwater" in item for item in warnings)
+    assert plan["analysis"]["errors"] == []
+
+
 def test_supply_node_override_limits_checked_node() -> None:
     """Supply node override limits checked node."""
     config = make_config(

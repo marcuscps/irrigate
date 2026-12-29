@@ -491,36 +491,55 @@ function layoutHydraulicNodes(
 ): { width: number; height: number; boxes: Map<string, HydraulicNodeBox> } {
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const childIds = new Map<string, string[]>();
+  const parentIds = new Map<string, string[]>();
   const incoming = new Set<string>();
   for (const node of nodes) {
     childIds.set(node.id, []);
+    parentIds.set(node.id, []);
   }
   for (const edge of edges) {
     if (!nodeById.has(edge.from) || !nodeById.has(edge.to)) {
       continue;
     }
     childIds.get(edge.from)!.push(edge.to);
+    parentIds.get(edge.to)!.push(edge.from);
     incoming.add(edge.to);
   }
 
   const roots = nodes.filter((node) => !incoming.has(node.id)).map((node) => node.id);
   const depth = new Map<string, number>();
-  const visit = (id: string, level: number): void => {
-    if (depth.has(id)) {
-      return;
-    }
-    depth.set(id, level);
-    for (const child of childIds.get(id) ?? []) {
-      visit(child, level + 1);
-    }
-  };
+  const remainingParents = new Map(
+    nodes.map((node) => [node.id, parentIds.get(node.id)!.length]),
+  );
+  const queue = [...roots];
   for (const root of roots) {
-    visit(root, 0);
+    depth.set(root, 0);
+  }
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const current = queue[cursor];
+    const currentDepth = depth.get(current) ?? 0;
+    for (const child of childIds.get(current) ?? []) {
+      depth.set(child, Math.max(depth.get(child) ?? 0, currentDepth + 1));
+      const remaining = (remainingParents.get(child) ?? 1) - 1;
+      remainingParents.set(child, remaining);
+      if (remaining === 0) {
+        queue.push(child);
+      }
+    }
   }
   for (const node of nodes) {
     if (!depth.has(node.id)) {
+      depth.set(node.id, 0);
       roots.push(node.id);
-      visit(node.id, 0);
+    }
+  }
+
+  // Use one primary parent per node for vertical placement so merged nodes are not laid out twice.
+  const treeChildren = new Map(nodes.map((node) => [node.id, [] as string[]]));
+  for (const node of nodes) {
+    const parents = parentIds.get(node.id) ?? [];
+    if (parents.length > 0) {
+      treeChildren.get(parents[0])!.push(node.id);
     }
   }
 
@@ -553,10 +572,7 @@ function layoutHydraulicNodes(
       return 0;
     }
     visiting.add(id);
-    const level = depth.get(id) ?? 0;
-    const children = (childIds.get(id) ?? []).filter(
-      (child) => depth.get(child) === level + 1,
-    );
+    const children = treeChildren.get(id) ?? [];
     let top: number;
     if (children.length === 0) {
       top = leafCursor * (NODE_HEIGHT + NODE_GAP_Y);
@@ -2961,7 +2977,10 @@ export class IrrigateConfigurator extends LitElement {
       <div class="section-head compact">
         <div>
           <h2>Connections</h2>
-          <p class="muted">Edges carry water from one node to another. Each node has at most one incoming edge.</p>
+          <p class="muted">
+            Edges carry water from one node to another. Multiple incoming edges can merge feeds, but the
+            network must stay acyclic.
+          </p>
         </div>
         <div class="row">${this.renderCollapseAllButton(this.edgeCollapseKeys())}</div>
       </div>
@@ -3070,8 +3089,10 @@ export class IrrigateConfigurator extends LitElement {
     const base = ["hydraulics", "edges", index] as (string | number)[];
     const nodeOptions = config.hydraulics.nodes.map((node) => ({
       value: node.id,
-      label: `${node.name || node.id} (${node.kind})`,
+      label: `${node.name || node.id} (${KIND_LABELS[node.kind] ?? node.kind})`,
     }));
+    const nodeName = (id: string): string =>
+      config.hydraulics.nodes.find((node) => node.id === id)?.name || id;
     const collapseKey = `edge:${edge.from}:${edge.to}:${index}`;
     const summaryText = edgeSummary(edge);
     return html`<details
@@ -3082,7 +3103,7 @@ export class IrrigateConfigurator extends LitElement {
       <summary class="card-head">
         <div class="card-title">
           <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${edge.from} → ${edge.to}</h3>
+          <h3>${nodeName(edge.from)} → ${nodeName(edge.to)}</h3>
           <span class="collapsed-summary">${summaryText}</span>
         </div>
         <button

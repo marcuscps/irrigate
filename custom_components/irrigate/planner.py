@@ -73,9 +73,9 @@ def _hydraulic_paths(
     roots: list[str],
 ) -> tuple[list[str], list[tuple[str, str]]] | None:
     """Return (nodes, edges) upstream from a zone's supply point."""
-    parent: dict[str, str] = {
-        edge["to"]: edge["from"] for edge in config["hydraulics"]["edges"]
-    }
+    incoming: dict[str, list[str]] = {}
+    for edge in config["hydraulics"]["edges"]:
+        incoming.setdefault(edge["to"], []).append(edge["from"])
     node_ids = {node["id"] for node in config["hydraulics"]["nodes"]}
     supply = zone["supply_node"]
     if supply is None and zone["controller_id"] is not None:
@@ -89,13 +89,22 @@ def _hydraulic_paths(
 
     nodes: list[str] = []
     edges: list[tuple[str, str]] = []
-    current: str | None = supply
-    while current is not None:
+    seen_nodes: set[str] = set()
+    seen_edges: set[tuple[str, str]] = set()
+    stack = [supply]
+    while stack:
+        current = stack.pop()
+        if current in seen_nodes:
+            continue
+        seen_nodes.add(current)
         nodes.append(current)
-        upstream = parent.get(current)
-        if upstream is not None:
-            edges.append((upstream, current))
-        current = upstream
+        for upstream in incoming.get(current, []):
+            edge_key = (upstream, current)
+            if edge_key not in seen_edges:
+                seen_edges.add(edge_key)
+                edges.append(edge_key)
+            if upstream not in seen_nodes:
+                stack.append(upstream)
     return nodes, edges
 
 

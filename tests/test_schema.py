@@ -280,21 +280,6 @@ def test_hydraulic_validation_errors() -> None:
                         {"id": "b", "kind": "manifold"},
                         {"id": "c", "kind": "manifold"},
                     ],
-                    "edges": [{"from": "a", "to": "c"}, {"from": "b", "to": "c"}],
-                }
-            }
-        )
-    assert "incoming edge" in exc_info.value.msg
-
-    with pytest.raises(probatio.Invalid) as exc_info:
-        validate_config(
-            {
-                "hydraulics": {
-                    "nodes": [
-                        {"id": "a", "kind": "source"},
-                        {"id": "b", "kind": "manifold"},
-                        {"id": "c", "kind": "manifold"},
-                    ],
                     "edges": [
                         {"from": "a", "to": "b"},
                         {"from": "b", "to": "c"},
@@ -304,6 +289,27 @@ def test_hydraulic_validation_errors() -> None:
             }
         )
     assert "cycle" in exc_info.value.msg
+
+
+def test_hydraulic_multiple_incoming_edges_allowed() -> None:
+    """Multiple feeds can merge into one node while cycles remain invalid."""
+    config = validate_config(
+        {
+            "hydraulics": {
+                "nodes": [
+                    {"id": "mains", "name": "Water main", "kind": "source"},
+                    {"id": "rain", "name": "Rainwater", "kind": "rainwater"},
+                    {"id": "tank", "name": "Reservoir", "kind": "reservoir"},
+                ],
+                "edges": [
+                    {"from": "mains", "to": "tank"},
+                    {"from": "rain", "to": "tank"},
+                ],
+            }
+        }
+    )
+    assert len(config["hydraulics"]["edges"]) == 2
+    assert validate_config(config) == config
 
 
 def test_area_color_optional_and_validated() -> None:

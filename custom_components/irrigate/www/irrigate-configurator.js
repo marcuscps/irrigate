@@ -1,5 +1,5 @@
 // node_modules/@lit/reactive-element/css-tag.js
-var o = globalThis, m = o.ShadowRoot && (o.ShadyCSS === void 0 || o.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, h = Symbol(), _ = /* @__PURE__ */ new WeakMap(), i = class {
+var o = globalThis, m = o.ShadowRoot && (o.ShadyCSS === void 0 || o.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, h = Symbol(), g = /* @__PURE__ */ new WeakMap(), i = class {
 	constructor(e, t, n) {
 		if (this._$cssResult$ = !0, n !== h) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
 		this.cssText = e, this.t = t;
@@ -8,7 +8,7 @@ var o = globalThis, m = o.ShadowRoot && (o.ShadyCSS === void 0 || o.ShadyCSS.nat
 		let e = this.o, t = this.t;
 		if (m && e === void 0) {
 			let n = t !== void 0 && t.length === 1;
-			n && (e = _.get(t)), e === void 0 && ((this.o = e = new CSSStyleSheet()).replaceSync(this.cssText), n && _.set(t, e));
+			n && (e = g.get(t)), e === void 0 && ((this.o = e = new CSSStyleSheet()).replaceSync(this.cssText), n && g.set(t, e));
 		}
 		return e;
 	}
@@ -31,11 +31,11 @@ var o = globalThis, m = o.ShadowRoot && (o.ShadyCSS === void 0 || o.ShadyCSS.nat
 	return a(t);
 })(e) : e, 
 // node_modules/@lit/reactive-element/reactive-element.js
-{ is: l, defineProperty: u, getOwnPropertyDescriptor: d, getOwnPropertyNames: f, getOwnPropertySymbols: p, getPrototypeOf: ee } = Object, t = globalThis, n = t.trustedTypes, g = n ? n.emptyScript : "", r = t.reactiveElementPolyfillSupport, v = (e, t) => e, y = {
+{ is: l, defineProperty: u, getOwnPropertyDescriptor: d, getOwnPropertyNames: f, getOwnPropertySymbols: p, getPrototypeOf: ee } = Object, t = globalThis, n = t.trustedTypes, te = n ? n.emptyScript : "", r = t.reactiveElementPolyfillSupport, _ = (e, t) => e, v = {
 	toAttribute(e, t) {
 		switch (t) {
 			case Boolean:
-				e = e ? g : null;
+				e = e ? te : null;
 				break;
 			case Object:
 			case Array: e = e == null ? e : JSON.stringify(e);
@@ -60,13 +60,13 @@ var o = globalThis, m = o.ShadowRoot && (o.ShadyCSS === void 0 || o.ShadyCSS.nat
 		}
 		return n;
 	}
-}, te = (e, t) => !l(e, t), ne = {
+}, y = (e, t) => !l(e, t), ne = {
 	attribute: !0,
 	type: String,
-	converter: y,
+	converter: v,
 	reflect: !1,
 	useDefault: !1,
-	hasChanged: te
+	hasChanged: y
 };
 Symbol.metadata ??= Symbol("metadata"), t.litPropertyMetadata ??= /* @__PURE__ */ new WeakMap();
 var b = class extends HTMLElement {
@@ -105,13 +105,13 @@ var b = class extends HTMLElement {
 		return this.elementProperties.get(e) ?? ne;
 	}
 	static _$Ei() {
-		if (this.hasOwnProperty(v("elementProperties"))) return;
+		if (this.hasOwnProperty(_("elementProperties"))) return;
 		let e = ee(this);
 		e.finalize(), e.l !== void 0 && (this.l = [...e.l]), this.elementProperties = new Map(e.elementProperties);
 	}
 	static finalize() {
-		if (this.hasOwnProperty(v("finalized"))) return;
-		if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(v("properties"))) {
+		if (this.hasOwnProperty(_("finalized"))) return;
+		if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(_("properties"))) {
 			let e = this.properties, t = [...f(e), ...p(e)];
 			for (let n of t) this.createProperty(n, e[n]);
 		}
@@ -173,14 +173,14 @@ var b = class extends HTMLElement {
 	_$ET(e, t) {
 		let n = this.constructor.elementProperties.get(e), r = this.constructor._$Eu(e, n);
 		if (r !== void 0 && !0 === n.reflect) {
-			let i = (n.converter?.toAttribute === void 0 ? y : n.converter).toAttribute(t, n.type);
+			let i = (n.converter?.toAttribute === void 0 ? v : n.converter).toAttribute(t, n.type);
 			this._$Em = e, i == null ? this.removeAttribute(r) : this.setAttribute(r, i), this._$Em = null;
 		}
 	}
 	_$AK(e, t) {
 		let n = this.constructor, r = n._$Eh.get(e);
 		if (r !== void 0 && this._$Em !== r) {
-			let e = n.getPropertyOptions(r), i = typeof e.converter == "function" ? { fromAttribute: e.converter } : e.converter?.fromAttribute === void 0 ? y : e.converter;
+			let e = n.getPropertyOptions(r), i = typeof e.converter == "function" ? { fromAttribute: e.converter } : e.converter?.fromAttribute === void 0 ? v : e.converter;
 			this._$Em = r;
 			let a = i.fromAttribute(t, e.type);
 			this[r] = a ?? this._$Ej?.get(r) ?? a, this._$Em = null;
@@ -189,7 +189,7 @@ var b = class extends HTMLElement {
 	requestUpdate(e, t, n, r = !1, i) {
 		if (e !== void 0) {
 			let a = this.constructor;
-			if (!1 === r && (i = this[e]), n ??= a.getPropertyOptions(e), !((n.hasChanged ?? te)(i, t) || n.useDefault && n.reflect && i === this._$Ej?.get(e) && !this.hasAttribute(a._$Eu(e, n)))) return;
+			if (!1 === r && (i = this[e]), n ??= a.getPropertyOptions(e), !((n.hasChanged ?? y)(i, t) || n.useDefault && n.reflect && i === this._$Ej?.get(e) && !this.hasAttribute(a._$Eu(e, n)))) return;
 			this.C(e, t, n);
 		}
 		!1 === this.isUpdatePending && (this._$ES = this._$EP());
@@ -253,7 +253,7 @@ var b = class extends HTMLElement {
 	updated(e) {}
 	firstUpdated(e) {}
 };
-b.elementStyles = [], b.shadowRootOptions = { mode: "open" }, b[v("elementProperties")] = /* @__PURE__ */ new Map(), b[v("finalized")] = /* @__PURE__ */ new Map(), r?.({ ReactiveElement: b }), (t.reactiveElementVersions ??= []).push("2.1.2");
+b.elementStyles = [], b.shadowRootOptions = { mode: "open" }, b[_("elementProperties")] = /* @__PURE__ */ new Map(), b[_("finalized")] = /* @__PURE__ */ new Map(), r?.({ ReactiveElement: b }), (t.reactiveElementVersions ??= []).push("2.1.2");
 // node_modules/lit-html/lit-html.js
 var re = globalThis, ie = (e) => e, x = re.trustedTypes, ae = x ? x.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, oe = "$lit$", S = `lit$${Math.random().toFixed(9).slice(2)}$`, se = "?" + S, ce = `<${se}>`, C = document, w = () => C.createComment(""), T = (e) => e === null || typeof e != "object" && typeof e != "function", le = Array.isArray, ue = "[ 	\n\f\r]", E = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, de = /-->/g, et = />/g, D = RegExp(`>|${ue}(?:([^\\s"'>=/]+)(${ue}*=${ue}*(?:[^ 	
 \f\r"'\`<>=]|("|')|))|$)`, "g"), tt = /'/g, nt = /"/g, rt = /^(?:script|style|textarea|title)$/i, it = (e) => (t, ...n) => ({
@@ -2536,7 +2536,10 @@ var $ = class extends R {
       <div class="section-head compact">
         <div>
           <h2>Connections</h2>
-          <p class="muted">Edges carry water from one node to another. Each node has at most one incoming edge.</p>
+          <p class="muted">
+            Edges carry water from one node to another. Multiple incoming edges can merge feeds, but the
+            network must stay acyclic.
+          </p>
         </div>
         <div class="row">${this.renderCollapseAllButton(this.edgeCollapseKeys())}</div>
       </div>
@@ -2614,18 +2617,18 @@ var $ = class extends R {
 			t
 		], i = n.hydraulics.nodes.map((e) => ({
 			value: e.id,
-			label: `${e.name || e.id} (${e.kind})`
-		})), a = `edge:${e.from}:${e.to}:${t}`, o = cr(e);
+			label: `${e.name || e.id} (${G[e.kind] ?? e.kind})`
+		})), a = (e) => n.hydraulics.nodes.find((t) => t.id === e)?.name || e, o = `edge:${e.from}:${e.to}:${t}`, s = cr(e);
 		return O`<details
       class="card collapsible"
-      ?open=${!this.collapsed.has(a)}
-      @toggle=${(e) => this.recordToggle(a, e)}
+      ?open=${!this.collapsed.has(o)}
+      @toggle=${(e) => this.recordToggle(o, e)}
     >
       <summary class="card-head">
         <div class="card-title">
           <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${e.from} → ${e.to}</h3>
-          <span class="collapsed-summary">${o}</span>
+          <h3>${a(e.from)} → ${a(e.to)}</h3>
+          <span class="collapsed-summary">${s}</span>
         </div>
         <button
           class="danger small"
@@ -2658,20 +2661,28 @@ var $ = class extends R {
 		let { nodes: t, edges: n } = e.hydraulics;
 		if (t.length === 0) return O``;
 		let { width: r, height: i, boxes: a } = function(e, t) {
-			let n = new Map(e.map((e) => [e.id, e])), r = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Set();
-			for (let t of e) r.set(t.id, []);
-			for (let e of t) n.has(e.from) && n.has(e.to) && (r.get(e.from).push(e.to), i.add(e.to));
-			let a = e.filter((e) => !i.has(e.id)).map((e) => e.id), o = /* @__PURE__ */ new Map(), s = (e, t) => {
-				if (!o.has(e)) {
-					o.set(e, t);
-					for (let n of r.get(e) ?? []) s(n, t + 1);
+			let n = new Map(e.map((e) => [e.id, e])), r = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Map(), a = /* @__PURE__ */ new Set();
+			for (let t of e) r.set(t.id, []), i.set(t.id, []);
+			for (let e of t) n.has(e.from) && n.has(e.to) && (r.get(e.from).push(e.to), i.get(e.to).push(e.from), a.add(e.to));
+			let o = e.filter((e) => !a.has(e.id)).map((e) => e.id), s = /* @__PURE__ */ new Map(), c = new Map(e.map((e) => [e.id, i.get(e.id).length])), l = [...o];
+			for (let e of o) s.set(e, 0);
+			for (let e = 0; e < l.length; e += 1) {
+				let t = l[e], n = s.get(t) ?? 0;
+				for (let e of r.get(t) ?? []) {
+					s.set(e, Math.max(s.get(e) ?? 0, n + 1));
+					let t = (c.get(e) ?? 1) - 1;
+					c.set(e, t), t === 0 && l.push(e);
 				}
-			};
-			for (let e of a) s(e, 0);
-			for (let t of e) o.has(t.id) || (a.push(t.id), s(t.id, 0));
-			let c = Math.max(0, ...o.values()), l = Array.from({ length: c + 1 }, () => []);
-			for (let t of e) l[o.get(t.id) ?? 0].push(t.id);
-			let u = new Map(e.map((e) => [e.id, function(e) {
+			}
+			for (let t of e) s.has(t.id) || (s.set(t.id, 0), o.push(t.id));
+			let u = new Map(e.map((e) => [e.id, []]));
+			for (let t of e) {
+				let e = i.get(t.id) ?? [];
+				e.length > 0 && u.get(e[0]).push(t.id);
+			}
+			let d = Math.max(0, ...s.values()), f = Array.from({ length: d + 1 }, () => []);
+			for (let t of e) f[s.get(t.id) ?? 0].push(t.id);
+			let p = new Map(e.map((e) => [e.id, function(e) {
 				let t = e.name || e.id, n = [G[e.kind] ?? e.kind];
 				W(e.max_flow_lpm) ? n.push(`${U(e.max_flow_lpm, 1)} L/min`) : W(e.volume_l) && n.push(`${U(e.volume_l, 0)} L`);
 				let r = n.join(" · ");
@@ -2680,39 +2691,39 @@ var $ = class extends R {
 					subtitle: r,
 					width: Math.max(ei, Math.min(ti, Math.ceil(Math.max(t.length * 6.9, r.length * 5.7)) + q + ii))
 				};
-			}(e)])), d = l.map((e) => Math.max(0, ...e.map((e) => u.get(e).width))), f = [], p = ri;
-			for (let e = 0; e <= c; e += 1) f.push(p), p += d[e] + ni;
-			let ee = p - ni + ri, m = /* @__PURE__ */ new Map(), h = /* @__PURE__ */ new Set(), g = 0, _ = (e) => {
-				let t = m.get(e);
+			}(e)])), ee = f.map((e) => Math.max(0, ...e.map((e) => p.get(e).width))), m = [], h = ri;
+			for (let e = 0; e <= d; e += 1) m.push(h), h += ee[e] + ni;
+			let te = h - ni + ri, g = /* @__PURE__ */ new Map(), _ = /* @__PURE__ */ new Set(), v = 0, y = (e) => {
+				let t = g.get(e);
 				if (t !== void 0) return t;
-				if (h.has(e)) return 0;
-				h.add(e);
-				let n = o.get(e) ?? 0, i = (r.get(e) ?? []).filter((e) => o.get(e) === n + 1), a;
-				if (i.length === 0) a = g * 76, g += 1;
+				if (_.has(e)) return 0;
+				_.add(e);
+				let n = u.get(e) ?? [], r;
+				if (n.length === 0) r = v * 76, v += 1;
 				else {
-					let e = i.map(_);
-					a = (e[0] + e[e.length - 1]) / 2;
+					let e = n.map(y);
+					r = (e[0] + e[e.length - 1]) / 2;
 				}
-				return h.delete(e), m.set(e, a), a;
+				return _.delete(e), g.set(e, r), r;
 			};
-			for (let e of a) _(e);
-			for (let t of e) _(t.id);
-			let v = (g > 0 ? (g - 1) * 76 + K : K) + 52, y = /* @__PURE__ */ new Map();
+			for (let e of o) y(e);
+			for (let t of e) y(t.id);
+			let ne = (v > 0 ? (v - 1) * 76 + K : K) + 52, b = /* @__PURE__ */ new Map();
 			for (let t of e) {
-				let e = o.get(t.id) ?? 0, n = u.get(t.id);
-				y.set(t.id, {
+				let e = s.get(t.id) ?? 0, n = p.get(t.id);
+				b.set(t.id, {
 					node: t,
-					x: f[e] + (d[e] - n.width) / 2,
-					y: (m.get(t.id) ?? 0) + ri,
+					x: m[e] + (ee[e] - n.width) / 2,
+					y: (g.get(t.id) ?? 0) + ri,
 					width: n.width,
 					title: n.title,
 					subtitle: n.subtitle
 				});
 			}
 			return {
-				width: ee,
-				height: v,
-				boxes: y
+				width: te,
+				height: ne,
+				boxes: b
 			};
 		}(t, n);
 		return O`<svg viewBox="0 0 ${r} ${i}" class="hydraulic-svg">

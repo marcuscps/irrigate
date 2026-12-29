@@ -797,7 +797,7 @@ def validate_config(data: Any) -> dict[str, Any]:  # noqa: C901
             )
         node_ids[node["id"]] = node
 
-    parent: dict[str, str] = {}
+    outgoing: dict[str, list[str]] = {node_id: [] for node_id in node_ids}
     for index, edge in enumerate(hydraulics["edges"]):
         for end in ("from", "to"):
             if edge[end] not in node_ids:
@@ -810,20 +810,20 @@ def validate_config(data: Any) -> dict[str, Any]:  # noqa: C901
                 ["hydraulics", "edges", str(index)],
                 "an edge cannot connect a node to itself",
             )
-        if edge["to"] in parent:
-            _fail(
-                ["hydraulics", "edges", str(index), "to"],
-                f"node '{edge['to']}' already has an incoming edge",
-            )
-        parent[edge["to"]] = edge["from"]
+        outgoing[edge["from"]].append(edge["to"])
+
+    checked: set[str] = set()
 
     def _check_cycle(node_id: str, trail: set[str]) -> None:
         if node_id in trail:
             _fail(["hydraulics", "edges"], "hydraulic network contains a cycle")
-        if node_id in parent:
-            trail.add(node_id)
-            _check_cycle(parent[node_id], trail)
-            trail.remove(node_id)
+        if node_id in checked:
+            return
+        trail.add(node_id)
+        for target in outgoing[node_id]:
+            _check_cycle(target, trail)
+        trail.remove(node_id)
+        checked.add(node_id)
 
     for node_id in node_ids:
         _check_cycle(node_id, set())

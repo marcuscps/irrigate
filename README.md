@@ -105,8 +105,9 @@ The normalized document contains these top-level sections:
   `manifold`, with optional `max_flow_lpm`, `pressure_bar`, `max_pressure_bar`,
   `volume_l`) and directed `edges` (`from`, `to`, optional `max_flow_lpm`,
   `length_m`, `diameter_mm`). Rainwater tanks and reservoirs are storage nodes
-  with an optional volume. The network must be acyclic and each node may have
-  at most one incoming edge.
+  with an optional volume. The network must be acyclic; nodes may have multiple
+  incoming edges so feeds can merge (for example mains and rainwater into a
+  reservoir).
 
 ## Panel and WebSocket API
 
