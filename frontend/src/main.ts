@@ -1557,6 +1557,27 @@ export class IrrigateConfigurator extends LitElement {
     </button>`;
   }
 
+  private renderTextActionButton(
+    text: string,
+    label: string,
+    onClick: () => void,
+    options: { disabled?: boolean } = {},
+  ): TemplateResult {
+    return html`<button
+      class="small"
+      ?disabled=${options.disabled === true}
+      title=${label}
+      aria-label=${label}
+      @click=${(event: Event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onClick();
+      }}
+    >
+      ${text}
+    </button>`;
+  }
+
   private renderCollapseAllButton(keys: string[], label = "all"): TemplateResult {
     const collapsed = this.allCollapsed(keys);
     const action = collapsed ? "Expand all" : "Collapse all";
@@ -3308,14 +3329,14 @@ export class IrrigateConfigurator extends LitElement {
         )}
       </div>
       <div class="row">
-        ${this.renderActionButton(
-          "add",
+        ${this.renderTextActionButton(
+          "+ zone",
           "Add zone step",
           () => this.addStep(sequenceIndex, path, "zone"),
           { disabled: config.zones.length === 0 },
         )}
-        ${this.renderActionButton(
-          "add",
+        ${this.renderTextActionButton(
+          "+ group",
           "Add nested group",
           () => this.addStep(sequenceIndex, path, "group"),
           { disabled: config.zones.length === 0 },

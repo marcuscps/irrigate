@@ -1281,6 +1281,19 @@ var so = class extends I {
   </svg>`}
     </button>`;
 	}
+	renderTextActionButton(e, t, n, r = {}) {
+		return k`<button
+      class="small"
+      ?disabled=${r.disabled === !0}
+      title=${t}
+      aria-label=${t}
+      @click=${(e) => {
+			e.preventDefault(), e.stopPropagation(), n();
+		}}
+    >
+      ${e}
+    </button>`;
+	}
 	renderCollapseAllButton(e, t = "all") {
 		let n = this.allCollapsed(e), r = `${n ? "Expand all" : "Collapse all"} ${t}`, i = n ? A`<svg
           width="14"
@@ -2476,8 +2489,8 @@ var so = class extends I {
 		], !1, o.steps.length > 1))}
       </div>
       <div class="row">
-        ${this.renderActionButton("add", "Add zone step", () => this.addStep(e, n, "zone"), { disabled: a.zones.length === 0 })}
-        ${this.renderActionButton("add", "Add nested group", () => this.addStep(e, n, "group"), { disabled: a.zones.length === 0 })}
+        ${this.renderTextActionButton("+ zone", "Add zone step", () => this.addStep(e, n, "zone"), { disabled: a.zones.length === 0 })}
+        ${this.renderTextActionButton("+ group", "Add nested group", () => this.addStep(e, n, "group"), { disabled: a.zones.length === 0 })}
       </div>
     </div>`;
 	}
