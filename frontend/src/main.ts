@@ -3942,7 +3942,7 @@ export class IrrigateConfigurator extends LitElement {
               (value) => setShape("azimuth_deg", value ?? 0),
               { min: -360, max: 720 },
             ),
-            "0° = north, increasing clockwise. 360° sweep is a full circle.",
+            "0° = north, increasing clockwise.",
           )}
         </div>
       `;

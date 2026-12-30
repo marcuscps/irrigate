@@ -2672,7 +2672,7 @@ var ic = class extends j {
           ${Q("Azimuth (°)", X(e.azimuth_deg ?? 0, (e) => n("azimuth_deg", e ?? 0), {
 			min: -360,
 			max: 720
-		}), "0° = north, increasing clockwise. 360° sweep is a full circle.")}
+		}), "0° = north, increasing clockwise.")}
         </div>
       ` : w`<label class="field">
       <span class="label">Polygon points (one x, y pair per line, metres)</span>
