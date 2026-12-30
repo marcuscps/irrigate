@@ -942,11 +942,11 @@ function q(e) {
 		return String(e);
 	}
 }
-var oa = "irrigate.emitter", J = "irrigate.cutout", Y = 1;
-function sa(e) {
+var oa = "irrigate.emitter", sa = "irrigate.cutout", J = 1;
+function ca(e) {
 	return e === void 0 || H(e);
 }
-function ca(e) {
+function la(e) {
 	if (!e || typeof e != "object" || e.type !== "sector" && e.type !== "rect" && e.type !== "drip" || !H(e.flow_lpm) || !Array.isArray(e.position) || e.position.length !== 2 || !e.position.every((e) => H(e)) || e.area_id !== void 0 && typeof e.area_id != "string") return !1;
 	for (let t of [
 		"radius",
@@ -958,28 +958,28 @@ function ca(e) {
 	]) if (e[t] !== void 0 && !H(e[t])) return !1;
 	return !(e.type === "sector" && !H(e.radius) || e.type === "rect" && (!H(e.width) || !H(e.length)));
 }
-function la(e) {
-	return !e || typeof e != "object" ? !1 : e.type === "rect" ? H(e.x) && H(e.y) && H(e.width) && e.width > 0 && H(e.height) && e.height > 0 && sa(e.rotation_deg) : e.type === "circle" ? H(e.x) && H(e.y) && H(e.radius) && e.radius > 0 && sa(e.sweep_deg) && (e.sweep_deg === void 0 || H(e.sweep_deg) && e.sweep_deg > 0 && e.sweep_deg <= 360) && sa(e.azimuth_deg) : e.type === "polygon" && Array.isArray(e.points) && e.points.length >= 3 && e.points.every((e) => Array.isArray(e) && e.length === 2 && H(e[0]) && H(e[1]));
-}
 function ua(e) {
+	return !e || typeof e != "object" ? !1 : e.type === "rect" ? H(e.x) && H(e.y) && H(e.width) && e.width > 0 && H(e.height) && e.height > 0 && ca(e.rotation_deg) : e.type === "circle" ? H(e.x) && H(e.y) && H(e.radius) && e.radius > 0 && ca(e.sweep_deg) && (e.sweep_deg === void 0 || H(e.sweep_deg) && e.sweep_deg > 0 && e.sweep_deg <= 360) && ca(e.azimuth_deg) : e.type === "polygon" && Array.isArray(e.points) && e.points.length >= 3 && e.points.every((e) => Array.isArray(e) && e.length === 2 && H(e[0]) && H(e[1]));
+}
+function da(e) {
 	let t = e.kind === "emitter" ? {
 		type: oa,
-		version: Y,
+		version: J,
 		emitter: e.value
 	} : {
-		type: J,
-		version: Y,
+		type: sa,
+		version: J,
 		cutout: e.value
 	};
 	return JSON.stringify(t);
 }
-function da(e) {
+function eo(e) {
 	try {
 		let t = JSON.parse(e);
-		return t.version === Y ? t.type === oa && ca(t.emitter) ? {
+		return t.version === J ? t.type === oa && la(t.emitter) ? {
 			kind: "emitter",
 			value: L(t.emitter)
-		} : t.type === J && la(t.cutout) ? {
+		} : t.type === sa && ua(t.cutout) ? {
 			kind: "cutout",
 			value: L(t.cutout)
 		} : null : null;
@@ -987,23 +987,23 @@ function da(e) {
 		return null;
 	}
 }
-function eo(e) {
+function to(e) {
 	try {
 		let t = JSON.parse(e);
-		return t.version === Y && (t.type === oa || t.type === J);
+		return t.version === J && (t.type === oa || t.type === sa);
 	} catch {
 		return !1;
 	}
 }
-function to(e, t) {
+function no(e, t) {
 	if (e.kind === "zone") return e.zone_id === t ? null : e;
-	let n = e.steps.map((e) => to(e, t)).filter((e) => e !== null);
+	let n = e.steps.map((e) => no(e, t)).filter((e) => e !== null);
 	return n.length === 0 ? null : {
 		kind: e.kind,
 		steps: n
 	};
 }
-function X(e, t, n = {}) {
+function Y(e, t, n = {}) {
 	return k`<input
     type=${n.type ?? "text"}
     class=${n.mono ? "mono" : ""}
@@ -1013,7 +1013,7 @@ function X(e, t, n = {}) {
     @input=${(e) => t(e.target.value)}
   />`;
 }
-function no(e, t, n, r = {}) {
+function ro(e, t, n, r = {}) {
 	let i = t ? dr(e, t) : r.label ?? "";
 	return k`<ha-entity-picker
     .hass=${e}
@@ -1025,7 +1025,7 @@ function no(e, t, n, r = {}) {
     @value-changed=${(e) => n(e.detail.value || void 0)}
   ></ha-entity-picker>`;
 }
-async function ro(e) {
+async function io(e) {
 	await customElements.whenDefined("ha-entity-picker"), await e.updateComplete;
 	let t = e.shadowRoot?.querySelector("ha-generic-picker");
 	if (!t) return;
@@ -1043,7 +1043,7 @@ async function ro(e) {
 	let a = document.createElement("style");
 	a.dataset.irrigatePickerHeight = "", a.textContent = "ha-combo-box-item { --ha-combo-box-item-min-height: 36px !important; --ha-combo-box-item-two-line-min-height: 36px !important; }", i.appendChild(a);
 }
-function Z(e, t, n = {}) {
+function X(e, t, n = {}) {
 	return k`<input
     type="number"
     .value=${e == null ? "" : String(e)}
@@ -1059,14 +1059,14 @@ function Z(e, t, n = {}) {
 	}(e.target.value))}
   />`;
 }
-function io(e, t, n = {}) {
-	return Z(e == null ? void 0 : e / 60, (e) => t(e === void 0 ? void 0 : e * 60), {
+function ao(e, t, n = {}) {
+	return X(e == null ? void 0 : e / 60, (e) => t(e === void 0 ? void 0 : e * 60), {
 		min: 0,
 		step: "any",
 		...n
 	});
 }
-function Q(e, t, n, r = {}) {
+function Z(e, t, n, r = {}) {
 	return k`<select
     ?disabled=${r.disabled ?? !1}
     @change=${(e) => n(e.target.value)}
@@ -1075,7 +1075,7 @@ function Q(e, t, n, r = {}) {
     ${t.map((t) => k`<option value=${t.value} ?selected=${e === t.value}>${t.label}</option>`)}
   </select>`;
 }
-function ao(e, t, n) {
+function oo(e, t, n) {
 	return k`<label class="check">
     <input
       type="checkbox"
@@ -1085,14 +1085,23 @@ function ao(e, t, n) {
     <span>${n}</span>
   </label>`;
 }
-function $(e, t, n, r = {}) {
+function Q(e, t, n, r = {}) {
 	return k`<label class="field ${r.wide ? "wide" : ""}">
     <span class="label">${e}</span>
     ${t}
     ${n ? k`<span class="hint">${n}</span>` : M}
   </label>`;
 }
-var oo = class extends I {
+function $(e, t, n) {
+	return k`<div class="card-title">
+    <span class="collapse-caret" aria-hidden="true">▸</span>
+    <div class="card-title-body">
+      <div class="card-title-row">${e}${t}</div>
+      <span class="collapsed-summary">${n}</span>
+    </div>
+  </div>`;
+}
+var so = class extends I {
 	constructor(...e) {
 		super(...e), this.hass = null, this.config = null, this.loading = !0, this.saving = !1, this.dirty = !1, this.error = null, this.status = null, this.warnings = [], this.entryId = null, this.tab = "zones", this.plan = null, this.previewSeq = "", this.previewMode = "scale", this.previewScale = 1, this.previewDurationMin = 10, this.previewLoading = !1, this.previewError = null, this.loadStarted = !1, this.collapsed = /* @__PURE__ */ new Set(), this.hiddenSchematicKinds = /* @__PURE__ */ new Set(), this.clipboardItem = null;
 	}
@@ -1106,7 +1115,7 @@ var oo = class extends I {
 		this.syncEntityPickerHeights();
 	}
 	syncEntityPickerHeights() {
-		for (let e of this.renderRoot.querySelectorAll("ha-entity-picker")) ro(e);
+		for (let e of this.renderRoot.querySelectorAll("ha-entity-picker")) io(e);
 	}
 	maybeLoad() {
 		this.hass && !this.loadStarted && (this.loadStarted = !0, this.load());
@@ -1378,7 +1387,7 @@ var oo = class extends I {
 			n.zones.splice(e, 1);
 			let i = [];
 			for (let e of n.sequences) {
-				let t = to(e.root, r);
+				let t = no(e.root, r);
 				t && (e.root = t, i.push(e));
 			}
 			n.sequences = i;
@@ -1402,16 +1411,16 @@ var oo = class extends I {
 	async writeClipboardItem(e) {
 		this.clipboardItem = L(e);
 		try {
-			await navigator.clipboard?.writeText(ua(e));
+			await navigator.clipboard?.writeText(da(e));
 		} catch {}
 	}
 	async readClipboardItem() {
 		try {
 			let e = await navigator.clipboard?.readText();
 			if (e) {
-				let t = da(e);
+				let t = eo(e);
 				if (t) return t;
-				if (eo(e)) return null;
+				if (to(e)) return null;
 			}
 		} catch {}
 		return this.clipboardItem ? L(this.clipboardItem) : null;
@@ -1831,23 +1840,18 @@ var oo = class extends I {
       @toggle=${(e) => this.recordToggle(c, e)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${e.name || e.id}</h3>
-          <code class="id-chip">${e.id}</code>
-          <span class="collapsed-summary">${l}</span>
-        </div>
+        ${$(k`<h3>${e.name || e.id}</h3>`, [k`<code class="id-chip">${e.id}</code>`], l)}
         ${this.renderActionButton("delete", "Delete zone", () => this.removeZone(t), { danger: !0 })}
       </summary>
       <div class="grid">
-        ${$("Name", X(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
-        ${$("Valve entity", no(this.hass, e.entity_id, (e) => this.setField([...r, "entity_id"], e ?? ""), { label: "Valve entity" }), "Entity that opens this valve (switch, valve, etc.).", { wide: !0 })}
-        ${$("Controller", Q(e.controller_id, i, (e) => this.setField([...r, "controller_id"], e || void 0), { placeholder: "None (standalone)" }))}
-        ${$("Supply node", Q(e.supply_node, a, (e) => this.setField([...r, "supply_node"], e || void 0), { placeholder: "From controller or default root" }))}
-        ${$("Max runtime (min)", io(e.max_runtime_s, (e) => this.setField([...r, "max_runtime_s"], e), { placeholder: "Unlimited" }), "Safety cap per activation. Blank means unlimited.")}
+        ${Q("Name", Y(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
+        ${Q("Valve entity", ro(this.hass, e.entity_id, (e) => this.setField([...r, "entity_id"], e ?? ""), { label: "Valve entity" }), "Entity that opens this valve (switch, valve, etc.).", { wide: !0 })}
+        ${Q("Controller", Z(e.controller_id, i, (e) => this.setField([...r, "controller_id"], e || void 0), { placeholder: "None (standalone)" }))}
+        ${Q("Supply node", Z(e.supply_node, a, (e) => this.setField([...r, "supply_node"], e || void 0), { placeholder: "From controller or default root" }))}
+        ${Q("Max runtime (min)", ao(e.max_runtime_s, (e) => this.setField([...r, "max_runtime_s"], e), { placeholder: "Unlimited" }), "Safety cap per activation. Blank means unlimited.")}
         <div class="field">
           <span class="label">Manual runs</span>
-          ${ao(e.allow_manual !== !1, (e) => this.setField([...r, "allow_manual"], e), "Allow manual / ad-hoc runs")}
+          ${oo(e.allow_manual !== !1, (e) => this.setField([...r, "allow_manual"], e), "Allow manual / ad-hoc runs")}
         </div>
       </div>
 
@@ -1861,7 +1865,7 @@ var oo = class extends I {
           </div>
         </div>
         ${s.length === 0 ? k`<div class="grid">
-              ${$("Design flow (L/min)", Z(e.flow_lpm, (e) => this.setField([...r, "flow_lpm"], e), { placeholder: "Optional" }), "Total zone flow, or add emitters below to derive it.")}
+              ${Q("Design flow (L/min)", X(e.flow_lpm, (e) => this.setField([...r, "flow_lpm"], e), { placeholder: "Optional" }), "Total zone flow, or add emitters below to derive it.")}
             </div>` : k`<div class="row wrap">
               <span class="muted small">Design flow from emitters:</span>
               <strong>${V(cn(e), 2)} L/min</strong>
@@ -1887,11 +1891,7 @@ var oo = class extends I {
       @toggle=${(e) => this.recordToggle(s, e)}
     >
       <summary class="subcard-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <strong>Emitter ${n + 1}</strong>
-          <span class="collapsed-summary">
-            ${e.type === "rect" ? A`<svg
+        ${$(k`<strong>Emitter ${n + 1}</strong>`, [], k`${e.type === "rect" ? A`<svg
       class="summary-icon"
       width="14"
       height="14"
@@ -1943,9 +1943,7 @@ var oo = class extends I {
     aria-hidden="true"
   >
     <path d="M8 2.5c2 2.4 3.5 4.1 3.5 6.1a3.5 3.5 0 0 1-7 0c0-2 1.5-3.7 3.5-6.1z" />
-  </svg>`}<span>${c}</span>
-          </span>
-        </div>
+  </svg>`}<span>${c}</span>`)}
         <div class="row">
           ${this.renderActionButton("copy", "Copy emitter", () => this.copyEmitter(t, n))}
           ${this.renderActionButton("cut", "Cut emitter", () => this.cutEmitter(t, n))}
@@ -1953,7 +1951,7 @@ var oo = class extends I {
         </div>
       </summary>
       <div class="grid">
-        ${$("Type", Q(e.type, [
+        ${Q("Type", Z(e.type, [
 			{
 				value: "sector",
 				label: "Sector / spray head"
@@ -1967,21 +1965,21 @@ var oo = class extends I {
 				label: "Point dripper"
 			}
 		], (e) => this.setEmitterType(t, n, e)))}
-        ${$("Flow (L/min)", Z(e.flow_lpm, (e) => this.setField([...o, "flow_lpm"], e ?? 0), { min: 0 }))}
-        ${$("Target area", Q(e.area_id, r, (e) => this.setField([...o, "area_id"], e || void 0), { placeholder: "Unassigned" }))}
+        ${Q("Flow (L/min)", X(e.flow_lpm, (e) => this.setField([...o, "flow_lpm"], e ?? 0), { min: 0 }))}
+        ${Q("Target area", Z(e.area_id, r, (e) => this.setField([...o, "area_id"], e || void 0), { placeholder: "Unassigned" }))}
         <div class="field-row">
-          ${$("Position X (m)", Z(e.position?.[0], (e) => l(0, e)))}
-          ${$("Position Y (m)", Z(e.position?.[1], (e) => l(1, e)))}
+          ${Q("Position X (m)", X(e.position?.[0], (e) => l(0, e)))}
+          ${Q("Position Y (m)", X(e.position?.[1], (e) => l(1, e)))}
         </div>
-        ${e.type === "sector" ? $("Radius (m)", Z(e.radius, (e) => this.setField([...o, "radius"], e ?? 1), { min: 0 })) : M}
-        ${e.type === "sector" ? $("Sweep (°)", Z(e.sweep_deg ?? 360, (e) => this.setField([...o, "sweep_deg"], e ?? 360), {
+        ${e.type === "sector" ? Q("Radius (m)", X(e.radius, (e) => this.setField([...o, "radius"], e ?? 1), { min: 0 })) : M}
+        ${e.type === "sector" ? Q("Sweep (°)", X(e.sweep_deg ?? 360, (e) => this.setField([...o, "sweep_deg"], e ?? 360), {
 			min: 0,
 			max: 360
 		})) : M}
-        ${e.type === "sector" ? $("Azimuth (°)", Z(e.azimuth_deg ?? 0, (e) => this.setField([...o, "azimuth_deg"], e ?? 0)), "0 = north, increasing clockwise.") : M}
-        ${e.type === "rect" ? $("Width (m)", Z(e.width, (e) => this.setField([...o, "width"], e ?? 1), { min: 0 })) : M}
-        ${e.type === "rect" ? $("Length (m)", Z(e.length, (e) => this.setField([...o, "length"], e ?? 1), { min: 0 })) : M}
-        ${e.type === "rect" ? $("Rotation (°)", Z(e.rotation_deg ?? 0, (e) => this.setField([...o, "rotation_deg"], e ?? 0))) : M}
+        ${e.type === "sector" ? Q("Azimuth (°)", X(e.azimuth_deg ?? 0, (e) => this.setField([...o, "azimuth_deg"], e ?? 0)), "0 = north, increasing clockwise.") : M}
+        ${e.type === "rect" ? Q("Width (m)", X(e.width, (e) => this.setField([...o, "width"], e ?? 1), { min: 0 })) : M}
+        ${e.type === "rect" ? Q("Length (m)", X(e.length, (e) => this.setField([...o, "length"], e ?? 1), { min: 0 })) : M}
+        ${e.type === "rect" ? Q("Rotation (°)", X(e.rotation_deg ?? 0, (e) => this.setField([...o, "rotation_deg"], e ?? 0))) : M}
       </div>
     </details>`;
 	}
@@ -2020,28 +2018,22 @@ var oo = class extends I {
       @toggle=${(e) => this.recordToggle(a, e)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${e.name || e.id}</h3>
-          <code class="id-chip">${e.id}</code>
-          <span class="chip">${V(function(e) {
+        ${$(k`<h3>${e.name || e.id}</h3>`, [k`<code class="id-chip">${e.id}</code>`, k`<span class="chip">${V(function(e) {
 			let t = (e.cutouts ?? []).reduce((e, t) => e + on(t), 0);
 			return Math.max(0, on(e.shape) - t);
-		}(e), 1)} m²</span>
-          <span class="collapsed-summary">${lr(r)}<span>${s}</span></span>
-        </div>
+		}(e), 1)} m²</span>`], k`${lr(r)}<span>${s}</span>`)}
         ${this.renderActionButton("delete", "Delete area", () => this.removeArea(t), { danger: !0 })}
       </summary>
       <div class="area-fields">
         <div class="field-row">
-          ${$("Name", X(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
-          ${$("Target (mm/day)", Z(e.target_mm_per_day, (e) => this.setField([...n, "target_mm_per_day"], e), {
+          ${Q("Name", Y(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
+          ${Q("Target (mm/day)", X(e.target_mm_per_day, (e) => this.setField([...n, "target_mm_per_day"], e), {
 			min: 0,
 			placeholder: "Optional"
 		}), "Used later for ET-driven runtime targets.")}
         </div>
         <div class="field-row">
-          ${$("Shape", Q(r.type, [
+          ${Q("Shape", Z(r.type, [
 			{
 				value: "rect",
 				label: "Rectangle"
@@ -2055,7 +2047,7 @@ var oo = class extends I {
 				label: "Polygon"
 			}
 		], (e) => this.setAreaShapeType(t, e)))}
-          ${$("Colour", k`<div class="color-field">
+          ${Q("Colour", k`<div class="color-field">
               ${function(e, t) {
 			return k`<input
     type="color"
@@ -2098,11 +2090,7 @@ var oo = class extends I {
       @toggle=${(e) => this.recordToggle(i, e)}
     >
       <summary class="subcard-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <strong>Cutout ${t + 1}</strong>
-          <span class="collapsed-summary">${lr(n)}<span>${a}</span></span>
-        </div>
+        ${$(k`<strong>Cutout ${t + 1}</strong>`, [], k`${lr(n)}<span>${a}</span>`)}
         <div class="row">
           ${this.renderActionButton("copy", "Copy cutout", () => this.copyCutout(e, t))}
           ${this.renderActionButton("cut", "Cut cutout", () => this.cutCutout(e, t))}
@@ -2111,7 +2099,7 @@ var oo = class extends I {
       </summary>
       <div class="area-fields">
         <div class="field-row single">
-          ${$("Shape", Q(n.type, [
+          ${Q("Shape", Z(n.type, [
 			{
 				value: "rect",
 				label: "Rectangle"
@@ -2134,33 +2122,33 @@ var oo = class extends I {
 		let n = (e, n) => this.setField([...t, e], n);
 		return e.type === "rect" ? k`
         <div class="field-row">
-          ${$("X (m)", Z(e.x, (e) => n("x", e ?? 0)))}
-          ${$("Y (m)", Z(e.y, (e) => n("y", e ?? 0)))}
+          ${Q("X (m)", X(e.x, (e) => n("x", e ?? 0)))}
+          ${Q("Y (m)", X(e.y, (e) => n("y", e ?? 0)))}
         </div>
         <div class="field-row">
-          ${$("Width (m)", Z(e.width, (e) => n("width", e ?? 1), { min: 0 }))}
-          ${$("Height (m)", Z(e.height, (e) => n("height", e ?? 1), { min: 0 }))}
+          ${Q("Width (m)", X(e.width, (e) => n("width", e ?? 1), { min: 0 }))}
+          ${Q("Height (m)", X(e.height, (e) => n("height", e ?? 1), { min: 0 }))}
         </div>
         <div class="field-row">
-          ${$("Rotation (°)", Z(e.rotation_deg ?? 0, (e) => n("rotation_deg", e ?? 0), {
+          ${Q("Rotation (°)", X(e.rotation_deg ?? 0, (e) => n("rotation_deg", e ?? 0), {
 			min: -360,
 			max: 720
 		}), "Rotates around the rectangle centre, clockwise.")}
         </div>
       ` : e.type === "circle" ? k`
         <div class="field-row">
-          ${$("X (m)", Z(e.x, (e) => n("x", e ?? 0)))}
-          ${$("Y (m)", Z(e.y, (e) => n("y", e ?? 0)))}
+          ${Q("X (m)", X(e.x, (e) => n("x", e ?? 0)))}
+          ${Q("Y (m)", X(e.y, (e) => n("y", e ?? 0)))}
         </div>
         <div class="field-row">
-          ${$("Radius (m)", Z(e.radius, (e) => n("radius", e ?? 1), { min: 0 }))}
-          ${$("Sweep (°)", Z(e.sweep_deg ?? 360, (e) => n("sweep_deg", e ?? 360), {
+          ${Q("Radius (m)", X(e.radius, (e) => n("radius", e ?? 1), { min: 0 }))}
+          ${Q("Sweep (°)", X(e.sweep_deg ?? 360, (e) => n("sweep_deg", e ?? 360), {
 			min: 0,
 			max: 360
 		}))}
         </div>
         <div class="field-row">
-          ${$("Azimuth (°)", Z(e.azimuth_deg ?? 0, (e) => n("azimuth_deg", e ?? 0), {
+          ${Q("Azimuth (°)", X(e.azimuth_deg ?? 0, (e) => n("azimuth_deg", e ?? 0), {
 			min: -360,
 			max: 720
 		}), "0° = north, increasing clockwise. 360° sweep is a full circle.")}
@@ -2355,26 +2343,21 @@ var oo = class extends I {
       @toggle=${(e) => this.recordToggle(a, e)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${e.name || e.id}</h3>
-          <code class="id-chip">${e.id}</code>
-          <span class="collapsed-summary">${o}</span>
-        </div>
+        ${$(k`<h3>${e.name || e.id}</h3>`, [k`<code class="id-chip">${e.id}</code>`], o)}
         ${this.renderActionButton("delete", "Delete controller", () => this.deleteController(t), { danger: !0 })}
       </summary>
       <div class="grid">
-        ${$("Name", X(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back garden manifold" }))}
-        ${$("Master valve / pump entity", no(this.hass, e.master_valve, (e) => this.setField([...r, "master_valve"], e), { label: "Master valve or pump entity" }), "Optional shared valve or pump switch opened before zones.", { wide: !0 })}
-        ${$("Supply node", Q(e.supply_node, i, (e) => this.setField([...r, "supply_node"], e || void 0), { placeholder: "Default hydraulic root" }))}
-        ${$("Max parallel zones", Z(e.max_parallel_zones, (e) => this.setField([...r, "max_parallel_zones"], e), {
+        ${Q("Name", Y(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back garden manifold" }))}
+        ${Q("Master valve / pump entity", ro(this.hass, e.master_valve, (e) => this.setField([...r, "master_valve"], e), { label: "Master valve or pump entity" }), "Optional shared valve or pump switch opened before zones.", { wide: !0 })}
+        ${Q("Supply node", Z(e.supply_node, i, (e) => this.setField([...r, "supply_node"], e || void 0), { placeholder: "Default hydraulic root" }))}
+        ${Q("Max parallel zones", X(e.max_parallel_zones, (e) => this.setField([...r, "max_parallel_zones"], e), {
 			min: 1,
 			step: 1,
 			placeholder: "Unlimited"
 		}))}
-        ${$("Preamble (s)", Z(e.preamble_s, (e) => this.setField([...r, "preamble_s"], e ?? 0), { min: 0 }), "Delay between opening the master valve and the first zone.")}
-        ${$("Postamble (s)", Z(e.postamble_s, (e) => this.setField([...r, "postamble_s"], e ?? 0), { min: 0 }), "Delay before closing the master valve after the last zone.")}
-        ${$("Inter-zone delay (s)", Z(e.inter_zone_delay_s, (e) => this.setField([...r, "inter_zone_delay_s"], e ?? 0), { min: 0 }))}
+        ${Q("Preamble (s)", X(e.preamble_s, (e) => this.setField([...r, "preamble_s"], e ?? 0), { min: 0 }), "Delay between opening the master valve and the first zone.")}
+        ${Q("Postamble (s)", X(e.postamble_s, (e) => this.setField([...r, "postamble_s"], e ?? 0), { min: 0 }), "Delay before closing the master valve after the last zone.")}
+        ${Q("Inter-zone delay (s)", X(e.inter_zone_delay_s, (e) => this.setField([...r, "inter_zone_delay_s"], e ?? 0), { min: 0 }))}
       </div>
     </details>`;
 	}
@@ -2412,13 +2395,7 @@ var oo = class extends I {
       @toggle=${(e) => this.recordToggle(r, e)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${e.name || e.id}</h3>
-          <code class="id-chip">${e.id}</code>
-          <span class="chip">Total ${B(n)}</span>
-          <span class="collapsed-summary">${i}</span>
-        </div>
+        ${$(k`<h3>${e.name || e.id}</h3>`, [k`<code class="id-chip">${e.id}</code>`, k`<span class="chip">Total ${B(n)}</span>`], i)}
         <div class="row">
           <button
             class="small"
@@ -2432,7 +2409,7 @@ var oo = class extends I {
         </div>
       </summary>
       <div class="grid">
-        ${$("Name", X(e.name, (e) => this.setField([
+        ${Q("Name", Y(e.name, (e) => this.setField([
 			"sequences",
 			t,
 			"name"
@@ -2463,10 +2440,10 @@ var oo = class extends I {
 			return k`<div class="step-leaf">
         <span class="step-badge">Valve</span>
         <div class="step-leaf-main">
-          ${Q(o.zone_id, t, (e) => this.setField([...r, "zone_id"], e))}
+          ${Z(o.zone_id, t, (e) => this.setField([...r, "zone_id"], e))}
           <label class="inline-field">
             <span>Duration (min)</span>
-            ${io(o.duration_s, (e) => this.setField([...r, "duration_s"], e ?? 0), { min: 0 })}
+            ${ao(o.duration_s, (e) => this.setField([...r, "duration_s"], e ?? 0), { min: 0 })}
           </label>
         </div>
         ${i ? this.renderActionButton("delete", "Delete step", () => this.removeStep(e, n), { danger: !0 }) : M}
@@ -2480,7 +2457,7 @@ var oo = class extends I {
 		return k`<div class="step-group ${o.kind}">
       <div class="step-group-head">
         <span class="step-badge ${o.kind}">${o.kind === "serial" ? "Serial" : "Parallel"}</span>
-        ${Q(o.kind, [{
+        ${Z(o.kind, [{
 			value: "serial",
 			label: "Serial — one after another"
 		}, {
@@ -2547,15 +2524,9 @@ var oo = class extends I {
       @toggle=${(e) => this.recordToggle(s, e)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${e.name || e.id}</h3>
-          <code class="id-chip">${e.id}</code>
-          <span class="chip ${e.enabled === !1 ? "warn" : "ok"}">
-            ${e.enabled === !1 ? "Disabled" : "Enabled"}
-          </span>
-          <span class="collapsed-summary">${c}</span>
-        </div>
+        ${$(k`<h3>${e.name || e.id}</h3>`, [k`<code class="id-chip">${e.id}</code>`, k`<span class="chip ${e.enabled === !1 ? "warn" : "ok"}">
+              ${e.enabled === !1 ? "Disabled" : "Enabled"}
+            </span>`], c)}
         <div class="row">
           <button
             class="small"
@@ -2571,15 +2542,15 @@ var oo = class extends I {
       </summary>
 
       <div class="grid">
-        ${$("Name", X(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Summer mornings" }))}
-        ${$("Sequence", Q(e.sequence_id, o, (e) => this.setField([...r, "sequence_id"], e)))}
+        ${Q("Name", Y(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Summer mornings" }))}
+        ${Q("Sequence", Z(e.sequence_id, o, (e) => this.setField([...r, "sequence_id"], e)))}
         <div class="field">
           <span class="label">State</span>
-          ${ao(e.enabled !== !1, (e) => this.setField([...r, "enabled"], e), "Enabled")}
+          ${oo(e.enabled !== !1, (e) => this.setField([...r, "enabled"], e), "Enabled")}
         </div>
         <div class="field">
           <span class="label">Anchor</span>
-          ${Q(e.anchor ?? "start", [{
+          ${Z(e.anchor ?? "start", [{
 			value: "start",
 			label: "Trigger when the run starts"
 		}, {
@@ -2592,14 +2563,14 @@ var oo = class extends I {
       <div class="subsection">
         <h4>When</h4>
         <div class="grid">
-          ${$("Trigger type", Q(i.type, [{
+          ${Q("Trigger type", Z(i.type, [{
 			value: "time",
 			label: "Clock time"
 		}, {
 			value: "sun",
 			label: "Sun event"
 		}], (e) => this.setScheduleWhenType(t, e)))}
-          ${i.type === "time" ? $("Time (local)", function(e, t) {
+          ${i.type === "time" ? Q("Time (local)", function(e, t) {
 			return k`<input
     type="time"
     .value=${e ?? "06:00"}
@@ -2609,7 +2580,7 @@ var oo = class extends I {
 			type: "time",
 			time: e
 		}))) : k`
-                ${$("Sun event", Q(i.event, [{
+                ${Q("Sun event", Z(i.event, [{
 			value: "sunrise",
 			label: "Sunrise"
 		}, {
@@ -2620,7 +2591,7 @@ var oo = class extends I {
 			event: e,
 			offset_s: i.offset_s ?? 0
 		})))}
-                ${$("Offset (s)", Z(i.offset_s ?? 0, (e) => this.setField([...r, "when"], {
+                ${Q("Offset (s)", X(i.offset_s ?? 0, (e) => this.setField([...r, "when"], {
 			type: "sun",
 			event: i.event,
 			offset_s: e ?? 0
@@ -2664,7 +2635,7 @@ var oo = class extends I {
       <div class="subsection">
         <h4>Runtime policy</h4>
         <div class="grid">
-          ${$("Policy", Q(a.type, [
+          ${Q("Policy", Z(a.type, [
 			{
 				value: "fixed",
 				label: "Fixed sequence durations"
@@ -2678,11 +2649,11 @@ var oo = class extends I {
 				label: "Fit sequence into total duration"
 			}
 		], (e) => this.setScheduleRuntimeType(t, e)))}
-          ${a.type === "scale" ? $("Factor", Z(a.factor ?? 1, (e) => this.setField([...r, "runtime"], {
+          ${a.type === "scale" ? Q("Factor", X(a.factor ?? 1, (e) => this.setField([...r, "runtime"], {
 			type: "scale",
 			factor: e ?? 1
 		}), { min: .001 })) : M}
-          ${a.type === "duration" ? $("Total duration (min)", io(a.duration_s, (e) => this.setField([...r, "runtime"], {
+          ${a.type === "duration" ? Q("Total duration (min)", ao(a.duration_s, (e) => this.setField([...r, "runtime"], {
 			type: "duration",
 			duration_s: e ?? 0
 		}), { placeholder: "e.g. 20" })) : M}
@@ -2864,45 +2835,39 @@ var oo = class extends I {
       @toggle=${(e) => this.recordToggle(r, e)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${e.name || e.id}</h3>
-          <code class="id-chip">${e.id}</code>
-          <span class="kind-badge" style="background:${U[e.kind] ?? "#607d8b"}">
-            <svg
-              class="hydraulic-icon"
-              viewBox="0 0 16 16"
-              width="13"
-              height="13"
-              aria-hidden="true"
-            >
-              ${ea(e.kind)}
-            </svg>
-            ${W[e.kind] ?? e.kind}
-          </span>
-          <span class="collapsed-summary">${i}</span>
-        </div>
+        ${$(k`<h3>${e.name || e.id}</h3>`, [k`<code class="id-chip">${e.id}</code>`, k`<span class="kind-badge" style="background:${U[e.kind] ?? "#607d8b"}">
+              <svg
+                class="hydraulic-icon"
+                viewBox="0 0 16 16"
+                width="13"
+                height="13"
+                aria-hidden="true"
+              >
+                ${ea(e.kind)}
+              </svg>
+              ${W[e.kind] ?? e.kind}
+            </span>`], i)}
         ${this.renderActionButton("delete", "Delete node", () => this.removeNode(t), { danger: !0 })}
       </summary>
       <div class="grid">
-        ${$("Name", X(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Main intake" }))}
-        ${$("Kind", Q(e.kind, ii.map((e) => ({
+        ${Q("Name", Y(e.name, (e) => this.setField([...n, "name"], e || void 0), { placeholder: "e.g. Main intake" }))}
+        ${Q("Kind", Z(e.kind, ii.map((e) => ({
 			value: e,
 			label: W[e]
 		})), (e) => this.setField([...n, "kind"], e)))}
-        ${$("Max flow (L/min)", Z(e.max_flow_lpm, (e) => this.setField([...n, "max_flow_lpm"], e), {
+        ${Q("Max flow (L/min)", X(e.max_flow_lpm, (e) => this.setField([...n, "max_flow_lpm"], e), {
 			min: 0,
 			placeholder: "Unknown"
 		}))}
-        ${$("Supply pressure (bar)", Z(e.pressure_bar, (e) => this.setField([...n, "pressure_bar"], e), {
+        ${Q("Supply pressure (bar)", X(e.pressure_bar, (e) => this.setField([...n, "pressure_bar"], e), {
 			min: 0,
 			placeholder: "Optional"
 		}))}
-        ${e.kind === "pump" ? $("Max pressure (bar)", Z(e.max_pressure_bar, (e) => this.setField([...n, "max_pressure_bar"], e), {
+        ${e.kind === "pump" ? Q("Max pressure (bar)", X(e.max_pressure_bar, (e) => this.setField([...n, "max_pressure_bar"], e), {
 			min: 0,
 			placeholder: "Optional"
 		})) : M}
-        ${ri.has(e.kind) ? $("Volume (L)", Z(e.volume_l, (e) => this.setField([...n, "volume_l"], e), {
+        ${ri.has(e.kind) ? Q("Volume (L)", X(e.volume_l, (e) => this.setField([...n, "volume_l"], e), {
 			min: 0,
 			placeholder: "Optional"
 		})) : M}
@@ -2924,25 +2889,21 @@ var oo = class extends I {
       @toggle=${(e) => this.recordToggle(o, e)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${a(e.from)} → ${a(e.to)}</h3>
-          <span class="collapsed-summary">${s}</span>
-        </div>
+        ${$(k`<h3>${a(e.from)} → ${a(e.to)}</h3>`, [], s)}
         ${this.renderActionButton("delete", "Delete connection", () => this.removeEdge(t), { danger: !0 })}
       </summary>
       <div class="grid">
-        ${$("From", Q(e.from, i, (e) => this.setField([...r, "from"], e)))}
-        ${$("To", Q(e.to, i, (e) => this.setField([...r, "to"], e)))}
-        ${$("Max flow (L/min)", Z(e.max_flow_lpm, (e) => this.setField([...r, "max_flow_lpm"], e), {
+        ${Q("From", Z(e.from, i, (e) => this.setField([...r, "from"], e)))}
+        ${Q("To", Z(e.to, i, (e) => this.setField([...r, "to"], e)))}
+        ${Q("Max flow (L/min)", X(e.max_flow_lpm, (e) => this.setField([...r, "max_flow_lpm"], e), {
 			min: 0,
 			placeholder: "Unknown"
 		}))}
-        ${$("Length (m)", Z(e.length_m, (e) => this.setField([...r, "length_m"], e), {
+        ${Q("Length (m)", X(e.length_m, (e) => this.setField([...r, "length_m"], e), {
 			min: 0,
 			placeholder: "Optional"
 		}))}
-        ${$("Diameter (mm)", Z(e.diameter_mm, (e) => this.setField([...r, "diameter_mm"], e), {
+        ${Q("Diameter (mm)", X(e.diameter_mm, (e) => this.setField([...r, "diameter_mm"], e), {
 			min: 0,
 			placeholder: "Optional"
 		}))}
@@ -3094,13 +3055,13 @@ var oo = class extends I {
       </div>
       <div class="card">
         <div class="grid">
-          ${$("Sequence", Q(t, e.sequences.map((e) => ({
+          ${Q("Sequence", Z(t, e.sequences.map((e) => ({
 			value: e.id,
 			label: `${e.name || e.id} (${e.id})`
 		})), (e) => {
 			this.previewSeq = e, this.plan = null, this.previewError = null;
 		}))}
-          ${$("Runtime mode", Q(this.previewMode, [{
+          ${Q("Runtime mode", Z(this.previewMode, [{
 			value: "scale",
 			label: "Scale durations by factor"
 		}, {
@@ -3109,9 +3070,9 @@ var oo = class extends I {
 		}], (e) => {
 			this.previewMode = e === "duration" ? "duration" : "scale", this.plan = null, this.previewError = null;
 		}))}
-          ${this.previewMode === "scale" ? $("Scale factor", Z(this.previewScale, (e) => {
+          ${this.previewMode === "scale" ? Q("Scale factor", X(this.previewScale, (e) => {
 			this.previewScale = e ?? 1, this.plan = null, this.previewError = null;
-		}, { min: .001 })) : $("Total duration (min)", Z(this.previewDurationMin, (e) => {
+		}, { min: .001 })) : Q("Total duration (min)", X(this.previewDurationMin, (e) => {
 			this.previewDurationMin = e ?? 10, this.plan = null, this.previewError = null;
 		}, { min: 0 }))}
           <div class="field align-end">
@@ -3244,7 +3205,7 @@ var oo = class extends I {
     `;
 	}
 };
-er = oo, er.properties = {
+er = so, er.properties = {
 	hass: { attribute: !1 },
 	config: { state: !0 },
 	loading: { state: !0 },
@@ -3354,6 +3315,7 @@ er = oo, er.properties = {
     button {
       font: inherit;
       font-weight: 500;
+      white-space: nowrap;
       border-radius: 6px;
       border: 1px solid var(--divider-color, #e0e0e0);
       background: var(--card-background-color, #fff);
@@ -3390,6 +3352,10 @@ er = oo, er.properties = {
     }
 
     button.small {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 28px;
       padding: 4px 9px;
       font-size: 12px;
     }
@@ -3486,18 +3452,28 @@ er = oo, er.properties = {
 
     .collapsed-summary {
       display: none;
-      align-items: center;
+      align-items: flex-start;
       gap: 4px;
+      min-width: 0;
       font-size: 12px;
+      font-weight: 400;
+      line-height: 1.4;
       color: var(--secondary-text-color, #727272);
+      overflow-wrap: anywhere;
+    }
+
+    .collapsed-summary > span {
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .collapsed-summary svg {
       flex-shrink: 0;
+      margin-top: 2px;
     }
 
     details.collapsible:not([open]) > summary .collapsed-summary {
-      display: inline-flex;
+      display: flex;
     }
 
     .section-head {
@@ -3530,18 +3506,62 @@ er = oo, er.properties = {
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+    }
+
+    .card-head,
+    .subcard-head {
+      align-items: flex-start;
     }
 
     .card-head {
       margin-bottom: 12px;
     }
 
+    .card-head > .row,
+    .sub-head > .row,
+    .subcard-head > .row {
+      flex: 0 0 auto;
+      flex-wrap: nowrap;
+    }
+
+    .card-head > button,
+    .sub-head > button,
+    .subcard-head > button {
+      flex: none;
+    }
+
+    .sub-head > h4 {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
     .card-title {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .card-title > .collapse-caret {
+      margin-top: 3px;
+    }
+
+    .card-title-body {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .card-title-row {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+      min-width: 0;
     }
 
     .id-chip,
@@ -4138,5 +4158,5 @@ er = oo, er.properties = {
         grid-column: 1 / -1;
       }
     }
-  `, customElements.get("irrigate-configurator") || customElements.define("irrigate-configurator", oo);
-export { oo as IrrigateConfigurator };
+  `, customElements.get("irrigate-configurator") || customElements.define("irrigate-configurator", so);
+export { so as IrrigateConfigurator };

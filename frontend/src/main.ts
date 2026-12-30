@@ -1227,6 +1227,20 @@ function field(
   </label>`;
 }
 
+function itemTitle(
+  title: TemplateResult,
+  tags: TemplateResult[],
+  subtitle: TemplateResult | string,
+): TemplateResult {
+  return html`<div class="card-title">
+    <span class="collapse-caret" aria-hidden="true">▸</span>
+    <div class="card-title-body">
+      <div class="card-title-row">${title}${tags}</div>
+      <span class="collapsed-summary">${subtitle}</span>
+    </div>
+  </div>`;
+}
+
 /* ------------------------------------------------------------------ */
 /* Configurator element                                                */
 /* ------------------------------------------------------------------ */
@@ -2325,12 +2339,11 @@ export class IrrigateConfigurator extends LitElement {
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${zone.name || zone.id}</h3>
-          <code class="id-chip">${zone.id}</code>
-          <span class="collapsed-summary">${summaryText}</span>
-        </div>
+        ${itemTitle(
+          html`<h3>${zone.name || zone.id}</h3>`,
+          [html`<code class="id-chip">${zone.id}</code>`],
+          summaryText,
+        )}
         ${this.renderActionButton("delete", "Delete zone", () => this.removeZone(index), {
           danger: true,
         })}
@@ -2444,13 +2457,11 @@ export class IrrigateConfigurator extends LitElement {
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
     >
       <summary class="subcard-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <strong>Emitter ${emitterIndex + 1}</strong>
-          <span class="collapsed-summary">
-            ${emitterSummaryIcon(emitter)}<span>${summaryText}</span>
-          </span>
-        </div>
+        ${itemTitle(
+          html`<strong>Emitter ${emitterIndex + 1}</strong>`,
+          [],
+          html`${emitterSummaryIcon(emitter)}<span>${summaryText}</span>`,
+        )}
         <div class="row">
           ${this.renderActionButton("copy", "Copy emitter", () =>
             this.copyEmitter(zoneIndex, emitterIndex),
@@ -2610,13 +2621,14 @@ export class IrrigateConfigurator extends LitElement {
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${area.name || area.id}</h3>
-          <code class="id-chip">${area.id}</code>
-          <span class="chip">${formatNumber(areaNetSize(area), 1)} m²</span>
-          <span class="collapsed-summary">${shapeSummaryIcon(shape)}<span>${summaryText}</span></span>
-        </div>
+        ${itemTitle(
+          html`<h3>${area.name || area.id}</h3>`,
+          [
+            html`<code class="id-chip">${area.id}</code>`,
+            html`<span class="chip">${formatNumber(areaNetSize(area), 1)} m²</span>`,
+          ],
+          html`${shapeSummaryIcon(shape)}<span>${summaryText}</span>`,
+        )}
         ${this.renderActionButton("delete", "Delete area", () => this.removeArea(index), {
           danger: true,
         })}
@@ -2698,11 +2710,11 @@ export class IrrigateConfigurator extends LitElement {
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
     >
       <summary class="subcard-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <strong>Cutout ${cutoutIndex + 1}</strong>
-          <span class="collapsed-summary">${shapeSummaryIcon(cutout)}<span>${summaryText}</span></span>
-        </div>
+        ${itemTitle(
+          html`<strong>Cutout ${cutoutIndex + 1}</strong>`,
+          [],
+          html`${shapeSummaryIcon(cutout)}<span>${summaryText}</span>`,
+        )}
         <div class="row">
           ${this.renderActionButton("copy", "Copy cutout", () =>
             this.copyCutout(areaIndex, cutoutIndex),
@@ -3049,12 +3061,11 @@ export class IrrigateConfigurator extends LitElement {
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${controller.name || controller.id}</h3>
-          <code class="id-chip">${controller.id}</code>
-          <span class="collapsed-summary">${summaryText}</span>
-        </div>
+        ${itemTitle(
+          html`<h3>${controller.name || controller.id}</h3>`,
+          [html`<code class="id-chip">${controller.id}</code>`],
+          summaryText,
+        )}
         ${this.renderActionButton(
           "delete",
           "Delete controller",
@@ -3165,13 +3176,14 @@ export class IrrigateConfigurator extends LitElement {
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${sequence.name || sequence.id}</h3>
-          <code class="id-chip">${sequence.id}</code>
-          <span class="chip">Total ${formatDuration(total)}</span>
-          <span class="collapsed-summary">${summaryText}</span>
-        </div>
+        ${itemTitle(
+          html`<h3>${sequence.name || sequence.id}</h3>`,
+          [
+            html`<code class="id-chip">${sequence.id}</code>`,
+            html`<span class="chip">Total ${formatDuration(total)}</span>`,
+          ],
+          summaryText,
+        )}
         <div class="row">
           <button
             class="small"
@@ -3358,15 +3370,16 @@ export class IrrigateConfigurator extends LitElement {
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${schedule.name || schedule.id}</h3>
-          <code class="id-chip">${schedule.id}</code>
-          <span class="chip ${schedule.enabled === false ? "warn" : "ok"}">
-            ${schedule.enabled === false ? "Disabled" : "Enabled"}
-          </span>
-          <span class="collapsed-summary">${summaryText}</span>
-        </div>
+        ${itemTitle(
+          html`<h3>${schedule.name || schedule.id}</h3>`,
+          [
+            html`<code class="id-chip">${schedule.id}</code>`,
+            html`<span class="chip ${schedule.enabled === false ? "warn" : "ok"}">
+              ${schedule.enabled === false ? "Disabled" : "Enabled"}
+            </span>`,
+          ],
+          summaryText,
+        )}
         <div class="row">
           <button
             class="small"
@@ -3687,24 +3700,25 @@ export class IrrigateConfigurator extends LitElement {
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${node.name || node.id}</h3>
-          <code class="id-chip">${node.id}</code>
-          <span class="kind-badge" style="background:${KIND_COLORS[node.kind] ?? "#607d8b"}">
-            <svg
-              class="hydraulic-icon"
-              viewBox="0 0 16 16"
-              width="13"
-              height="13"
-              aria-hidden="true"
-            >
-              ${hydraulicKindIcon(node.kind)}
-            </svg>
-            ${KIND_LABELS[node.kind] ?? node.kind}
-          </span>
-          <span class="collapsed-summary">${summaryText}</span>
-        </div>
+        ${itemTitle(
+          html`<h3>${node.name || node.id}</h3>`,
+          [
+            html`<code class="id-chip">${node.id}</code>`,
+            html`<span class="kind-badge" style="background:${KIND_COLORS[node.kind] ?? "#607d8b"}">
+              <svg
+                class="hydraulic-icon"
+                viewBox="0 0 16 16"
+                width="13"
+                height="13"
+                aria-hidden="true"
+              >
+                ${hydraulicKindIcon(node.kind)}
+              </svg>
+              ${KIND_LABELS[node.kind] ?? node.kind}
+            </span>`,
+          ],
+          summaryText,
+        )}
         ${this.renderActionButton("delete", "Delete node", () => this.removeNode(index), {
           danger: true,
         })}
@@ -3781,11 +3795,11 @@ export class IrrigateConfigurator extends LitElement {
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
     >
       <summary class="card-head">
-        <div class="card-title">
-          <span class="collapse-caret" aria-hidden="true">▸</span>
-          <h3>${nodeName(edge.from)} → ${nodeName(edge.to)}</h3>
-          <span class="collapsed-summary">${summaryText}</span>
-        </div>
+        ${itemTitle(
+          html`<h3>${nodeName(edge.from)} → ${nodeName(edge.to)}</h3>`,
+          [],
+          summaryText,
+        )}
         ${this.renderActionButton("delete", "Delete connection", () => this.removeEdge(index), {
           danger: true,
         })}
@@ -4222,6 +4236,7 @@ export class IrrigateConfigurator extends LitElement {
     button {
       font: inherit;
       font-weight: 500;
+      white-space: nowrap;
       border-radius: 6px;
       border: 1px solid var(--divider-color, #e0e0e0);
       background: var(--card-background-color, #fff);
@@ -4258,6 +4273,10 @@ export class IrrigateConfigurator extends LitElement {
     }
 
     button.small {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 28px;
       padding: 4px 9px;
       font-size: 12px;
     }
@@ -4354,18 +4373,28 @@ export class IrrigateConfigurator extends LitElement {
 
     .collapsed-summary {
       display: none;
-      align-items: center;
+      align-items: flex-start;
       gap: 4px;
+      min-width: 0;
       font-size: 12px;
+      font-weight: 400;
+      line-height: 1.4;
       color: var(--secondary-text-color, #727272);
+      overflow-wrap: anywhere;
+    }
+
+    .collapsed-summary > span {
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .collapsed-summary svg {
       flex-shrink: 0;
+      margin-top: 2px;
     }
 
     details.collapsible:not([open]) > summary .collapsed-summary {
-      display: inline-flex;
+      display: flex;
     }
 
     .section-head {
@@ -4398,18 +4427,62 @@ export class IrrigateConfigurator extends LitElement {
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+    }
+
+    .card-head,
+    .subcard-head {
+      align-items: flex-start;
     }
 
     .card-head {
       margin-bottom: 12px;
     }
 
+    .card-head > .row,
+    .sub-head > .row,
+    .subcard-head > .row {
+      flex: 0 0 auto;
+      flex-wrap: nowrap;
+    }
+
+    .card-head > button,
+    .sub-head > button,
+    .subcard-head > button {
+      flex: none;
+    }
+
+    .sub-head > h4 {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
     .card-title {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .card-title > .collapse-caret {
+      margin-top: 3px;
+    }
+
+    .card-title-body {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .card-title-row {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+      min-width: 0;
     }
 
     .id-chip,
