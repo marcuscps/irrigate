@@ -1658,18 +1658,18 @@ export class IrrigateConfigurator extends LitElement {
       @dragend=${() => this.endStepDrag()}
     >
       <svg
-        width="12"
-        height="18"
-        viewBox="0 0 12 18"
+        width="10"
+        height="14"
+        viewBox="0 0 10 14"
         fill="currentColor"
         aria-hidden="true"
       >
-        <circle cx="3" cy="3" r="1.5" />
-        <circle cx="9" cy="3" r="1.5" />
-        <circle cx="3" cy="9" r="1.5" />
-        <circle cx="9" cy="9" r="1.5" />
-        <circle cx="3" cy="15" r="1.5" />
-        <circle cx="9" cy="15" r="1.5" />
+        <circle cx="3" cy="2.5" r="1.1" />
+        <circle cx="7" cy="2.5" r="1.1" />
+        <circle cx="3" cy="7" r="1.1" />
+        <circle cx="7" cy="7" r="1.1" />
+        <circle cx="3" cy="11.5" r="1.1" />
+        <circle cx="7" cy="11.5" r="1.1" />
       </svg>
     </span>`;
   }
@@ -5359,13 +5359,13 @@ export class IrrigateConfigurator extends LitElement {
       width: 20px;
       height: 28px;
       border-radius: 4px;
-      color: var(--secondary-text-color, #727272);
+      color: var(--disabled-text-color, #b3b3b3);
       cursor: grab;
       user-select: none;
     }
 
     .drag-handle:hover {
-      color: var(--primary-text-color, #212121);
+      color: var(--secondary-text-color, #727272);
       background: var(--secondary-background-color, rgba(0, 0, 0, 0.05));
     }
 
