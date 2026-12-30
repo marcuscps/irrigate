@@ -116,14 +116,15 @@ export function areaNetSize(area: Area): number {
   return Math.max(0, areaSize(area.shape) - cutoutArea);
 }
 
-export function newShape(type: string): AreaShape {
+export function newShape(type: string, origin: [number, number] = [0, 0]): AreaShape {
+  const [x, y] = origin;
   if (type === "circle") {
-    return { type: "circle", x: 0, y: 0, radius: 3, sweep_deg: 360, azimuth_deg: 0 };
+    return { type: "circle", x, y, radius: 3, sweep_deg: 360, azimuth_deg: 0 };
   }
   if (type === "polygon") {
-    return { type: "polygon", points: [[0, 0], [5, 0], [5, 5], [0, 5]] };
+    return { type: "polygon", points: [[x, y], [x + 5, y], [x + 5, y + 5], [x, y + 5]] };
   }
-  return { type: "rect", x: 0, y: 0, width: 5, height: 5 };
+  return { type: "rect", x, y, width: 5, height: 5 };
 }
 
 export function stepDuration(node: Step): number {
@@ -188,11 +189,11 @@ export function newZone(config: Config): Zone {
   };
 }
 
-export function newEmitter(): Emitter {
+export function newEmitter(origin: [number, number] = [0, 0]): Emitter {
   return {
     type: "sector",
     flow_lpm: 2,
-    position: [0, 0],
+    position: [origin[0], origin[1]],
     radius: 3,
     sweep_deg: 360,
     azimuth_deg: 0,
@@ -209,8 +210,8 @@ export function newArea(config: Config): Area {
   };
 }
 
-export function newSubarea(): SubArea {
-  return { shape: newShape("rect") };
+export function newSubarea(origin: [number, number] = [0, 0]): SubArea {
+  return { shape: newShape("rect", origin) };
 }
 
 export function newController(config: Config): Controller {

@@ -81,6 +81,11 @@ function subareaColor(subarea: SubArea, areaIndex: number, subareaIndex: number)
   return subarea.color || AREA_COLORS[(areaIndex + subareaIndex + 1) % AREA_COLORS.length];
 }
 
+function shapeTopLeft(shape: AreaShape): [number, number] {
+  const bounds = shapeBounds(shape);
+  return [bounds.minX, bounds.minY];
+}
+
 function shapeSummary(shape: AreaShape): string {
   if (shape.type === "rect") {
     const rotation = shape.rotation_deg ?? 0;
@@ -2486,8 +2491,23 @@ export class IrrigateConfigurator extends LitElement {
   private addEmitter(zoneIndex: number): void {
     this.mutate((config) => {
       const zone = config.zones[zoneIndex];
+      if (!zone) {
+        return;
+      }
+      const areas = config.areas ?? [];
+      const inheritedAreaId = (zone.emitters ?? [])
+        .map((emitter) => emitter.area_id)
+        .find((areaId) => areaId && areas.some((area) => area.id === areaId));
+      const parentArea =
+        areas.find((area) => area.id === inheritedAreaId) ??
+        (areas.length === 1 ? areas[0] : undefined);
+      const origin = parentArea ? shapeTopLeft(parentArea.shape) : ([0, 0] as [number, number]);
+      const emitter = newEmitter(origin);
+      if (parentArea) {
+        emitter.area_id = parentArea.id;
+      }
       zone.emitters = zone.emitters ?? [];
-      zone.emitters.push(newEmitter());
+      zone.emitters.push(emitter);
       delete zone.flow_lpm;
     });
   }
@@ -2594,7 +2614,7 @@ export class IrrigateConfigurator extends LitElement {
       if (!emitter) {
         return;
       }
-      delete emitter.position;
+      const previousPosition = emitter.position;
       delete emitter.radius;
       delete emitter.sweep_deg;
       delete emitter.azimuth_deg;
@@ -2603,19 +2623,19 @@ export class IrrigateConfigurator extends LitElement {
       delete emitter.rotation_deg;
       if (type === "sector") {
         emitter.type = "sector";
-        emitter.position = [0, 0];
+        emitter.position = previousPosition ? [...previousPosition] : [0, 0];
         emitter.radius = 3;
         emitter.sweep_deg = 360;
         emitter.azimuth_deg = 0;
       } else if (type === "rect") {
         emitter.type = "rect";
-        emitter.position = [0, 0];
+        emitter.position = previousPosition ? [...previousPosition] : [0, 0];
         emitter.width = 2;
         emitter.length = 2;
         emitter.rotation_deg = 0;
       } else {
         emitter.type = "drip";
-        emitter.position = [0, 0];
+        emitter.position = previousPosition ? [...previousPosition] : [0, 0];
       }
     });
   }
@@ -2661,7 +2681,7 @@ export class IrrigateConfigurator extends LitElement {
         return;
       }
       area.subareas = area.subareas ?? [];
-      area.subareas.push(newSubarea());
+      area.subareas.push(newSubarea(shapeTopLeft(area.shape)));
     });
   }
 
@@ -2673,11 +2693,12 @@ export class IrrigateConfigurator extends LitElement {
 
   private setSubareaShapeType(areaIndex: number, subareaIndex: number, type: string): void {
     this.mutate((config) => {
-      const subarea = config.areas[areaIndex]?.subareas?.[subareaIndex];
-      if (!subarea) {
+      const area = config.areas[areaIndex];
+      const subarea = area?.subareas?.[subareaIndex];
+      if (!area || !subarea) {
         return;
       }
-      subarea.shape = newShape(type);
+      subarea.shape = newShape(type, shapeTopLeft(area.shape));
     });
   }
 
@@ -2741,7 +2762,7 @@ export class IrrigateConfigurator extends LitElement {
         return;
       }
       area.cutouts = area.cutouts ?? [];
-      area.cutouts.push(newShape("rect"));
+      area.cutouts.push(newShape("rect", shapeTopLeft(area.shape)));
     });
   }
 
@@ -2811,7 +2832,7 @@ export class IrrigateConfigurator extends LitElement {
       if (!area?.cutouts?.[cutoutIndex]) {
         return;
       }
-      area.cutouts[cutoutIndex] = newShape(type);
+      area.cutouts[cutoutIndex] = newShape(type, shapeTopLeft(area.shape));
     });
   }
 
@@ -3324,7 +3345,7 @@ export class IrrigateConfigurator extends LitElement {
 
     const reorderList: ReorderList = { kind: "zones" };
     return html`<details
-      class="card collapsible ${this.reorderClasses(reorderList, index)}"
+      class="card collapsible reorderable ${this.reorderClasses(reorderList, index)}"
       ?open=${!this.collapsed.has(collapseKey)}
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
       @dragover=${(event: DragEvent) => this.handleReorderDragOver(event, reorderList, index)}
@@ -3446,7 +3467,7 @@ export class IrrigateConfigurator extends LitElement {
 
     const reorderList: ReorderList = { kind: "emitters", zoneId: zone.id };
     return html`<details
-      class="subcard collapsible ${this.reorderClasses(reorderList, emitterIndex)}"
+      class="subcard collapsible reorderable ${this.reorderClasses(reorderList, emitterIndex)}"
       ?open=${!this.collapsed.has(collapseKey)}
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
       @dragover=${(event: DragEvent) => this.handleReorderDragOver(event, reorderList, emitterIndex)}
@@ -3619,7 +3640,7 @@ export class IrrigateConfigurator extends LitElement {
     const reorderList: ReorderList = { kind: "areas" };
 
     return html`<details
-      class="card collapsible ${this.reorderClasses(reorderList, index)}"
+      class="card collapsible reorderable ${this.reorderClasses(reorderList, index)}"
       ?open=${!this.collapsed.has(collapseKey)}
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
       @dragover=${(event: DragEvent) => this.handleReorderDragOver(event, reorderList, index)}
@@ -3733,7 +3754,7 @@ export class IrrigateConfigurator extends LitElement {
     const summaryText = shapeSummary(subarea.shape);
     const reorderList: ReorderList = { kind: "subareas", areaId: String(areaId) };
     return html`<details
-      class="subcard collapsible ${this.reorderClasses(reorderList, subareaIndex)}"
+      class="subcard collapsible reorderable ${this.reorderClasses(reorderList, subareaIndex)}"
       ?open=${!this.collapsed.has(collapseKey)}
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
       @dragover=${(event: DragEvent) =>
@@ -3813,7 +3834,7 @@ export class IrrigateConfigurator extends LitElement {
     const summaryText = shapeSummary(cutout);
     const reorderList: ReorderList = { kind: "cutouts", areaId: String(areaId) };
     return html`<details
-      class="subcard collapsible ${this.reorderClasses(reorderList, cutoutIndex)}"
+      class="subcard collapsible reorderable ${this.reorderClasses(reorderList, cutoutIndex)}"
       ?open=${!this.collapsed.has(collapseKey)}
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
       @dragover=${(event: DragEvent) =>
@@ -3973,7 +3994,7 @@ export class IrrigateConfigurator extends LitElement {
     const bounds = this.layoutBounds(config);
     const spanX = Math.max(bounds.maxX - bounds.minX, 1);
     const spanY = Math.max(bounds.maxY - bounds.minY, 1);
-    const padded = expandBounds(bounds, Math.max(spanX, spanY) * 0.08 + 0.5);
+    const padded = expandBounds(bounds, Math.max(spanX, spanY) * 0.02 + 0.05);
     const width = padded.maxX - padded.minX;
     const height = padded.maxY - padded.minY;
     const viewBox = `${padded.minX} ${padded.minY} ${width} ${height}`;
@@ -4543,7 +4564,7 @@ export class IrrigateConfigurator extends LitElement {
     const summaryText = scheduleSummary(config, schedule);
     const reorderList: ReorderList = { kind: "schedules" };
     return html`<details
-      class="card collapsible ${this.reorderClasses(reorderList, index)}"
+      class="card collapsible reorderable ${this.reorderClasses(reorderList, index)}"
       ?open=${!this.collapsed.has(collapseKey)}
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
       @dragover=${(event: DragEvent) => this.handleReorderDragOver(event, reorderList, index)}
@@ -5964,7 +5985,7 @@ export class IrrigateConfigurator extends LitElement {
     .layout-svg {
       display: block;
       width: 100%;
-      height: 420px;
+      height: auto;
     }
 
     .hydraulic-svg {
@@ -6111,10 +6132,31 @@ export class IrrigateConfigurator extends LitElement {
       box-shadow: 0 4px 0 -1px var(--primary-color, #03a9f4);
     }
 
+    .card.reorderable,
+    .subcard.reorderable {
+      position: relative;
+    }
+
+    .card.reorderable {
+      padding-left: 42px;
+    }
+
+    .subcard.reorderable {
+      padding-left: 36px;
+    }
+
     .card-title > .reorder-handle {
-      width: 14px;
-      height: 18px;
-      margin-left: -2px;
+      position: absolute;
+      top: 50%;
+      left: 8px;
+      width: 20px;
+      height: 28px;
+      margin: 0;
+      transform: translateY(-50%);
+    }
+
+    .subcard .card-title > .reorder-handle {
+      left: 6px;
     }
 
     .step-leaf.drop-inside,
@@ -6179,10 +6221,9 @@ export class IrrigateConfigurator extends LitElement {
 
     .step-group-gutter {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: center;
       flex: 0 0 20px;
-      padding-top: 3px;
     }
 
     .step-group-body {
