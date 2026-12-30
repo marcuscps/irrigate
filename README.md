@@ -100,7 +100,9 @@ The normalized document contains these top-level sections:
   has `kind`/`type` `serial` or `parallel` and a non-empty `steps` list; a
   zone step has `zone` (or `zone_id`) and `duration_s`. Groups can be nested.
   For convenience, a step without `type`/`kind` is treated as a zone step, and
-  the normalised output always uses `kind`.
+  the normalised output always uses `kind`. Sequences can be copied, cut and
+  pasted with **Copy**/**Cut** and **Paste sequence** using the same versioned
+  clipboard payload, and groups in the run tree can be expanded or collapsed.
 - `schedules` — `id`, `name`, `enabled`, `sequence_id`, `when` (`time` with
   `HH:MM`, or `sun` with `sunrise`/`sunset` and `offset_s`), optional `months`
   (1–12 or `jan`–`dec`), `weekdays` (0–6 or `mon`–`sun`), `anchor`

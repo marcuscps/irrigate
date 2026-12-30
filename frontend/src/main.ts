@@ -22,6 +22,7 @@ import {
   parsePoints,
   setAt,
   stepDuration,
+  uniqueId,
 } from "./factories";
 import {
   type Bounds,
@@ -862,6 +863,7 @@ function errorMessage(err: unknown): string {
 
 const EMITTER_CLIPBOARD_TYPE = "irrigate.emitter";
 const CUTOUT_CLIPBOARD_TYPE = "irrigate.cutout";
+const SEQUENCE_CLIPBOARD_TYPE = "irrigate.sequence";
 const CLIPBOARD_VERSION = 1;
 
 interface EmitterClipboardPayload {
@@ -876,11 +878,21 @@ interface CutoutClipboardPayload {
   cutout: AreaShape;
 }
 
-type ClipboardPayload = EmitterClipboardPayload | CutoutClipboardPayload;
+interface SequenceClipboardPayload {
+  type: typeof SEQUENCE_CLIPBOARD_TYPE;
+  version: typeof CLIPBOARD_VERSION;
+  sequence: Sequence;
+}
+
+type ClipboardPayload =
+  | EmitterClipboardPayload
+  | CutoutClipboardPayload
+  | SequenceClipboardPayload;
 
 type ClipboardItem =
   | { kind: "emitter"; value: Emitter }
-  | { kind: "cutout"; value: AreaShape };
+  | { kind: "cutout"; value: AreaShape }
+  | { kind: "sequence"; value: Sequence };
 
 function isOptionalNumber(value: unknown): boolean {
   return value === undefined || isSetNumber(value);
@@ -974,11 +986,52 @@ function isClipboardShape(value: unknown): value is AreaShape {
   return false;
 }
 
+function isClipboardStep(value: unknown, depth = 0): value is Step {
+  if (depth > 64 || !value || typeof value !== "object") {
+    return false;
+  }
+  const step = value as Record<string, unknown>;
+  if (step.kind === "zone") {
+    return (
+      typeof step.zone_id === "string" &&
+      step.zone_id.length > 0 &&
+      isSetNumber(step.duration_s) &&
+      step.duration_s >= 0
+    );
+  }
+  if (step.kind === "serial" || step.kind === "parallel") {
+    return (
+      Array.isArray(step.steps) &&
+      step.steps.length > 0 &&
+      step.steps.length <= 200 &&
+      step.steps.every((child) => isClipboardStep(child, depth + 1))
+    );
+  }
+  return false;
+}
+
+function isClipboardSequence(value: unknown): value is Sequence {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const sequence = value as Partial<Sequence>;
+  return (
+    typeof sequence.id === "string" &&
+    sequence.id.length > 0 &&
+    (sequence.name === undefined || typeof sequence.name === "string") &&
+    isClipboardStep(sequence.root)
+  );
+}
+
 function serializeClipboardItem(item: ClipboardItem): string {
-  const payload: ClipboardPayload =
-    item.kind === "emitter"
-      ? { type: EMITTER_CLIPBOARD_TYPE, version: CLIPBOARD_VERSION, emitter: item.value }
-      : { type: CUTOUT_CLIPBOARD_TYPE, version: CLIPBOARD_VERSION, cutout: item.value };
+  let payload: ClipboardPayload;
+  if (item.kind === "emitter") {
+    payload = { type: EMITTER_CLIPBOARD_TYPE, version: CLIPBOARD_VERSION, emitter: item.value };
+  } else if (item.kind === "cutout") {
+    payload = { type: CUTOUT_CLIPBOARD_TYPE, version: CLIPBOARD_VERSION, cutout: item.value };
+  } else {
+    payload = { type: SEQUENCE_CLIPBOARD_TYPE, version: CLIPBOARD_VERSION, sequence: item.value };
+  }
   return JSON.stringify(payload);
 }
 
@@ -994,6 +1047,9 @@ function parseClipboardItem(text: string): ClipboardItem | null {
     if (parsed.type === CUTOUT_CLIPBOARD_TYPE && isClipboardShape(parsed.cutout)) {
       return { kind: "cutout", value: clone(parsed.cutout) };
     }
+    if (parsed.type === SEQUENCE_CLIPBOARD_TYPE && isClipboardSequence(parsed.sequence)) {
+      return { kind: "sequence", value: clone(parsed.sequence) };
+    }
     return null;
   } catch {
     return null;
@@ -1005,7 +1061,9 @@ function isIrrigateClipboardText(text: string): boolean {
     const parsed = JSON.parse(text) as { type?: unknown; version?: unknown };
     return (
       parsed.version === CLIPBOARD_VERSION &&
-      (parsed.type === EMITTER_CLIPBOARD_TYPE || parsed.type === CUTOUT_CLIPBOARD_TYPE)
+      (parsed.type === EMITTER_CLIPBOARD_TYPE ||
+        parsed.type === CUTOUT_CLIPBOARD_TYPE ||
+        parsed.type === SEQUENCE_CLIPBOARD_TYPE)
     );
   } catch {
     return false;
@@ -2033,6 +2091,87 @@ export class IrrigateConfigurator extends LitElement {
       config.schedules = config.schedules.filter((schedule) => schedule.sequence_id !== id);
     });
     this.ensurePreviewSequence();
+  }
+
+  private copySequence(index: number): void {
+    const sequence = this.config?.sequences[index];
+    if (!sequence) {
+      return;
+    }
+    void this.writeClipboardItem({ kind: "sequence", value: clone(sequence) });
+    this.status = "Sequence copied to clipboard";
+  }
+
+  private cutSequence(index: number): void {
+    const sequence = this.config?.sequences[index];
+    if (!sequence) {
+      return;
+    }
+    const payload = clone(sequence);
+    this.mutate((config) => {
+      config.sequences = config.sequences.filter((item) => item.id !== sequence.id);
+      config.schedules = config.schedules.filter((schedule) => schedule.sequence_id !== sequence.id);
+    });
+    void this.writeClipboardItem({ kind: "sequence", value: payload });
+    this.status = "Sequence cut to clipboard";
+    this.ensurePreviewSequence();
+  }
+
+  private async pasteSequence(): Promise<void> {
+    const config = this.config;
+    if (!config) {
+      return;
+    }
+    this.error = null;
+    const item = await this.readClipboardItem();
+    if (!item || item.kind !== "sequence") {
+      this.status = null;
+      this.error = "Clipboard does not contain an Irrigate sequence";
+      return;
+    }
+    const knownZones = new Set(config.zones.map((zone) => zone.id));
+    const missingZones = new Set<string>();
+    const collectMissing = (step: Step): void => {
+      if (step.kind === "zone") {
+        if (!knownZones.has(step.zone_id)) {
+          missingZones.add(step.zone_id);
+        }
+        return;
+      }
+      step.steps.forEach(collectMissing);
+    };
+    collectMissing(item.value.root);
+    let root = clone(item.value.root);
+    for (const zoneId of missingZones) {
+      const pruned = pruneZoneFromStep(root, zoneId);
+      if (!pruned) {
+        this.status = null;
+        this.error = "Sequence references zones that are not in this configuration";
+        return;
+      }
+      root = pruned;
+    }
+    let pastedId = "";
+    this.mutate((draft) => {
+      const id = uniqueId(
+        "sequence",
+        draft.sequences.map((sequence) => sequence.id),
+      );
+      draft.sequences.push({
+        id,
+        name: item.value.name,
+        root: clone(root),
+      });
+      pastedId = id;
+    });
+    if (!pastedId) {
+      return;
+    }
+    this.collapsed.delete(`sequence:${pastedId}`);
+    if (!this.previewSeq) {
+      this.previewSeq = pastedId;
+    }
+    this.status = "Sequence pasted";
   }
 
   private addStep(sequenceIndex: number, path: (string | number)[], kind: "zone" | "group"): void {
@@ -3172,6 +3311,9 @@ export class IrrigateConfigurator extends LitElement {
           </p>
         </div>
         <div class="row">
+          ${this.renderActionButton("paste", "Paste sequence", () => void this.pasteSequence(), {
+            disabled: config.zones.length === 0,
+          })}
           ${this.renderActionButton("add", "Add sequence", () => this.addSequence(), {
             primary: true,
             disabled: config.zones.length === 0,
@@ -3206,6 +3348,8 @@ export class IrrigateConfigurator extends LitElement {
           summaryText,
         )}
         <div class="row">
+          ${this.renderActionButton("copy", "Copy sequence", () => this.copySequence(index))}
+          ${this.renderActionButton("cut", "Cut sequence", () => this.cutSequence(index))}
           <button
             class="small"
             @click=${(event: Event) => {
@@ -3295,8 +3439,11 @@ export class IrrigateConfigurator extends LitElement {
     }
 
     const base = ["sequences", sequenceIndex, ...path] as (string | number)[];
+    const collapseKey = `step:${sequence.id}:${path.join(".")}`;
+    const collapsed = this.collapsed.has(collapseKey);
     return html`<div class="step-group ${node.kind}">
       <div class="step-group-head">
+        ${this.renderSectionCollapseButton(collapseKey, `${node.kind} group`)}
         <span class="step-badge ${node.kind}">${node.kind === "serial" ? "Serial" : "Parallel"}</span>
         ${selectInput(
           node.kind,
@@ -3317,31 +3464,33 @@ export class IrrigateConfigurator extends LitElement {
             )
           : nothing}
       </div>
-      <div class="step-list">
-        ${node.steps.map((_child, childIndex) =>
-          this.renderStep(
-            sequenceIndex,
-            sequence,
-            [...path, "steps", childIndex],
-            false,
-            node.steps.length > 1,
-          ),
-        )}
-      </div>
-      <div class="row">
-        ${this.renderTextActionButton(
-          "+ zone",
-          "Add zone step",
-          () => this.addStep(sequenceIndex, path, "zone"),
-          { disabled: config.zones.length === 0 },
-        )}
-        ${this.renderTextActionButton(
-          "+ group",
-          "Add nested group",
-          () => this.addStep(sequenceIndex, path, "group"),
-          { disabled: config.zones.length === 0 },
-        )}
-      </div>
+      ${collapsed
+        ? nothing
+        : html`<div class="step-list">
+              ${node.steps.map((_child, childIndex) =>
+                this.renderStep(
+                  sequenceIndex,
+                  sequence,
+                  [...path, "steps", childIndex],
+                  false,
+                  node.steps.length > 1,
+                ),
+              )}
+            </div>
+            <div class="row">
+              ${this.renderTextActionButton(
+                "+ zone",
+                "Add zone step",
+                () => this.addStep(sequenceIndex, path, "zone"),
+                { disabled: config.zones.length === 0 },
+              )}
+              ${this.renderTextActionButton(
+                "+ group",
+                "Add nested group",
+                () => this.addStep(sequenceIndex, path, "group"),
+                { disabled: config.zones.length === 0 },
+              )}
+            </div>`}
     </div>`;
   }
 
