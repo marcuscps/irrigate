@@ -3505,8 +3505,18 @@ er = oo, er.properties = {
       align-items: flex-start;
       justify-content: space-between;
       gap: 16px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       margin: 4px 0 16px;
+    }
+
+    .section-head > div:first-child {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .section-head > .row {
+      flex: 0 0 auto;
+      flex-wrap: nowrap;
     }
 
     .section-head.compact {
