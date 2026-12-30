@@ -1375,7 +1375,7 @@ var rs = class extends N {
 	}
 	resolveGroupDragTarget(e, t) {
 		let n = e.currentTarget, r = e.target?.closest?.(".step-group-head");
-		if (t.length > 1 && r && r.parentElement === n) {
+		if (t.length > 1 && r && r.closest(".step-group") === n) {
 			let n = r.getBoundingClientRect();
 			return {
 				path: [...t],
@@ -2663,32 +2663,36 @@ var rs = class extends N {
       @dragover=${(e) => this.handleGroupDragOver(e, t.id, n)}
       @drop=${(e) => this.handleGroupDrop(e, t.id, n)}
     >
-      <div class="step-group-head">
-        ${r ? k : this.renderStepDragHandle(t.id, n)}
-        ${this.renderSectionCollapseButton(c, `${o.kind} group`)}
-        <span class="step-badge ${o.kind}">${o.kind === "serial" ? "Serial" : "Parallel"}</span>
-        ${Z(o.kind, [{
+      ${r ? k : E`<div class="step-group-gutter">
+            ${this.renderStepDragHandle(t.id, n)}
+          </div>`}
+      <div class="step-group-body">
+        <div class="step-group-head">
+          ${this.renderSectionCollapseButton(c, `${o.kind} group`)}
+          <span class="step-badge ${o.kind}">${o.kind === "serial" ? "Serial" : "Parallel"}</span>
+          ${Z(o.kind, [{
 			value: "serial",
 			label: "Serial — one after another"
 		}, {
 			value: "parallel",
 			label: "Parallel — at the same time"
 		}], (e) => this.setField([...s, "kind"], e))}
-        <span class="chip">${R(L(o))}</span>
-        <div class="spacer"></div>
-        ${i ? this.renderActionButton("delete", "Delete group", () => this.removeStep(e, n), { danger: !0 }) : k}
-      </div>
-      ${l ? k : E`<div class="step-list">
-              ${o.steps.map((r, i) => this.renderStep(e, t, [
+          <span class="chip">${R(L(o))}</span>
+          <div class="spacer"></div>
+          ${i ? this.renderActionButton("delete", "Delete group", () => this.removeStep(e, n), { danger: !0 }) : k}
+        </div>
+        ${l ? k : E`<div class="step-list">
+                ${o.steps.map((r, i) => this.renderStep(e, t, [
 			...n,
 			"steps",
 			i
 		], !1, o.steps.length > 1))}
-            </div>
-            <div class="row">
-              ${this.renderTextActionButton("+ zone", "Add zone step", () => this.addStep(e, n, "zone"), { disabled: a.zones.length === 0 })}
-              ${this.renderTextActionButton("+ group", "Add nested group", () => this.addStep(e, n, "group"), { disabled: a.zones.length === 0 })}
-            </div>`}
+              </div>
+              <div class="row">
+                ${this.renderTextActionButton("+ zone", "Add zone step", () => this.addStep(e, n, "zone"), { disabled: a.zones.length === 0 })}
+                ${this.renderTextActionButton("+ group", "Add nested group", () => this.addStep(e, n, "group"), { disabled: a.zones.length === 0 })}
+              </div>`}
+      </div>
     </div>`;
 	}
 	renderSchedules() {
@@ -3585,6 +3589,17 @@ nr = rs, nr.properties = {
       display: block;
     }
 
+    button.disclosure-toggle {
+      border-color: transparent;
+      background: transparent;
+      color: var(--secondary-text-color, #727272);
+    }
+
+    button.disclosure-toggle:hover:not(:disabled) {
+      border-color: transparent;
+      color: var(--primary-text-color, #212121);
+    }
+
     button.disclosure-toggle svg {
       transition: transform 120ms ease;
     }
@@ -4250,11 +4265,29 @@ nr = rs, nr.properties = {
     }
 
     .step-group {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
       border: 1px solid var(--divider-color, #d0d0d0);
       border-left: 3px solid #6a1b9a;
       border-radius: 8px;
       padding: 10px;
       background: var(--secondary-background-color, rgba(0, 0, 0, 0.015));
+    }
+
+    .step-group-gutter {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      flex: 0 0 20px;
+      padding-top: 3px;
+    }
+
+    .step-group-body {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-width: 0;
     }
 
     .step-group.parallel {

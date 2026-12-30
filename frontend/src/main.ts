@@ -1801,7 +1801,7 @@ export class IrrigateConfigurator extends LitElement {
     const current = event.currentTarget as HTMLElement;
     const target = event.target as Element | null;
     const head = target?.closest?.(".step-group-head") as HTMLElement | null;
-    if (path.length > 1 && head && head.parentElement === current) {
+    if (path.length > 1 && head && head.closest(".step-group") === current) {
       const rect = head.getBoundingClientRect();
       return {
         path: [...path],
@@ -3753,56 +3753,62 @@ export class IrrigateConfigurator extends LitElement {
       @dragover=${(event: DragEvent) => this.handleGroupDragOver(event, sequence.id, path)}
       @drop=${(event: DragEvent) => this.handleGroupDrop(event, sequence.id, path)}
     >
-      <div class="step-group-head">
-        ${!isRoot ? this.renderStepDragHandle(sequence.id, path) : nothing}
-        ${this.renderSectionCollapseButton(collapseKey, `${node.kind} group`)}
-        <span class="step-badge ${node.kind}">${node.kind === "serial" ? "Serial" : "Parallel"}</span>
-        ${selectInput(
-          node.kind,
-          [
-            { value: "serial", label: "Serial — one after another" },
-            { value: "parallel", label: "Parallel — at the same time" },
-          ],
-          (value) => this.setField([...base, "kind"], value),
-        )}
-        <span class="chip">${formatDuration(stepDuration(node))}</span>
-        <div class="spacer"></div>
-        ${canDelete
-          ? this.renderActionButton(
-              "delete",
-              "Delete group",
-              () => this.removeStep(sequenceIndex, path),
-              { danger: true },
-            )
-          : nothing}
+      ${!isRoot
+        ? html`<div class="step-group-gutter">
+            ${this.renderStepDragHandle(sequence.id, path)}
+          </div>`
+        : nothing}
+      <div class="step-group-body">
+        <div class="step-group-head">
+          ${this.renderSectionCollapseButton(collapseKey, `${node.kind} group`)}
+          <span class="step-badge ${node.kind}">${node.kind === "serial" ? "Serial" : "Parallel"}</span>
+          ${selectInput(
+            node.kind,
+            [
+              { value: "serial", label: "Serial — one after another" },
+              { value: "parallel", label: "Parallel — at the same time" },
+            ],
+            (value) => this.setField([...base, "kind"], value),
+          )}
+          <span class="chip">${formatDuration(stepDuration(node))}</span>
+          <div class="spacer"></div>
+          ${canDelete
+            ? this.renderActionButton(
+                "delete",
+                "Delete group",
+                () => this.removeStep(sequenceIndex, path),
+                { danger: true },
+              )
+            : nothing}
+        </div>
+        ${collapsed
+          ? nothing
+          : html`<div class="step-list">
+                ${node.steps.map((_child, childIndex) =>
+                  this.renderStep(
+                    sequenceIndex,
+                    sequence,
+                    [...path, "steps", childIndex],
+                    false,
+                    node.steps.length > 1,
+                  ),
+                )}
+              </div>
+              <div class="row">
+                ${this.renderTextActionButton(
+                  "+ zone",
+                  "Add zone step",
+                  () => this.addStep(sequenceIndex, path, "zone"),
+                  { disabled: config.zones.length === 0 },
+                )}
+                ${this.renderTextActionButton(
+                  "+ group",
+                  "Add nested group",
+                  () => this.addStep(sequenceIndex, path, "group"),
+                  { disabled: config.zones.length === 0 },
+                )}
+              </div>`}
       </div>
-      ${collapsed
-        ? nothing
-        : html`<div class="step-list">
-              ${node.steps.map((_child, childIndex) =>
-                this.renderStep(
-                  sequenceIndex,
-                  sequence,
-                  [...path, "steps", childIndex],
-                  false,
-                  node.steps.length > 1,
-                ),
-              )}
-            </div>
-            <div class="row">
-              ${this.renderTextActionButton(
-                "+ zone",
-                "Add zone step",
-                () => this.addStep(sequenceIndex, path, "zone"),
-                { disabled: config.zones.length === 0 },
-              )}
-              ${this.renderTextActionButton(
-                "+ group",
-                "Add nested group",
-                () => this.addStep(sequenceIndex, path, "group"),
-                { disabled: config.zones.length === 0 },
-              )}
-            </div>`}
     </div>`;
   }
 
@@ -4778,6 +4784,17 @@ export class IrrigateConfigurator extends LitElement {
       display: block;
     }
 
+    button.disclosure-toggle {
+      border-color: transparent;
+      background: transparent;
+      color: var(--secondary-text-color, #727272);
+    }
+
+    button.disclosure-toggle:hover:not(:disabled) {
+      border-color: transparent;
+      color: var(--primary-text-color, #212121);
+    }
+
     button.disclosure-toggle svg {
       transition: transform 120ms ease;
     }
@@ -5443,11 +5460,29 @@ export class IrrigateConfigurator extends LitElement {
     }
 
     .step-group {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
       border: 1px solid var(--divider-color, #d0d0d0);
       border-left: 3px solid #6a1b9a;
       border-radius: 8px;
       padding: 10px;
       background: var(--secondary-background-color, rgba(0, 0, 0, 0.015));
+    }
+
+    .step-group-gutter {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      flex: 0 0 20px;
+      padding-top: 3px;
+    }
+
+    .step-group-body {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-width: 0;
     }
 
     .step-group.parallel {
