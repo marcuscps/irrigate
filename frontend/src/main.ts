@@ -1087,6 +1087,28 @@ function isGroup(node: Step): node is GroupStep {
   return node.kind === "serial" || node.kind === "parallel";
 }
 
+function pathEquals(a: (string | number)[], b: (string | number)[]): boolean {
+  return a.length === b.length && a.every((part, index) => part === b[index]);
+}
+
+function isPathPrefix(prefix: (string | number)[], path: (string | number)[]): boolean {
+  return (
+    prefix.length <= path.length &&
+    prefix.every((part, index) => part === path[index])
+  );
+}
+
+type StepDropPosition = "before" | "after" | "inside";
+
+interface StepDrag {
+  sequenceId: string;
+  path: (string | number)[];
+}
+
+interface StepDropTarget extends StepDrag {
+  position: StepDropPosition;
+}
+
 /* ------------------------------------------------------------------ */
 /* Small form helpers                                                  */
 /* ------------------------------------------------------------------ */
@@ -1285,13 +1307,25 @@ function field(
   </label>`;
 }
 
+function disclosureTriangleIcon(): TemplateResult {
+  return svg`<svg
+    width="14"
+    height="14"
+    viewBox="0 0 16 16"
+    fill="currentColor"
+    aria-hidden="true"
+  >
+    <path d="M5.5 3.5L11.5 8L5.5 12.5Z" />
+  </svg>`;
+}
+
 function itemTitle(
   title: TemplateResult,
   tags: TemplateResult[],
   subtitle: TemplateResult | string,
 ): TemplateResult {
   return html`<div class="card-title">
-    <span class="collapse-caret" aria-hidden="true">▸</span>
+    <span class="collapse-caret" aria-hidden="true">${disclosureTriangleIcon()}</span>
     <div class="card-title-body">
       <div class="card-title-row">${title}${tags}</div>
       <span class="collapsed-summary">${subtitle}</span>
@@ -1346,6 +1380,8 @@ export class IrrigateConfigurator extends LitElement {
   private collapsed = new Set<string>();
   private hiddenSchematicKinds = new Set<SchematicKind>();
   private clipboardItem: ClipboardItem | null = null;
+  private dragStep: StepDrag | null = null;
+  private dropTarget: StepDropTarget | null = null;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -1548,42 +1584,15 @@ export class IrrigateConfigurator extends LitElement {
   private renderSectionCollapseButton(key: string, label: string, disabled = false): TemplateResult {
     const collapsed = this.collapsed.has(key);
     const accessibleLabel = `${collapsed ? "Expand" : "Collapse"} ${label}`;
-    const icon = collapsed
-      ? svg`<svg
-          width="14"
-          height="14"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3 6l5 5 5-5" />
-        </svg>`
-      : svg`<svg
-          width="14"
-          height="14"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3 10l5-5 5 5" />
-        </svg>`;
     return html`<button
-      class="small icon-button"
+      class="small icon-button disclosure-toggle"
       ?disabled=${disabled}
       title=${accessibleLabel}
       aria-label=${accessibleLabel}
       aria-expanded=${!collapsed}
       @click=${() => this.toggleSectionCollapsed(key)}
     >
-      ${icon}
+      ${disclosureTriangleIcon()}
     </button>`;
   }
 
@@ -1634,6 +1643,297 @@ export class IrrigateConfigurator extends LitElement {
     >
       ${text}
     </button>`;
+  }
+
+  private renderStepDragHandle(
+    sequenceId: string,
+    path: (string | number)[],
+  ): TemplateResult {
+    return html`<span
+      class="drag-handle"
+      draggable="true"
+      title="Drag to reorder"
+      aria-label="Drag to reorder"
+      @dragstart=${(event: DragEvent) => this.startStepDrag(event, sequenceId, path)}
+      @dragend=${() => this.endStepDrag()}
+    >
+      <svg
+        width="12"
+        height="18"
+        viewBox="0 0 12 18"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <circle cx="3" cy="3" r="1.5" />
+        <circle cx="9" cy="3" r="1.5" />
+        <circle cx="3" cy="9" r="1.5" />
+        <circle cx="9" cy="9" r="1.5" />
+        <circle cx="3" cy="15" r="1.5" />
+        <circle cx="9" cy="15" r="1.5" />
+      </svg>
+    </span>`;
+  }
+
+  private stepDragClasses(sequenceId: string, path: (string | number)[]): string {
+    const classes: string[] = [];
+    if (this.dragStep?.sequenceId === sequenceId && pathEquals(this.dragStep.path, path)) {
+      classes.push("dragging");
+    }
+    const target = this.dropTarget;
+    if (target?.sequenceId === sequenceId && pathEquals(target.path, path)) {
+      classes.push(target.position === "inside" ? "drop-inside" : `drop-${target.position}`);
+    }
+    return classes.join(" ");
+  }
+
+  private updateDropTarget(target: StepDropTarget | null): void {
+    const current = this.dropTarget;
+    if (!current && !target) {
+      return;
+    }
+    if (
+      current &&
+      target &&
+      current.sequenceId === target.sequenceId &&
+      current.position === target.position &&
+      pathEquals(current.path, target.path)
+    ) {
+      return;
+    }
+    this.dropTarget = target;
+    this.requestUpdate();
+  }
+
+  private isValidStepDrop(
+    sequenceId: string,
+    targetPath: (string | number)[],
+    position: StepDropPosition,
+  ): boolean {
+    const drag = this.dragStep;
+    if (!drag || drag.sequenceId !== sequenceId) {
+      return false;
+    }
+    if (position === "inside") {
+      return !pathEquals(drag.path, targetPath) && !isPathPrefix(drag.path, targetPath);
+    }
+    return (
+      !pathEquals(drag.path, targetPath) &&
+      !isPathPrefix(drag.path, targetPath) &&
+      !isPathPrefix(targetPath, drag.path)
+    );
+  }
+
+  private startStepDrag(
+    event: DragEvent,
+    sequenceId: string,
+    path: (string | number)[],
+  ): void {
+    this.dragStep = { sequenceId, path: [...path] };
+    this.updateDropTarget(null);
+    const handle = event.currentTarget as HTMLElement;
+    const item = handle.closest(".step-leaf, .step-group") as HTMLElement | null;
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData(
+        "text/plain",
+        JSON.stringify({ type: "irrigate.step", sequenceId, path }),
+      );
+      if (item) {
+        event.dataTransfer.setDragImage(item, 16, 16);
+      }
+    }
+    this.requestUpdate();
+  }
+
+  private endStepDrag(): void {
+    if (!this.dragStep && !this.dropTarget) {
+      return;
+    }
+    this.dragStep = null;
+    this.dropTarget = null;
+    this.requestUpdate();
+  }
+
+  private handleLeafDragOver(
+    event: DragEvent,
+    sequenceId: string,
+    path: (string | number)[],
+  ): void {
+    if (!this.dragStep) {
+      return;
+    }
+    event.stopPropagation();
+    const current = event.currentTarget as HTMLElement;
+    const rect = current.getBoundingClientRect();
+    const position: StepDropPosition =
+      event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+    if (!this.isValidStepDrop(sequenceId, path, position)) {
+      this.updateDropTarget(null);
+      return;
+    }
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "move";
+    }
+    this.updateDropTarget({ sequenceId, path: [...path], position });
+  }
+
+  private handleLeafDrop(
+    event: DragEvent,
+    sequenceId: string,
+    path: (string | number)[],
+  ): void {
+    if (!this.dragStep) {
+      return;
+    }
+    event.stopPropagation();
+    const current = event.currentTarget as HTMLElement;
+    const rect = current.getBoundingClientRect();
+    const position: StepDropPosition =
+      event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+    this.finishStepDrop(event, sequenceId, path, position);
+  }
+
+  private resolveGroupDragTarget(
+    event: DragEvent,
+    path: (string | number)[],
+  ): { path: (string | number)[]; position: StepDropPosition } {
+    const current = event.currentTarget as HTMLElement;
+    const target = event.target as Element | null;
+    const head = target?.closest?.(".step-group-head") as HTMLElement | null;
+    if (path.length > 1 && head && head.parentElement === current) {
+      const rect = head.getBoundingClientRect();
+      return {
+        path: [...path],
+        position: event.clientY < rect.top + rect.height / 2 ? "before" : "after",
+      };
+    }
+    return { path: [...path], position: "inside" };
+  }
+
+  private handleGroupDragOver(
+    event: DragEvent,
+    sequenceId: string,
+    path: (string | number)[],
+  ): void {
+    if (!this.dragStep) {
+      return;
+    }
+    event.stopPropagation();
+    const target = this.resolveGroupDragTarget(event, path);
+    if (!this.isValidStepDrop(sequenceId, target.path, target.position)) {
+      this.updateDropTarget(null);
+      return;
+    }
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "move";
+    }
+    this.updateDropTarget({ sequenceId, ...target });
+  }
+
+  private handleGroupDrop(
+    event: DragEvent,
+    sequenceId: string,
+    path: (string | number)[],
+  ): void {
+    if (!this.dragStep) {
+      return;
+    }
+    event.stopPropagation();
+    const target = this.resolveGroupDragTarget(event, path);
+    this.finishStepDrop(event, sequenceId, target.path, target.position);
+  }
+
+  private finishStepDrop(
+    event: DragEvent,
+    sequenceId: string,
+    targetPath: (string | number)[],
+    position: StepDropPosition,
+  ): void {
+    event.preventDefault();
+    const drag = this.dragStep;
+    const valid = this.isValidStepDrop(sequenceId, targetPath, position);
+    this.dragStep = null;
+    this.dropTarget = null;
+    if (!drag || !valid) {
+      this.requestUpdate();
+      return;
+    }
+    this.moveStep(drag, sequenceId, targetPath, position);
+    this.requestUpdate();
+  }
+
+  private moveStep(
+    drag: StepDrag,
+    targetSequenceId: string,
+    targetPath: (string | number)[],
+    position: StepDropPosition,
+  ): void {
+    if (drag.sequenceId !== targetSequenceId) {
+      return;
+    }
+    this.mutate((config) => {
+      const sequence = config.sequences.find((item) => item.id === drag.sequenceId);
+      if (!sequence) {
+        return;
+      }
+      const sourceIndex = drag.path[drag.path.length - 1];
+      if (typeof sourceIndex !== "number") {
+        return;
+      }
+      const sourceParent = getAt(
+        sequence,
+        drag.path.slice(0, -2),
+      ) as GroupStep | undefined;
+      if (
+        !sourceParent ||
+        !isGroup(sourceParent) ||
+        sourceIndex < 0 ||
+        sourceIndex >= sourceParent.steps.length
+      ) {
+        return;
+      }
+      let targetParent: GroupStep | undefined;
+      let targetStep: Step | undefined;
+      if (position === "inside") {
+        targetParent = getAt(sequence, targetPath) as GroupStep | undefined;
+      } else {
+        targetParent = getAt(sequence, targetPath.slice(0, -2)) as GroupStep | undefined;
+        targetStep = getAt(sequence, targetPath) as Step | undefined;
+      }
+      if (!targetParent || !isGroup(targetParent)) {
+        return;
+      }
+      if (position !== "inside" && !targetStep) {
+        return;
+      }
+      const [moved] = sourceParent.steps.splice(sourceIndex, 1);
+      if (!moved) {
+        return;
+      }
+      if (position === "inside") {
+        targetParent.steps.push(moved);
+      } else {
+        const index = targetParent.steps.indexOf(targetStep!);
+        if (index < 0) {
+          return;
+        }
+        targetParent.steps.splice(position === "after" ? index + 1 : index, 0, moved);
+      }
+      const pruneEmptyGroups = (group: GroupStep, isRoot: boolean): boolean => {
+        group.steps = group.steps.filter((step) => {
+          if (step.kind === "zone") {
+            return true;
+          }
+          return pruneEmptyGroups(step, false);
+        });
+        return isRoot || group.steps.length > 0;
+      };
+      if (isGroup(sequence.root)) {
+        pruneEmptyGroups(sequence.root, true);
+      }
+    });
   }
 
   private renderCollapseAllButton(keys: string[], label = "all"): TemplateResult {
@@ -3414,7 +3714,13 @@ export class IrrigateConfigurator extends LitElement {
         label: `${zone.name || zone.id} (${zone.id})`,
       }));
       const base = ["sequences", sequenceIndex, ...path] as (string | number)[];
-      return html`<div class="step-leaf">
+      const dragClasses = this.stepDragClasses(sequence.id, path);
+      return html`<div
+        class="step-leaf ${dragClasses}"
+        @dragover=${(event: DragEvent) => this.handleLeafDragOver(event, sequence.id, path)}
+        @drop=${(event: DragEvent) => this.handleLeafDrop(event, sequence.id, path)}
+      >
+        ${!isRoot ? this.renderStepDragHandle(sequence.id, path) : nothing}
         <span class="step-badge">Valve</span>
         <div class="step-leaf-main">
           ${selectInput(node.zone_id, zoneOptions, (value) => this.setField([...base, "zone_id"], value))}
@@ -3441,8 +3747,14 @@ export class IrrigateConfigurator extends LitElement {
     const base = ["sequences", sequenceIndex, ...path] as (string | number)[];
     const collapseKey = `step:${sequence.id}:${path.join(".")}`;
     const collapsed = this.collapsed.has(collapseKey);
-    return html`<div class="step-group ${node.kind}">
+    const dragClasses = this.stepDragClasses(sequence.id, path);
+    return html`<div
+      class="step-group ${node.kind} ${dragClasses}"
+      @dragover=${(event: DragEvent) => this.handleGroupDragOver(event, sequence.id, path)}
+      @drop=${(event: DragEvent) => this.handleGroupDrop(event, sequence.id, path)}
+    >
       <div class="step-group-head">
+        ${!isRoot ? this.renderStepDragHandle(sequence.id, path) : nothing}
         ${this.renderSectionCollapseButton(collapseKey, `${node.kind} group`)}
         <span class="step-badge ${node.kind}">${node.kind === "serial" ? "Serial" : "Parallel"}</span>
         ${selectInput(
@@ -4466,6 +4778,14 @@ export class IrrigateConfigurator extends LitElement {
       display: block;
     }
 
+    button.disclosure-toggle svg {
+      transition: transform 120ms ease;
+    }
+
+    button.disclosure-toggle[aria-expanded="true"] svg {
+      transform: rotate(90deg);
+    }
+
     .tabs {
       display: flex;
       gap: 2px;
@@ -4530,11 +4850,18 @@ export class IrrigateConfigurator extends LitElement {
     }
 
     .collapse-caret {
-      display: inline-block;
-      font-size: 16px;
-      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 14px;
+      height: 18px;
       color: var(--secondary-text-color, #727272);
       transition: transform 120ms ease;
+    }
+
+    .collapse-caret svg {
+      display: block;
     }
 
     details.collapsible[open] > summary .collapse-caret {
@@ -4636,7 +4963,7 @@ export class IrrigateConfigurator extends LitElement {
     }
 
     .card-title > .collapse-caret {
-      margin-top: 3px;
+      margin-top: 0;
     }
 
     .card-title-body {
@@ -5022,6 +5349,54 @@ export class IrrigateConfigurator extends LitElement {
       border-radius: 8px;
       background: var(--card-background-color, #fff);
       border: 1px solid var(--divider-color, #e0e0e0);
+    }
+
+    .drag-handle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 20px;
+      height: 28px;
+      border-radius: 4px;
+      color: var(--secondary-text-color, #727272);
+      cursor: grab;
+      user-select: none;
+    }
+
+    .drag-handle:hover {
+      color: var(--primary-text-color, #212121);
+      background: var(--secondary-background-color, rgba(0, 0, 0, 0.05));
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .drag-handle svg {
+      display: block;
+      pointer-events: none;
+    }
+
+    .step-leaf.dragging,
+    .step-group.dragging {
+      opacity: 0.55;
+    }
+
+    .step-leaf.drop-before,
+    .step-group.drop-before {
+      box-shadow: 0 -4px 0 -1px var(--primary-color, #03a9f4);
+    }
+
+    .step-leaf.drop-after,
+    .step-group.drop-after {
+      box-shadow: 0 4px 0 -1px var(--primary-color, #03a9f4);
+    }
+
+    .step-leaf.drop-inside,
+    .step-group.drop-inside {
+      outline: 2px dashed var(--primary-color, #03a9f4);
+      outline-offset: 2px;
     }
 
     .step-leaf-main {

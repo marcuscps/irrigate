@@ -102,7 +102,8 @@ The normalized document contains these top-level sections:
   For convenience, a step without `type`/`kind` is treated as a zone step, and
   the normalised output always uses `kind`. Sequences can be copied, cut and
   pasted with **Copy**/**Cut** and **Paste sequence** using the same versioned
-  clipboard payload, and groups in the run tree can be expanded or collapsed.
+  clipboard payload. Groups in the run tree can be expanded or collapsed, and
+  run-tree steps can be reordered by dragging the dotted handle.
 - `schedules` — `id`, `name`, `enabled`, `sequence_id`, `when` (`time` with
   `HH:MM`, or `sun` with `sunrise`/`sunset` and `offset_s`), optional `months`
   (1–12 or `jan`–`dec`), `weekdays` (0–6 or `mon`–`sun`), `anchor`
