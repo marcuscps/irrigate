@@ -2296,8 +2296,8 @@ export class IrrigateConfigurator extends LitElement {
           <p class="muted">A zone is one physical valve entity and the emitters it supplies.</p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.zoneCollapseKeys(), "zones")}
           ${this.renderActionButton("add", "Add zone", () => this.addZone(), { primary: true })}
+          ${this.renderCollapseAllButton(this.zoneCollapseKeys(), "zones")}
         </div>
       </div>
       <div class="split">
@@ -2407,9 +2407,9 @@ export class IrrigateConfigurator extends LitElement {
         <div class="sub-head">
           <h4>Emitters</h4>
           <div class="row">
-            ${this.renderCollapseAllButton(this.emitterCollapseKeys(zone), "emitters")}
             ${this.renderActionButton("paste", "Paste emitter", () => this.pasteEmitter(index))}
             ${this.renderActionButton("add", "Add emitter", () => this.addEmitter(index))}
+            ${this.renderCollapseAllButton(this.emitterCollapseKeys(zone), "emitters")}
           </div>
         </div>
         ${emitters.length === 0
@@ -2585,8 +2585,8 @@ export class IrrigateConfigurator extends LitElement {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.areaCollapseKeys(), "areas")}
           ${this.renderActionButton("add", "Add area", () => this.addArea(), { primary: true })}
+          ${this.renderCollapseAllButton(this.areaCollapseKeys(), "areas")}
         </div>
       </div>
       <div class="split">
@@ -2685,9 +2685,9 @@ export class IrrigateConfigurator extends LitElement {
         <div class="sub-head">
           <h4>Cutouts</h4>
           <div class="row">
-            ${this.renderCollapseAllButton(this.cutoutCollapseKeys(area), "cutouts")}
             ${this.renderActionButton("paste", "Paste cutout", () => this.pasteCutout(index))}
             ${this.renderActionButton("add", "Add cutout", () => this.addCutout(index))}
+            ${this.renderCollapseAllButton(this.cutoutCollapseKeys(area), "cutouts")}
           </div>
         </div>
         ${cutouts.length === 0
@@ -3033,10 +3033,10 @@ export class IrrigateConfigurator extends LitElement {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.controllerCollapseKeys(), "controllers")}
           ${this.renderActionButton("add", "Add controller", () => this.createController(), {
             primary: true,
           })}
+          ${this.renderCollapseAllButton(this.controllerCollapseKeys(), "controllers")}
         </div>
       </div>
       ${config.controllers.length === 0
@@ -3151,11 +3151,11 @@ export class IrrigateConfigurator extends LitElement {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.sequenceCollapseKeys(), "sequences")}
           ${this.renderActionButton("add", "Add sequence", () => this.addSequence(), {
             primary: true,
             disabled: config.zones.length === 0,
           })}
+          ${this.renderCollapseAllButton(this.sequenceCollapseKeys(), "sequences")}
         </div>
       </div>
       ${config.zones.length === 0
@@ -3337,11 +3337,11 @@ export class IrrigateConfigurator extends LitElement {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.scheduleCollapseKeys(), "schedules")}
           ${this.renderActionButton("add", "Add schedule", () => this.addSchedule(), {
             primary: true,
             disabled: config.sequences.length === 0,
           })}
+          ${this.renderCollapseAllButton(this.scheduleCollapseKeys(), "schedules")}
         </div>
       </div>
       ${config.sequences.length === 0
@@ -3660,8 +3660,8 @@ export class IrrigateConfigurator extends LitElement {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.nodeCollapseKeys(), "nodes")}
           ${this.renderActionButton("add", "Add node", () => this.addNode(), { primary: true })}
+          ${this.renderCollapseAllButton(this.nodeCollapseKeys(), "nodes")}
         </div>
       </div>
       ${nodes.length === 0
@@ -3678,10 +3678,10 @@ export class IrrigateConfigurator extends LitElement {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.edgeCollapseKeys(), "connections")}
           ${this.renderActionButton("add", "Add connection", () => this.addEdge(), {
             disabled: nodes.length < 2,
           })}
+          ${this.renderCollapseAllButton(this.edgeCollapseKeys(), "connections")}
         </div>
       </div>
       ${edges.length === 0

@@ -1805,8 +1805,8 @@ var so = class extends I {
           <p class="muted">A zone is one physical valve entity and the emitters it supplies.</p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.zoneCollapseKeys(), "zones")}
           ${this.renderActionButton("add", "Add zone", () => this.addZone(), { primary: !0 })}
+          ${this.renderCollapseAllButton(this.zoneCollapseKeys(), "zones")}
         </div>
       </div>
       <div class="split">
@@ -1859,9 +1859,9 @@ var so = class extends I {
         <div class="sub-head">
           <h4>Emitters</h4>
           <div class="row">
-            ${this.renderCollapseAllButton(this.emitterCollapseKeys(e), "emitters")}
             ${this.renderActionButton("paste", "Paste emitter", () => this.pasteEmitter(t))}
             ${this.renderActionButton("add", "Add emitter", () => this.addEmitter(t))}
+            ${this.renderCollapseAllButton(this.emitterCollapseKeys(e), "emitters")}
           </div>
         </div>
         ${s.length === 0 ? k`<div class="grid">
@@ -1994,8 +1994,8 @@ var so = class extends I {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.areaCollapseKeys(), "areas")}
           ${this.renderActionButton("add", "Add area", () => this.addArea(), { primary: !0 })}
+          ${this.renderCollapseAllButton(this.areaCollapseKeys(), "areas")}
         </div>
       </div>
       <div class="split">
@@ -2066,9 +2066,9 @@ var so = class extends I {
         <div class="sub-head">
           <h4>Cutouts</h4>
           <div class="row">
-            ${this.renderCollapseAllButton(this.cutoutCollapseKeys(e), "cutouts")}
             ${this.renderActionButton("paste", "Paste cutout", () => this.pasteCutout(t))}
             ${this.renderActionButton("add", "Add cutout", () => this.addCutout(t))}
+            ${this.renderCollapseAllButton(this.cutoutCollapseKeys(e), "cutouts")}
           </div>
         </div>
         ${i.length === 0 ? k`<p class="muted small">
@@ -2318,8 +2318,8 @@ var so = class extends I {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.controllerCollapseKeys(), "controllers")}
           ${this.renderActionButton("add", "Add controller", () => this.createController(), { primary: !0 })}
+          ${this.renderCollapseAllButton(this.controllerCollapseKeys(), "controllers")}
         </div>
       </div>
       ${e.controllers.length === 0 ? k`<div class="card empty">Zones can run without a controller. Add one to model shared hardware limits.</div>` : e.controllers.map((e, t) => this.renderController(e, t))}
@@ -2372,11 +2372,11 @@ var so = class extends I {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.sequenceCollapseKeys(), "sequences")}
           ${this.renderActionButton("add", "Add sequence", () => this.addSequence(), {
 			primary: !0,
 			disabled: e.zones.length === 0
 		})}
+          ${this.renderCollapseAllButton(this.sequenceCollapseKeys(), "sequences")}
         </div>
       </div>
       ${e.zones.length === 0 ? k`<div class="card empty">Add at least one zone before creating sequences.</div>` : e.sequences.length === 0 ? k`<div class="card empty">No sequences yet. Create one to schedule or preview a run.</div>` : e.sequences.map((e, t) => this.renderSequence(e, t))}
@@ -2492,11 +2492,11 @@ var so = class extends I {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.scheduleCollapseKeys(), "schedules")}
           ${this.renderActionButton("add", "Add schedule", () => this.addSchedule(), {
 			primary: !0,
 			disabled: e.sequences.length === 0
 		})}
+          ${this.renderCollapseAllButton(this.scheduleCollapseKeys(), "schedules")}
         </div>
       </div>
       ${e.sequences.length === 0 ? k`<div class="card empty">Create a sequence before adding schedules.</div>` : e.schedules.length === 0 ? k`<div class="card empty">No schedules yet.</div>` : e.schedules.map((e, t) => this.renderSchedule(e, t))}
@@ -2800,8 +2800,8 @@ var so = class extends I {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.nodeCollapseKeys(), "nodes")}
           ${this.renderActionButton("add", "Add node", () => this.addNode(), { primary: !0 })}
+          ${this.renderCollapseAllButton(this.nodeCollapseKeys(), "nodes")}
         </div>
       </div>
       ${t.length === 0 ? k`<div class="card empty">No hydraulic nodes yet. Add a water source to start modelling supply limits.</div>` : t.map((e, t) => this.renderNode(e, t))}
@@ -2816,8 +2816,8 @@ var so = class extends I {
           </p>
         </div>
         <div class="row">
-          ${this.renderCollapseAllButton(this.edgeCollapseKeys(), "connections")}
           ${this.renderActionButton("add", "Add connection", () => this.addEdge(), { disabled: t.length < 2 })}
+          ${this.renderCollapseAllButton(this.edgeCollapseKeys(), "connections")}
         </div>
       </div>
       ${n.length === 0 ? k`<div class="card empty">No connections yet. Add nodes and connect them to form a tree.</div>` : n.map((e, t) => this.renderEdge(e, t))}
