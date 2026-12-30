@@ -285,8 +285,23 @@ function emitterSummary(config: Config, emitter: Emitter): string {
   return parts.join(" · ");
 }
 
-function zoneSummary(config: Config, zone: Zone): string {
-  const parts = [zone.entity_id || "No valve entity"];
+interface HassEntityLike {
+  attributes?: { friendly_name?: unknown };
+}
+
+function entityDisplayName(hass: unknown, entityId: string): string {
+  const states = (hass as { states?: Record<string, HassEntityLike | undefined> } | null)?.states;
+  const name = states?.[entityId]?.attributes?.friendly_name;
+  if (typeof name === "string" && name.trim()) {
+    return name.trim();
+  }
+  return entityId;
+}
+
+function zoneSummary(config: Config, zone: Zone, hass?: unknown): string {
+  const parts = [
+    zone.entity_id ? entityDisplayName(hass, zone.entity_id) : "No valve entity",
+  ];
   const emitters = zone.emitters ?? [];
   if (emitters.length > 0) {
     parts.push(`${emitters.length} emitter${emitters.length === 1 ? "" : "s"}`);
@@ -301,10 +316,10 @@ function zoneSummary(config: Config, zone: Zone): string {
   return parts.join(" · ");
 }
 
-function controllerSummary(config: Config, controller: Controller): string {
+function controllerSummary(config: Config, controller: Controller, hass?: unknown): string {
   const parts: string[] = [];
   if (controller.master_valve) {
-    parts.push(`Master ${controller.master_valve}`);
+    parts.push(`Master ${entityDisplayName(hass, controller.master_valve)}`);
   }
   if (controller.max_parallel_zones !== undefined) {
     parts.push(`Max ${controller.max_parallel_zones} parallel`);
@@ -435,6 +450,7 @@ const NODE_GAP_Y = 22;
 const NODE_PAD = 26;
 const NODE_TEXT_LEFT = 44;
 const NODE_TEXT_RIGHT = 24;
+const SCHEMATIC_COLLAPSE_KEY = "hydraulics:schematic";
 
 function hydraulicKindIcon(kind: SchematicKind): TemplateResult {
   switch (kind) {
@@ -558,10 +574,12 @@ function resolveZoneSupplyNode(
   return roots.length === 1 ? roots[0] : undefined;
 }
 
-function buildHydraulicSchematic(config: Config): {
+interface HydraulicSchematic {
   nodes: SchematicNode[];
   edges: SchematicEdge[];
-} {
+}
+
+function buildHydraulicSchematic(config: Config, hass?: unknown): HydraulicSchematic {
   const nodes: SchematicNode[] = [];
   const edges: SchematicEdge[] = [];
 
@@ -613,7 +631,7 @@ function buildHydraulicSchematic(config: Config): {
       subtitle: zoneSubtitle,
       width: schematicNodeWidth(zoneTitle, zoneSubtitle),
       color: KIND_COLORS.zone,
-      summary: zoneSummary(config, zone),
+      summary: zoneSummary(config, zone, hass),
     });
 
     const supply = resolveZoneSupplyNode(config, zone, roots);
@@ -1048,11 +1066,13 @@ function entityPicker(
   onChange: (value: string | undefined) => void,
   opts: EntityPickerOptions = {},
 ): TemplateResult {
+  const tooltip = value ? entityDisplayName(hass, value) : (opts.label ?? "");
   return html`<ha-entity-picker
     .hass=${hass}
     .value=${value ?? ""}
     .includeDomains=${opts.domains ?? ENTITY_DOMAINS}
     .ariaLabel=${opts.label ?? ""}
+    title=${tooltip}
     allow-custom-entity
     @value-changed=${(event: CustomEvent<{ value?: string }>) =>
       onChange(event.detail.value || undefined)}
@@ -1072,7 +1092,15 @@ async function matchEntityPickerHeight(picker: UpdatableElement): Promise<void> 
   }
   await customElements.whenDefined("ha-generic-picker");
   await generic.updateComplete;
-  const field = generic.shadowRoot?.querySelector("ha-picker-field") as
+  const genericShadow = generic.shadowRoot;
+  if (genericShadow && !genericShadow.querySelector("style[data-irrigate-picker-popup]")) {
+    const popupStyle = document.createElement("style");
+    popupStyle.dataset.irrigatePickerPopup = "";
+    popupStyle.textContent =
+      "wa-popover { --body-width: min(560px, calc(100vw - 32px)) !important; }";
+    genericShadow.appendChild(popupStyle);
+  }
+  const field = genericShadow?.querySelector("ha-picker-field") as
     | UpdatableElement
     | null;
   if (!field) {
@@ -1088,7 +1116,8 @@ async function matchEntityPickerHeight(picker: UpdatableElement): Promise<void> 
   const style = document.createElement("style");
   style.dataset.irrigatePickerHeight = "";
   style.textContent =
-    "ha-combo-box-item { --ha-combo-box-item-min-height: 36px !important; }";
+    "ha-combo-box-item { --ha-combo-box-item-min-height: 36px !important; " +
+    "--ha-combo-box-item-two-line-min-height: 36px !important; }";
   shadow.appendChild(style);
 }
 
@@ -1185,8 +1214,13 @@ function colorInput(value: string, onChange: (value: string) => void): TemplateR
   />`;
 }
 
-function field(label: string, control: TemplateResult, hint?: string): TemplateResult {
-  return html`<label class="field">
+function field(
+  label: string,
+  control: TemplateResult,
+  hint?: string,
+  options: { wide?: boolean } = {},
+): TemplateResult {
+  return html`<label class="field ${options.wide ? "wide" : ""}">
     <span class="label">${label}</span>
     ${control}
     ${hint ? html`<span class="hint">${hint}</span>` : nothing}
@@ -1238,6 +1272,7 @@ export class IrrigateConfigurator extends LitElement {
 
   private loadStarted = false;
   private collapsed = new Set<string>();
+  private hiddenSchematicKinds = new Set<SchematicKind>();
   private clipboardItem: ClipboardItem | null = null;
 
   connectedCallback(): void {
@@ -1418,6 +1453,66 @@ export class IrrigateConfigurator extends LitElement {
       }
     }
     this.requestUpdate();
+  }
+
+  private toggleSectionCollapsed(key: string): void {
+    if (this.collapsed.has(key)) {
+      this.collapsed.delete(key);
+    } else {
+      this.collapsed.add(key);
+    }
+    this.requestUpdate();
+  }
+
+  private toggleSchematicKind(kind: SchematicKind): void {
+    if (this.hiddenSchematicKinds.has(kind)) {
+      this.hiddenSchematicKinds.delete(kind);
+    } else {
+      this.hiddenSchematicKinds.add(kind);
+    }
+    this.requestUpdate();
+  }
+
+  private renderSectionCollapseButton(key: string, label: string, disabled = false): TemplateResult {
+    const collapsed = this.collapsed.has(key);
+    const accessibleLabel = `${collapsed ? "Expand" : "Collapse"} ${label}`;
+    const icon = collapsed
+      ? svg`<svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 6l5 5 5-5" />
+        </svg>`
+      : svg`<svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 10l5-5 5 5" />
+        </svg>`;
+    return html`<button
+      class="small icon-button"
+      ?disabled=${disabled}
+      title=${accessibleLabel}
+      aria-label=${accessibleLabel}
+      aria-expanded=${!collapsed}
+      @click=${() => this.toggleSectionCollapsed(key)}
+    >
+      ${icon}
+    </button>`;
   }
 
   private renderActionButton(
@@ -2222,7 +2317,7 @@ export class IrrigateConfigurator extends LitElement {
     const areaOptions = config.areas.map((area) => ({ value: area.id, label: area.name || area.id }));
     const emitters = zone.emitters ?? [];
     const collapseKey = `zone:${zone.id}`;
-    const summaryText = zoneSummary(config, zone);
+    const summaryText = zoneSummary(config, zone, this.hass);
 
     return html`<details
       class="card collapsible"
@@ -2256,6 +2351,7 @@ export class IrrigateConfigurator extends LitElement {
             { label: "Valve entity" },
           ),
           "Entity that opens this valve (switch, valve, etc.).",
+          { wide: true },
         )}
         ${field(
           "Controller",
@@ -2946,7 +3042,7 @@ export class IrrigateConfigurator extends LitElement {
     }));
 
     const collapseKey = `controller:${controller.id}`;
-    const summaryText = controllerSummary(config, controller);
+    const summaryText = controllerSummary(config, controller, this.hass);
     return html`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(collapseKey)}
@@ -2982,6 +3078,7 @@ export class IrrigateConfigurator extends LitElement {
             { label: "Master valve or pump entity" },
           ),
           "Optional shared valve or pump switch opened before zones.",
+          { wide: true },
         )}
         ${field(
           "Supply node",
@@ -3462,10 +3559,20 @@ export class IrrigateConfigurator extends LitElement {
   private renderHydraulics(): TemplateResult {
     const config = this.config!;
     const { nodes, edges } = config.hydraulics;
-    const schematic = buildHydraulicSchematic(config);
+    const schematic = buildHydraulicSchematic(config, this.hass);
     const schematicKinds = SCHEMATIC_KINDS.filter((kind) =>
       schematic.nodes.some((node) => node.kind === kind),
     );
+    const visibleSchematic: HydraulicSchematic = {
+      nodes: schematic.nodes.filter((node) => !this.hiddenSchematicKinds.has(node.kind)),
+      edges: [],
+    };
+    const visibleIds = new Set(visibleSchematic.nodes.map((node) => node.id));
+    visibleSchematic.edges = schematic.edges.filter(
+      (edge) => visibleIds.has(edge.from) && visibleIds.has(edge.to),
+    );
+    const schematicCollapsed = this.collapsed.has(SCHEMATIC_COLLAPSE_KEY);
+    const schematicEmpty = schematic.nodes.length === 0;
     return html`
       <div class="section-head">
         <div>
@@ -3475,51 +3582,78 @@ export class IrrigateConfigurator extends LitElement {
             against sequences in the timeline preview.
           </p>
         </div>
-        <div class="row">
-          ${this.renderCollapseAllButton(this.nodeCollapseKeys(), "nodes")}
-          ${this.renderActionButton("add", "Add node", () => this.addNode(), { primary: true })}
-          ${this.renderActionButton("add", "Add connection", () => this.addEdge(), {
-            disabled: nodes.length < 2,
-          })}
-        </div>
       </div>
 
-      ${schematic.nodes.length === 0
+      <div class="section-head">
+        <div>
+          <h2>Schematic</h2>
+          <p class="muted small">
+            Flow runs left to right. Solid links are configured connections and labels show their max flow;
+            dashed links connect zones and emitters from their supply settings.
+          </p>
+        </div>
+        <div class="row">
+          ${this.renderSectionCollapseButton(SCHEMATIC_COLLAPSE_KEY, "schematic", schematicEmpty)}
+        </div>
+      </div>
+      ${schematicEmpty
         ? html`<div class="card empty">
             No hydraulic nodes yet. Add a water source (mains supply, rainwater harvesting or reservoir), and
             optionally a pump or manifold, to model supply limits.
           </div>`
-        : html`<div class="card">
-            <h3>Network schematic</h3>
-            <p class="muted small">
-              Flow runs left to right. Solid links are configured connections and labels show their max flow;
-              dashed links connect zones and emitters from their supply settings.
-            </p>
-            <div class="hydraulic-legend">
-              ${schematicKinds.map(
-                (kind) => html`<span class="hydraulic-legend-item">
-                  <span
-                    class="hydraulic-legend-icon"
-                    style="background:${KIND_COLORS[kind]}"
+        : schematicCollapsed
+          ? nothing
+          : html`<div class="card">
+              <div class="hydraulic-legend" role="group" aria-label="Show or hide schematic node types">
+                ${schematicKinds.map((kind) => {
+                  const visible = !this.hiddenSchematicKinds.has(kind);
+                  const action = visible ? "Hide" : "Show";
+                  return html`<button
+                    class="hydraulic-legend-item ${visible ? "" : "off"}"
+                    aria-pressed=${visible}
+                    title="${action} ${KIND_LABELS[kind]} in schematic"
+                    @click=${() => this.toggleSchematicKind(kind)}
                   >
-                    <svg
-                      class="hydraulic-icon"
-                      viewBox="0 0 16 16"
-                      width="13"
-                      height="13"
-                      aria-hidden="true"
+                    <span
+                      class="hydraulic-legend-icon"
+                      style="background:${KIND_COLORS[kind]}"
                     >
-                      ${hydraulicKindIcon(kind)}
-                    </svg>
-                  </span>
-                  ${KIND_LABELS[kind]}
-                </span>`,
-              )}
-            </div>
-            <div class="svg-wrap">${this.renderHydraulicSvg(config)}</div>
-          </div>`}
+                      <svg
+                        class="hydraulic-icon"
+                        viewBox="0 0 16 16"
+                        width="13"
+                        height="13"
+                        aria-hidden="true"
+                      >
+                        ${hydraulicKindIcon(kind)}
+                      </svg>
+                    </span>
+                    ${KIND_LABELS[kind]}
+                  </button>`;
+                })}
+              </div>
+              ${visibleSchematic.nodes.length === 0
+                ? html`<p class="muted small">
+                    All node types are hidden. Use the legend to show them again.
+                  </p>`
+                : html`<div class="svg-wrap">${this.renderHydraulicSvg(visibleSchematic)}</div>`}
+            </div>`}
 
-      ${nodes.map((node, index) => this.renderNode(node, index))}
+      <div class="section-head compact">
+        <div>
+          <h2>Nodes</h2>
+          <p class="muted">
+            Water sources, storage, pumps and junction points in the flow network.
+          </p>
+        </div>
+        <div class="row">
+          ${this.renderCollapseAllButton(this.nodeCollapseKeys(), "nodes")}
+          ${this.renderActionButton("add", "Add node", () => this.addNode(), { primary: true })}
+        </div>
+      </div>
+      ${nodes.length === 0
+        ? html`<div class="card empty">No hydraulic nodes yet. Add a water source to start modelling supply limits.</div>`
+        : nodes.map((node, index) => this.renderNode(node, index))}
 
       <div class="section-head compact">
         <div>
@@ -3530,7 +3664,12 @@ export class IrrigateConfigurator extends LitElement {
             settings.
           </p>
         </div>
-        <div class="row">${this.renderCollapseAllButton(this.edgeCollapseKeys(), "connections")}</div>
+        <div class="row">
+          ${this.renderCollapseAllButton(this.edgeCollapseKeys(), "connections")}
+          ${this.renderActionButton("add", "Add connection", () => this.addEdge(), {
+            disabled: nodes.length < 2,
+          })}
+        </div>
       </div>
       ${edges.length === 0
         ? html`<div class="card empty">No connections yet. Add nodes and connect them to form a tree.</div>`
@@ -3687,8 +3826,7 @@ export class IrrigateConfigurator extends LitElement {
     </details>`;
   }
 
-  private renderHydraulicSvg(config: Config): TemplateResult {
-    const schematic = buildHydraulicSchematic(config);
+  private renderHydraulicSvg(schematic: HydraulicSchematic): TemplateResult {
     if (schematic.nodes.length === 0) {
       return html``;
     }
@@ -4343,6 +4481,10 @@ export class IrrigateConfigurator extends LitElement {
       min-width: 0;
     }
 
+    .field.wide {
+      grid-column: span 2;
+    }
+
     .field .label {
       font-size: 12px;
       font-weight: 500;
@@ -4552,6 +4694,27 @@ export class IrrigateConfigurator extends LitElement {
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--divider-color, #e0e0e0);
+      background: var(--card-background-color, #fff);
+      color: var(--secondary-text-color, #616161);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    .hydraulic-legend-item:hover:not(:disabled) {
+      border-color: var(--primary-color, #03a9f4);
+    }
+
+    .hydraulic-legend-item.off {
+      opacity: 0.45;
+      background: var(--secondary-background-color, #f5f5f5);
+    }
+
+    .hydraulic-legend-item.off .hydraulic-legend-icon {
+      filter: grayscale(1);
     }
 
     .hydraulic-legend-icon {
@@ -4827,6 +4990,10 @@ export class IrrigateConfigurator extends LitElement {
     @media (max-width: 560px) {
       .field-row {
         grid-template-columns: minmax(0, 1fr);
+      }
+
+      .field.wide {
+        grid-column: 1 / -1;
       }
     }
   `;
