@@ -29,9 +29,9 @@ Phase 1 foundation is in place:
   and a timeline preview (`frontend/`).
 
 Not yet implemented: executing runs on valve entities, schedule triggering,
-weather/ET runtime calculation, drag-and-drop editing, coverage heatmaps,
-pressure/friction calculations and runtime telemetry. Schedules and
-hydraulics are currently configuration and analysis data only.
+weather/ET runtime calculation, coverage heatmaps, pressure/friction
+calculations and runtime telemetry. Schedules and hydraulics are currently
+configuration and analysis data only.
 
 The integration targets Home Assistant `dev` (2027.1 at the time of writing).
 It uses `probatio` for validation, which replaces `voluptuous` in that
@@ -86,7 +86,10 @@ The normalized document contains these top-level sections:
   clipboard with an in-app fallback. If emitters are present, the sum of their
   flows is used for the zone and an explicit `flow_lpm` must match it.
 - `areas` — `id`, `name`, optional `color` (hex, used in the layout preview),
-  shape (`rect`, `circle` or `polygon`), optional `cutouts` (a list of subshapes
+  shape (`rect`, `circle` or `polygon`), optional `subareas` (named, coloured
+  subshapes drawn over the area in declaration order, so later overlapping
+  subareas cover earlier ones, which can be copied or moved between areas with
+  **Copy**/**Cut** and **Paste subarea**), optional `cutouts` (a list of subshapes
   excluded from the area, which can be copied or moved between areas with
   **Copy**/**Cut** and **Paste cutout**) and optional `target_mm_per_day`. A `rect` shape also
   accepts `rotation_deg` (default 0, clockwise around its centre). A `circle`
@@ -108,7 +111,8 @@ The normalized document contains these top-level sections:
   `HH:MM`, or `sun` with `sunrise`/`sunset` and `offset_s`), optional `months`
   (1–12 or `jan`–`dec`), `weekdays` (0–6 or `mon`–`sun`), `anchor`
   (`start` or `finish`) and `runtime` (`fixed`, `scale` with `factor`, or
-  `duration` with `duration_s`).
+  `duration` with `duration_s`). Schedules can be copied, cut and pasted with
+  **Copy**/**Cut** and **Paste schedule** using a versioned clipboard payload.
 - `hydraulics` — `nodes` (`source`, `rainwater`, `reservoir`, `pump` or
   `manifold`, with optional `max_flow_lpm`, `pressure_bar`, `max_pressure_bar`,
   `volume_l`) and directed `edges` (`from`, `to`, optional `max_flow_lpm`,

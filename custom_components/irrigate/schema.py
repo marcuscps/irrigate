@@ -400,14 +400,30 @@ def _normalize_shape(value: Any, path: list[str]) -> dict[str, Any]:
     _fail([*path, "type"], "must be 'rect', 'circle' or 'polygon'")
 
 
+def _normalize_subarea(value: Any, path: list[str]) -> dict[str, Any]:
+    obj = _object(value, path)
+    _check_keys(obj, {"name", "color", "shape"}, path)
+    return {
+        "name": _string(obj, "name", path),
+        "color": _color(obj, "color", path),
+        "shape": _normalize_shape(obj.get("shape"), [*path, "shape"]),
+    }
+
+
 def _normalize_area(value: Any, path: list[str]) -> dict[str, Any]:
     obj = _object(value, path)
     _check_keys(
-        obj, {"id", "name", "color", "shape", "cutouts", "target_mm_per_day"}, path
+        obj,
+        {"id", "name", "color", "shape", "cutouts", "subareas", "target_mm_per_day"},
+        path,
     )
     area_id = _id(obj, "id", path)
     name = _string(obj, "name", path, default=area_id)
     shape = _normalize_shape(obj.get("shape"), [*path, "shape"])
+    subareas = [
+        _normalize_subarea(subarea, [*path, "subareas", str(index)])
+        for index, subarea in enumerate(_list(obj.get("subareas"), [*path, "subareas"]))
+    ]
     cutouts = [
         _normalize_shape(cutout, [*path, "cutouts", str(index)])
         for index, cutout in enumerate(_list(obj.get("cutouts"), [*path, "cutouts"]))
@@ -417,6 +433,7 @@ def _normalize_area(value: Any, path: list[str]) -> dict[str, Any]:
         "name": name,
         "color": _color(obj, "color", path),
         "shape": shape,
+        "subareas": subareas,
         "cutouts": cutouts,
         "target_mm_per_day": _number(
             obj, "target_mm_per_day", path, exclusive_minimum=0, maximum=1000

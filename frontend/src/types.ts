@@ -52,11 +52,18 @@ export interface PolygonShape {
 
 export type AreaShape = RectShape | CircleShape | PolygonShape;
 
+export interface SubArea {
+  name?: string | null;
+  color?: string | null;
+  shape: AreaShape;
+}
+
 export interface Area {
   id: string;
   name?: string;
-  color?: string;
+  color?: string | null;
   shape: AreaShape;
+  subareas?: SubArea[];
   cutouts?: AreaShape[];
   target_mm_per_day?: number;
 }

@@ -10,6 +10,7 @@ import type {
   Schedule,
   Sequence,
   Step,
+  SubArea,
   Zone,
 } from "./types";
 
@@ -206,6 +207,10 @@ export function newArea(config: Config): Area {
     shape: { type: "rect", x: 0, y: 0, width: 5, height: 5 },
     cutouts: [],
   };
+}
+
+export function newSubarea(): SubArea {
+  return { shape: newShape("rect") };
 }
 
 export function newController(config: Config): Controller {

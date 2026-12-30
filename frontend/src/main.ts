@@ -17,6 +17,7 @@ import {
   newSchedule,
   newSequence,
   newShape,
+  newSubarea,
   newZone,
   parseNumber,
   parsePoints,
@@ -45,8 +46,10 @@ import type {
   PlanLeaf,
   SaveConfigResponse,
   Schedule,
+  ScheduleWhen,
   Sequence,
   Step,
+  SubArea,
   TimelinePlan,
   Zone,
 } from "./types";
@@ -54,13 +57,13 @@ import type {
 type Tab = "zones" | "areas" | "controllers" | "sequences" | "schedules" | "hydraulics" | "preview";
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: "zones", label: "Zones" },
   { id: "areas", label: "Areas & Layout" },
+  { id: "zones", label: "Zones" },
   { id: "controllers", label: "Controllers" },
   { id: "sequences", label: "Sequences" },
   { id: "schedules", label: "Schedules" },
   { id: "hydraulics", label: "Hydraulics" },
-  { id: "preview", label: "Timeline preview" },
+  { id: "preview", label: "Timeline Preview" },
 ];
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -72,6 +75,10 @@ const AREA_COLORS = ["#1565c0", "#2e7d32", "#6a1b9a", "#ef6c00", "#00838f", "#ad
 
 function areaColor(area: Area, index: number): string {
   return area.color || AREA_COLORS[index % AREA_COLORS.length];
+}
+
+function subareaColor(subarea: SubArea, areaIndex: number, subareaIndex: number): string {
+  return subarea.color || AREA_COLORS[(areaIndex + subareaIndex + 1) % AREA_COLORS.length];
 }
 
 function shapeSummary(shape: AreaShape): string {
@@ -864,6 +871,8 @@ function errorMessage(err: unknown): string {
 const EMITTER_CLIPBOARD_TYPE = "irrigate.emitter";
 const CUTOUT_CLIPBOARD_TYPE = "irrigate.cutout";
 const SEQUENCE_CLIPBOARD_TYPE = "irrigate.sequence";
+const SCHEDULE_CLIPBOARD_TYPE = "irrigate.schedule";
+const SUBAREA_CLIPBOARD_TYPE = "irrigate.subarea";
 const CLIPBOARD_VERSION = 1;
 
 interface EmitterClipboardPayload {
@@ -884,15 +893,31 @@ interface SequenceClipboardPayload {
   sequence: Sequence;
 }
 
+interface ScheduleClipboardPayload {
+  type: typeof SCHEDULE_CLIPBOARD_TYPE;
+  version: typeof CLIPBOARD_VERSION;
+  schedule: Schedule;
+}
+
+interface SubareaClipboardPayload {
+  type: typeof SUBAREA_CLIPBOARD_TYPE;
+  version: typeof CLIPBOARD_VERSION;
+  subarea: SubArea;
+}
+
 type ClipboardPayload =
   | EmitterClipboardPayload
   | CutoutClipboardPayload
-  | SequenceClipboardPayload;
+  | SequenceClipboardPayload
+  | ScheduleClipboardPayload
+  | SubareaClipboardPayload;
 
 type ClipboardItem =
   | { kind: "emitter"; value: Emitter }
   | { kind: "cutout"; value: AreaShape }
-  | { kind: "sequence"; value: Sequence };
+  | { kind: "sequence"; value: Sequence }
+  | { kind: "schedule"; value: Schedule }
+  | { kind: "subarea"; value: SubArea };
 
 function isOptionalNumber(value: unknown): boolean {
   return value === undefined || isSetNumber(value);
@@ -1023,14 +1048,95 @@ function isClipboardSequence(value: unknown): value is Sequence {
   );
 }
 
+function isClipboardScheduleWhen(value: unknown): value is ScheduleWhen {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const when = value as Record<string, unknown>;
+  if (when.type === "time") {
+    return typeof when.time === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(when.time);
+  }
+  if (when.type === "sun") {
+    return (
+      (when.event === "sunrise" || when.event === "sunset") &&
+      (when.offset_s === undefined || isSetNumber(when.offset_s))
+    );
+  }
+  return false;
+}
+
+function isClipboardScheduleRuntime(value: unknown): boolean {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const runtime = value as Record<string, unknown>;
+  if (runtime.type === "fixed") {
+    return true;
+  }
+  if (runtime.type === "scale") {
+    return runtime.factor === undefined || isSetNumber(runtime.factor);
+  }
+  if (runtime.type === "duration") {
+    return runtime.duration_s === undefined || isSetNumber(runtime.duration_s);
+  }
+  return false;
+}
+
+function isOptionalNumberList(value: unknown): boolean {
+  return value === undefined || value === null || (Array.isArray(value) && value.every(isSetNumber));
+}
+
+function isClipboardSubarea(value: unknown): value is SubArea {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const subarea = value as Record<string, unknown>;
+  return (
+    (subarea.name === undefined || subarea.name === null || typeof subarea.name === "string") &&
+    (subarea.color === undefined ||
+      subarea.color === null ||
+      (typeof subarea.color === "string" && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(subarea.color))) &&
+    isClipboardShape(subarea.shape)
+  );
+}
+
+function isClipboardSchedule(value: unknown): value is Schedule {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const schedule = value as Partial<Schedule> & Record<string, unknown>;
+  return (
+    typeof schedule.id === "string" &&
+    schedule.id.length > 0 &&
+    typeof schedule.sequence_id === "string" &&
+    schedule.sequence_id.length > 0 &&
+    (schedule.name === undefined || schedule.name === null || typeof schedule.name === "string") &&
+    (schedule.enabled === undefined || schedule.enabled === null || typeof schedule.enabled === "boolean") &&
+    (schedule.when === undefined || schedule.when === null || isClipboardScheduleWhen(schedule.when)) &&
+    isOptionalNumberList(schedule.months) &&
+    isOptionalNumberList(schedule.weekdays) &&
+    (schedule.anchor === undefined ||
+      schedule.anchor === null ||
+      schedule.anchor === "start" ||
+      schedule.anchor === "finish") &&
+    (schedule.runtime === undefined ||
+      schedule.runtime === null ||
+      isClipboardScheduleRuntime(schedule.runtime))
+  );
+}
+
 function serializeClipboardItem(item: ClipboardItem): string {
   let payload: ClipboardPayload;
   if (item.kind === "emitter") {
     payload = { type: EMITTER_CLIPBOARD_TYPE, version: CLIPBOARD_VERSION, emitter: item.value };
   } else if (item.kind === "cutout") {
     payload = { type: CUTOUT_CLIPBOARD_TYPE, version: CLIPBOARD_VERSION, cutout: item.value };
-  } else {
+  } else if (item.kind === "sequence") {
     payload = { type: SEQUENCE_CLIPBOARD_TYPE, version: CLIPBOARD_VERSION, sequence: item.value };
+  } else if (item.kind === "schedule") {
+    payload = { type: SCHEDULE_CLIPBOARD_TYPE, version: CLIPBOARD_VERSION, schedule: item.value };
+  } else {
+    payload = { type: SUBAREA_CLIPBOARD_TYPE, version: CLIPBOARD_VERSION, subarea: item.value };
   }
   return JSON.stringify(payload);
 }
@@ -1050,6 +1156,12 @@ function parseClipboardItem(text: string): ClipboardItem | null {
     if (parsed.type === SEQUENCE_CLIPBOARD_TYPE && isClipboardSequence(parsed.sequence)) {
       return { kind: "sequence", value: clone(parsed.sequence) };
     }
+    if (parsed.type === SCHEDULE_CLIPBOARD_TYPE && isClipboardSchedule(parsed.schedule)) {
+      return { kind: "schedule", value: clone(parsed.schedule) };
+    }
+    if (parsed.type === SUBAREA_CLIPBOARD_TYPE && isClipboardSubarea(parsed.subarea)) {
+      return { kind: "subarea", value: clone(parsed.subarea) };
+    }
     return null;
   } catch {
     return null;
@@ -1063,7 +1175,9 @@ function isIrrigateClipboardText(text: string): boolean {
       parsed.version === CLIPBOARD_VERSION &&
       (parsed.type === EMITTER_CLIPBOARD_TYPE ||
         parsed.type === CUTOUT_CLIPBOARD_TYPE ||
-        parsed.type === SEQUENCE_CLIPBOARD_TYPE)
+        parsed.type === SEQUENCE_CLIPBOARD_TYPE ||
+        parsed.type === SCHEDULE_CLIPBOARD_TYPE ||
+        parsed.type === SUBAREA_CLIPBOARD_TYPE)
     );
   } catch {
     return false;
@@ -1107,6 +1221,44 @@ interface StepDrag {
 
 interface StepDropTarget extends StepDrag {
   position: StepDropPosition;
+}
+
+type ReorderList =
+  | { kind: "zones" }
+  | { kind: "emitters"; zoneId: string }
+  | { kind: "areas" }
+  | { kind: "cutouts"; areaId: string }
+  | { kind: "subareas"; areaId: string }
+  | { kind: "schedules" };
+
+type ReorderPosition = "before" | "after";
+
+interface ReorderDrag {
+  list: ReorderList;
+  index: number;
+}
+
+interface ReorderDropTarget extends ReorderDrag {
+  position: ReorderPosition;
+}
+
+function reorderListKey(list: ReorderList): string {
+  if (list.kind === "emitters") {
+    return `emitters:${list.zoneId}`;
+  }
+  if (list.kind === "cutouts" || list.kind === "subareas") {
+    return `${list.kind}:${list.areaId}`;
+  }
+  return list.kind;
+}
+
+function reorderDestinationIndex(
+  from: number,
+  target: number,
+  position: ReorderPosition,
+): number {
+  const destination = position === "after" ? target + 1 : target;
+  return from < destination ? destination - 1 : destination;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1319,12 +1471,39 @@ function disclosureTriangleIcon(): TemplateResult {
   </svg>`;
 }
 
+function dragHandleIcon(): TemplateResult {
+  return svg`<svg
+    width="10"
+    height="14"
+    viewBox="0 0 10 14"
+    fill="currentColor"
+    aria-hidden="true"
+  >
+    <circle cx="3" cy="2.5" r="1.1" />
+    <circle cx="7" cy="2.5" r="1.1" />
+    <circle cx="3" cy="7" r="1.1" />
+    <circle cx="7" cy="7" r="1.1" />
+    <circle cx="3" cy="11.5" r="1.1" />
+    <circle cx="7" cy="11.5" r="1.1" />
+  </svg>`;
+}
+
+function stepKindToggleIcon(kind: "serial" | "parallel"): TemplateResult {
+  const knobX = kind === "parallel" ? 13.5 : 5.5;
+  return svg`<svg width="19" height="12" viewBox="0 0 19 12" aria-hidden="true">
+    <rect x="0.5" y="0.5" width="18" height="11" rx="5.5" fill="currentColor" fill-opacity="0.16" />
+    <circle cx=${knobX} cy="6" r="3.5" fill="currentColor" />
+  </svg>`;
+}
+
 function itemTitle(
   title: TemplateResult,
   tags: TemplateResult[],
   subtitle: TemplateResult | string,
+  reorderHandle?: TemplateResult,
 ): TemplateResult {
   return html`<div class="card-title">
+    ${reorderHandle ?? nothing}
     <span class="collapse-caret" aria-hidden="true">${disclosureTriangleIcon()}</span>
     <div class="card-title-body">
       <div class="card-title-row">${title}${tags}</div>
@@ -1367,7 +1546,7 @@ export class IrrigateConfigurator extends LitElement {
   status: string | null = null;
   warnings: string[] = [];
   entryId: string | null = null;
-  tab: Tab = "zones";
+  tab: Tab = "areas";
   plan: TimelinePlan | null = null;
   previewSeq = "";
   previewMode: "scale" | "duration" = "scale";
@@ -1382,6 +1561,8 @@ export class IrrigateConfigurator extends LitElement {
   private clipboardItem: ClipboardItem | null = null;
   private dragStep: StepDrag | null = null;
   private dropTarget: StepDropTarget | null = null;
+  private reorderDrag: ReorderDrag | null = null;
+  private reorderDropTarget: ReorderDropTarget | null = null;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -1518,9 +1699,14 @@ export class IrrigateConfigurator extends LitElement {
     return (area.cutouts ?? []).map((_, index) => `cutout:${area.id}:${index}`);
   }
 
+  private subareaCollapseKeys(area: Area): string[] {
+    return (area.subareas ?? []).map((_, index) => `subarea:${area.id}:${index}`);
+  }
+
   private areaCollapseKeys(): string[] {
     return (this.config?.areas ?? []).flatMap((area) => [
       `area:${area.id}`,
+      ...this.subareaCollapseKeys(area),
       ...this.cutoutCollapseKeys(area),
     ]);
   }
@@ -1657,20 +1843,7 @@ export class IrrigateConfigurator extends LitElement {
       @dragstart=${(event: DragEvent) => this.startStepDrag(event, sequenceId, path)}
       @dragend=${() => this.endStepDrag()}
     >
-      <svg
-        width="10"
-        height="14"
-        viewBox="0 0 10 14"
-        fill="currentColor"
-        aria-hidden="true"
-      >
-        <circle cx="3" cy="2.5" r="1.1" />
-        <circle cx="7" cy="2.5" r="1.1" />
-        <circle cx="3" cy="7" r="1.1" />
-        <circle cx="7" cy="7" r="1.1" />
-        <circle cx="3" cy="11.5" r="1.1" />
-        <circle cx="7" cy="11.5" r="1.1" />
-      </svg>
+      ${dragHandleIcon()}
     </span>`;
   }
 
@@ -1933,6 +2106,223 @@ export class IrrigateConfigurator extends LitElement {
       if (isGroup(sequence.root)) {
         pruneEmptyGroups(sequence.root, true);
       }
+    });
+  }
+
+  private renderReorderHandle(list: ReorderList, index: number): TemplateResult {
+    return html`<span
+      class="drag-handle reorder-handle"
+      draggable="true"
+      title="Drag to reorder"
+      aria-label="Drag to reorder"
+      @click=${(event: Event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      @dragstart=${(event: DragEvent) => this.startReorderDrag(event, list, index)}
+      @dragend=${() => this.endReorderDrag()}
+    >
+      ${dragHandleIcon()}
+    </span>`;
+  }
+
+  private reorderClasses(list: ReorderList, index: number): string {
+    const key = reorderListKey(list);
+    const classes: string[] = [];
+    if (
+      this.reorderDrag &&
+      reorderListKey(this.reorderDrag.list) === key &&
+      this.reorderDrag.index === index
+    ) {
+      classes.push("dragging");
+    }
+    const target = this.reorderDropTarget;
+    if (
+      target &&
+      reorderListKey(target.list) === key &&
+      target.index === index
+    ) {
+      classes.push(`drop-${target.position}`);
+    }
+    return classes.join(" ");
+  }
+
+  private updateReorderDropTarget(target: ReorderDropTarget | null): void {
+    const current = this.reorderDropTarget;
+    if (!current && !target) {
+      return;
+    }
+    if (
+      current &&
+      target &&
+      reorderListKey(current.list) === reorderListKey(target.list) &&
+      current.index === target.index &&
+      current.position === target.position
+    ) {
+      return;
+    }
+    this.reorderDropTarget = target;
+    this.requestUpdate();
+  }
+
+  private startReorderDrag(event: DragEvent, list: ReorderList, index: number): void {
+    event.stopPropagation();
+    this.reorderDrag = { list: { ...list } as ReorderList, index };
+    this.updateReorderDropTarget(null);
+    const handle = event.currentTarget as HTMLElement;
+    const item = handle.closest(".card, .subcard") as HTMLElement | null;
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData(
+        "text/plain",
+        JSON.stringify({ type: "irrigate.reorder", list, index }),
+      );
+      if (item) {
+        event.dataTransfer.setDragImage(item, 16, 16);
+      }
+    }
+    this.requestUpdate();
+  }
+
+  private endReorderDrag(): void {
+    if (!this.reorderDrag && !this.reorderDropTarget) {
+      return;
+    }
+    this.reorderDrag = null;
+    this.reorderDropTarget = null;
+    this.requestUpdate();
+  }
+
+  private resolveReorderDropPosition(event: DragEvent, current: HTMLElement): ReorderPosition {
+    const summary = current.querySelector(":scope > summary") as HTMLElement | null;
+    const rect = (summary ?? current).getBoundingClientRect();
+    return event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+  }
+
+  private isValidReorderDrop(
+    list: ReorderList,
+    index: number,
+    position: ReorderPosition,
+  ): boolean {
+    const drag = this.reorderDrag;
+    if (!drag || reorderListKey(drag.list) !== reorderListKey(list)) {
+      return false;
+    }
+    if (drag.index === index) {
+      return false;
+    }
+    return reorderDestinationIndex(drag.index, index, position) !== drag.index;
+  }
+
+  private handleReorderDragOver(event: DragEvent, list: ReorderList, index: number): void {
+    if (!this.reorderDrag) {
+      return;
+    }
+    if (reorderListKey(this.reorderDrag.list) !== reorderListKey(list)) {
+      return;
+    }
+    event.stopPropagation();
+    const position = this.resolveReorderDropPosition(event, event.currentTarget as HTMLElement);
+    if (!this.isValidReorderDrop(list, index, position)) {
+      this.updateReorderDropTarget(null);
+      return;
+    }
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "move";
+    }
+    this.updateReorderDropTarget({ list: { ...list } as ReorderList, index, position });
+  }
+
+  private handleReorderDrop(event: DragEvent, list: ReorderList, index: number): void {
+    if (!this.reorderDrag) {
+      return;
+    }
+    if (reorderListKey(this.reorderDrag.list) !== reorderListKey(list)) {
+      return;
+    }
+    event.stopPropagation();
+    const drag = this.reorderDrag;
+    const position = this.resolveReorderDropPosition(event, event.currentTarget as HTMLElement);
+    const destination = reorderDestinationIndex(drag.index, index, position);
+    const valid = this.isValidReorderDrop(list, index, position);
+    this.reorderDrag = null;
+    this.reorderDropTarget = null;
+    if (!valid) {
+      this.requestUpdate();
+      return;
+    }
+    event.preventDefault();
+    this.moveListedItem(drag.list, drag.index, destination);
+    this.requestUpdate();
+  }
+
+  private reindexCollapsed(prefix: string, from: number, to: number): void {
+    if (from === to || this.collapsed.size === 0) {
+      return;
+    }
+    const updated = new Set<string>();
+    for (const key of this.collapsed) {
+      if (!key.startsWith(prefix)) {
+        updated.add(key);
+        continue;
+      }
+      const index = Number(key.slice(prefix.length));
+      if (!Number.isInteger(index)) {
+        updated.add(key);
+        continue;
+      }
+      let next = index;
+      if (from < to) {
+        if (index === from) {
+          next = to;
+        } else if (index > from && index <= to) {
+          next = index - 1;
+        }
+      } else if (index === from) {
+        next = to;
+      } else if (index >= to && index < from) {
+        next = index + 1;
+      }
+      updated.add(`${prefix}${next}`);
+    }
+    this.collapsed = updated;
+  }
+
+  private moveListedItem(list: ReorderList, from: number, to: number): void {
+    if (from === to) {
+      return;
+    }
+    if (list.kind === "emitters") {
+      this.reindexCollapsed(`emitter:${list.zoneId}:`, from, to);
+    } else if (list.kind === "cutouts") {
+      this.reindexCollapsed(`cutout:${list.areaId}:`, from, to);
+    } else if (list.kind === "subareas") {
+      this.reindexCollapsed(`subarea:${list.areaId}:`, from, to);
+    }
+    this.mutate((config) => {
+      let items: unknown[] | undefined;
+      if (list.kind === "zones") {
+        items = config.zones;
+      } else if (list.kind === "emitters") {
+        items = config.zones.find((zone) => zone.id === list.zoneId)?.emitters;
+      } else if (list.kind === "areas") {
+        items = config.areas;
+      } else if (list.kind === "cutouts") {
+        items = config.areas.find((area) => area.id === list.areaId)?.cutouts;
+      } else if (list.kind === "subareas") {
+        items = config.areas.find((area) => area.id === list.areaId)?.subareas;
+      } else {
+        items = config.schedules;
+      }
+      if (!items || from < 0 || from >= items.length || to < 0 || to >= items.length) {
+        return;
+      }
+      const [item] = items.splice(from, 1);
+      if (item === undefined) {
+        return;
+      }
+      items.splice(to, 0, item);
     });
   }
 
@@ -2264,6 +2654,86 @@ export class IrrigateConfigurator extends LitElement {
     });
   }
 
+  private addSubarea(areaIndex: number): void {
+    this.mutate((config) => {
+      const area = config.areas[areaIndex];
+      if (!area) {
+        return;
+      }
+      area.subareas = area.subareas ?? [];
+      area.subareas.push(newSubarea());
+    });
+  }
+
+  private removeSubarea(areaIndex: number, subareaIndex: number): void {
+    this.mutate((config) => {
+      config.areas[areaIndex]?.subareas?.splice(subareaIndex, 1);
+    });
+  }
+
+  private setSubareaShapeType(areaIndex: number, subareaIndex: number, type: string): void {
+    this.mutate((config) => {
+      const subarea = config.areas[areaIndex]?.subareas?.[subareaIndex];
+      if (!subarea) {
+        return;
+      }
+      subarea.shape = newShape(type);
+    });
+  }
+
+  private copySubarea(areaIndex: number, subareaIndex: number): void {
+    const subarea = this.config?.areas[areaIndex]?.subareas?.[subareaIndex];
+    if (!subarea) {
+      return;
+    }
+    void this.writeClipboardItem({ kind: "subarea", value: clone(subarea) });
+    this.status = "Subarea copied to clipboard";
+  }
+
+  private cutSubarea(areaIndex: number, subareaIndex: number): void {
+    const subarea = this.config?.areas[areaIndex]?.subareas?.[subareaIndex];
+    if (!subarea) {
+      return;
+    }
+    const payload = clone(subarea);
+    this.mutate((config) => {
+      config.areas[areaIndex]?.subareas?.splice(subareaIndex, 1);
+    });
+    void this.writeClipboardItem({ kind: "subarea", value: payload });
+    this.status = "Subarea cut to clipboard";
+  }
+
+  private async pasteSubarea(areaIndex: number): Promise<void> {
+    const area = this.config?.areas[areaIndex];
+    if (!area) {
+      return;
+    }
+    const areaId = area.id;
+    const areaName = area.name || area.id;
+    this.error = null;
+    const item = await this.readClipboardItem();
+    if (!item || item.kind !== "subarea") {
+      this.status = null;
+      this.error = "Clipboard does not contain an Irrigate subarea";
+      return;
+    }
+    let pastedIndex = -1;
+    this.mutate((config) => {
+      const target = config.areas.find((candidate) => candidate.id === areaId);
+      if (!target) {
+        return;
+      }
+      target.subareas = target.subareas ?? [];
+      pastedIndex = target.subareas.length;
+      target.subareas.push(clone(item.value));
+    });
+    if (pastedIndex < 0) {
+      return;
+    }
+    this.collapsed.delete(`subarea:${areaId}:${pastedIndex}`);
+    this.status = `Subarea pasted into ${areaName}`;
+  }
+
   private addCutout(areaIndex: number): void {
     this.mutate((config) => {
       const area = config.areas[areaIndex];
@@ -2516,6 +2986,65 @@ export class IrrigateConfigurator extends LitElement {
     this.mutate((config) => {
       config.schedules.push(schedule);
     });
+  }
+
+  private copySchedule(index: number): void {
+    const schedule = this.config?.schedules[index];
+    if (!schedule) {
+      return;
+    }
+    void this.writeClipboardItem({ kind: "schedule", value: clone(schedule) });
+    this.status = "Schedule copied to clipboard";
+  }
+
+  private cutSchedule(index: number): void {
+    const schedule = this.config?.schedules[index];
+    if (!schedule) {
+      return;
+    }
+    const payload = clone(schedule);
+    this.mutate((config) => {
+      config.schedules = config.schedules.filter((item) => item.id !== schedule.id);
+    });
+    void this.writeClipboardItem({ kind: "schedule", value: payload });
+    this.status = "Schedule cut to clipboard";
+  }
+
+  private async pasteSchedule(): Promise<void> {
+    const config = this.config;
+    if (!config) {
+      return;
+    }
+    this.error = null;
+    const item = await this.readClipboardItem();
+    if (!item || item.kind !== "schedule") {
+      this.status = null;
+      this.error = "Clipboard does not contain an Irrigate schedule";
+      return;
+    }
+    const sequenceId = item.value.sequence_id;
+    if (!config.sequences.some((sequence) => sequence.id === sequenceId)) {
+      this.status = null;
+      this.error = `Schedule references unknown sequence "${sequenceId}"`;
+      return;
+    }
+    let pastedId = "";
+    this.mutate((draft) => {
+      const id = uniqueId(
+        "schedule",
+        draft.schedules.map((schedule) => schedule.id),
+      );
+      draft.schedules.push({
+        ...clone(item.value),
+        id,
+      });
+      pastedId = id;
+    });
+    if (!pastedId) {
+      return;
+    }
+    this.collapsed.delete(`schedule:${pastedId}`);
+    this.status = "Schedule pasted";
   }
 
   private removeSchedule(index: number): void {
@@ -2793,16 +3322,20 @@ export class IrrigateConfigurator extends LitElement {
     const collapseKey = `zone:${zone.id}`;
     const summaryText = zoneSummary(config, zone, this.hass);
 
+    const reorderList: ReorderList = { kind: "zones" };
     return html`<details
-      class="card collapsible"
+      class="card collapsible ${this.reorderClasses(reorderList, index)}"
       ?open=${!this.collapsed.has(collapseKey)}
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+      @dragover=${(event: DragEvent) => this.handleReorderDragOver(event, reorderList, index)}
+      @drop=${(event: DragEvent) => this.handleReorderDrop(event, reorderList, index)}
     >
       <summary class="card-head">
         ${itemTitle(
           html`<h3>${zone.name || zone.id}</h3>`,
           [html`<code class="id-chip">${zone.id}</code>`],
           summaryText,
+          this.renderReorderHandle(reorderList, index),
         )}
         ${this.renderActionButton("delete", "Delete zone", () => this.removeZone(index), {
           danger: true,
@@ -2911,16 +3444,20 @@ export class IrrigateConfigurator extends LitElement {
       this.setField([...base, "position"], position);
     };
 
+    const reorderList: ReorderList = { kind: "emitters", zoneId: zone.id };
     return html`<details
-      class="subcard collapsible"
+      class="subcard collapsible ${this.reorderClasses(reorderList, emitterIndex)}"
       ?open=${!this.collapsed.has(collapseKey)}
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+      @dragover=${(event: DragEvent) => this.handleReorderDragOver(event, reorderList, emitterIndex)}
+      @drop=${(event: DragEvent) => this.handleReorderDrop(event, reorderList, emitterIndex)}
     >
       <summary class="subcard-head">
         ${itemTitle(
           html`<strong>Emitter ${emitterIndex + 1}</strong>`,
           [],
           html`${emitterSummaryIcon(emitter)}<span>${summaryText}</span>`,
+          this.renderReorderHandle(reorderList, emitterIndex),
         )}
         <div class="row">
           ${this.renderActionButton("copy", "Copy emitter", () =>
@@ -3067,18 +3604,26 @@ export class IrrigateConfigurator extends LitElement {
   private renderArea(area: Area, index: number): TemplateResult {
     const base = ["areas", index] as (string | number)[];
     const shape = area.shape;
+    const subareas = area.subareas ?? [];
     const cutouts = area.cutouts ?? [];
     const collapseKey = `area:${area.id}`;
+    const subareaText =
+      subareas.length > 0
+        ? ` · ${subareas.length} subarea${subareas.length === 1 ? "" : "s"}`
+        : "";
     const cutoutText =
       cutouts.length > 0
         ? ` · ${cutouts.length} cutout${cutouts.length === 1 ? "" : "s"}`
         : "";
-    const summaryText = `${shapeSummary(shape)}${cutoutText}`;
+    const summaryText = `${shapeSummary(shape)}${subareaText}${cutoutText}`;
+    const reorderList: ReorderList = { kind: "areas" };
 
     return html`<details
-      class="card collapsible"
+      class="card collapsible ${this.reorderClasses(reorderList, index)}"
       ?open=${!this.collapsed.has(collapseKey)}
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+      @dragover=${(event: DragEvent) => this.handleReorderDragOver(event, reorderList, index)}
+      @drop=${(event: DragEvent) => this.handleReorderDrop(event, reorderList, index)}
     >
       <summary class="card-head">
         ${itemTitle(
@@ -3088,6 +3633,7 @@ export class IrrigateConfigurator extends LitElement {
             html`<span class="chip">${formatNumber(areaNetSize(area), 1)} m²</span>`,
           ],
           html`${shapeSummaryIcon(shape)}<span>${summaryText}</span>`,
+          this.renderReorderHandle(reorderList, index),
         )}
         ${this.renderActionButton("delete", "Delete area", () => this.removeArea(index), {
           danger: true,
@@ -3143,6 +3689,23 @@ export class IrrigateConfigurator extends LitElement {
       </div>
       <div class="subsection">
         <div class="sub-head">
+          <h4>Subareas</h4>
+          <div class="row">
+            ${this.renderActionButton("paste", "Paste subarea", () => this.pasteSubarea(index))}
+            ${this.renderActionButton("add", "Add subarea", () => this.addSubarea(index))}
+            ${this.renderCollapseAllButton(this.subareaCollapseKeys(area), "subareas")}
+          </div>
+        </div>
+        ${subareas.length === 0
+          ? html`<p class="muted small">
+              Optional coloured parts of the area, drawn in order over the area fill.
+            </p>`
+          : subareas.map((subarea, subareaIndex) =>
+              this.renderSubarea(index, subareaIndex, subarea),
+            )}
+      </div>
+      <div class="subsection">
+        <div class="sub-head">
           <h4>Cutouts</h4>
           <div class="row">
             ${this.renderActionButton("paste", "Paste cutout", () => this.pasteCutout(index))}
@@ -3159,21 +3722,110 @@ export class IrrigateConfigurator extends LitElement {
     </details>`;
   }
 
+  private renderSubarea(
+    areaIndex: number,
+    subareaIndex: number,
+    subarea: SubArea,
+  ): TemplateResult {
+    const base = ["areas", areaIndex, "subareas", subareaIndex] as (string | number)[];
+    const areaId = this.config?.areas[areaIndex]?.id ?? areaIndex;
+    const collapseKey = `subarea:${areaId}:${subareaIndex}`;
+    const summaryText = shapeSummary(subarea.shape);
+    const reorderList: ReorderList = { kind: "subareas", areaId: String(areaId) };
+    return html`<details
+      class="subcard collapsible ${this.reorderClasses(reorderList, subareaIndex)}"
+      ?open=${!this.collapsed.has(collapseKey)}
+      @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+      @dragover=${(event: DragEvent) =>
+        this.handleReorderDragOver(event, reorderList, subareaIndex)}
+      @drop=${(event: DragEvent) => this.handleReorderDrop(event, reorderList, subareaIndex)}
+    >
+      <summary class="subcard-head">
+        ${itemTitle(
+          html`<strong>${subarea.name || `Subarea ${subareaIndex + 1}`}</strong>`,
+          [html`<span class="chip">Subarea ${subareaIndex + 1}</span>`],
+          html`${shapeSummaryIcon(subarea.shape)}<span>${summaryText}</span>`,
+          this.renderReorderHandle(reorderList, subareaIndex),
+        )}
+        <div class="row">
+          ${this.renderActionButton("copy", "Copy subarea", () =>
+            this.copySubarea(areaIndex, subareaIndex),
+          )}
+          ${this.renderActionButton("cut", "Cut subarea", () =>
+            this.cutSubarea(areaIndex, subareaIndex),
+          )}
+          ${this.renderActionButton(
+            "delete",
+            "Delete subarea",
+            () => this.removeSubarea(areaIndex, subareaIndex),
+            { danger: true },
+          )}
+        </div>
+      </summary>
+      <div class="area-fields">
+        <div class="field-row">
+          ${field(
+            "Name",
+            textInput(
+              subarea.name ?? undefined,
+              (value) => this.setField([...base, "name"], value || undefined),
+              { placeholder: "e.g. Left plant bed" },
+            ),
+          )}
+          ${field(
+            "Colour",
+            html`<div class="color-field">
+              ${colorInput(subareaColor(subarea, areaIndex, subareaIndex), (value) =>
+                this.setField([...base, "color"], value),
+              )}
+              ${subarea.color
+                ? html`<button class="small" @click=${() => this.setField([...base, "color"], undefined)}>
+                    Auto
+                  </button>`
+                : nothing}
+            </div>`,
+            "Drawn over the area in definition order.",
+          )}
+        </div>
+        <div class="field-row single">
+          ${field(
+            "Shape",
+            selectInput(
+              subarea.shape.type,
+              [
+                { value: "rect", label: "Rectangle" },
+                { value: "circle", label: "Circle / sector" },
+                { value: "polygon", label: "Polygon" },
+              ],
+              (value) => this.setSubareaShapeType(areaIndex, subareaIndex, value),
+            ),
+          )}
+        </div>
+        ${this.renderShapeParams(subarea.shape, [...base, "shape"])}
+      </div>
+    </details>`;
+  }
+
   private renderCutout(areaIndex: number, cutoutIndex: number, cutout: AreaShape): TemplateResult {
     const base = ["areas", areaIndex, "cutouts", cutoutIndex] as (string | number)[];
     const areaId = this.config?.areas[areaIndex]?.id ?? areaIndex;
     const collapseKey = `cutout:${areaId}:${cutoutIndex}`;
     const summaryText = shapeSummary(cutout);
+    const reorderList: ReorderList = { kind: "cutouts", areaId: String(areaId) };
     return html`<details
-      class="subcard collapsible"
+      class="subcard collapsible ${this.reorderClasses(reorderList, cutoutIndex)}"
       ?open=${!this.collapsed.has(collapseKey)}
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+      @dragover=${(event: DragEvent) =>
+        this.handleReorderDragOver(event, reorderList, cutoutIndex)}
+      @drop=${(event: DragEvent) => this.handleReorderDrop(event, reorderList, cutoutIndex)}
     >
       <summary class="subcard-head">
         ${itemTitle(
           html`<strong>Cutout ${cutoutIndex + 1}</strong>`,
           [],
           html`${shapeSummaryIcon(cutout)}<span>${summaryText}</span>`,
+          this.renderReorderHandle(reorderList, cutoutIndex),
         )}
         <div class="row">
           ${this.renderActionButton("copy", "Copy cutout", () =>
@@ -3289,6 +3941,9 @@ export class IrrigateConfigurator extends LitElement {
     let bounds: Bounds | null = null;
     for (const area of config.areas) {
       bounds = mergeBounds(bounds, shapeBounds(area.shape));
+      for (const subarea of area.subareas ?? []) {
+        bounds = mergeBounds(bounds, shapeBounds(subarea.shape));
+      }
     }
     for (const zone of config.zones) {
       for (const emitter of zone.emitters ?? []) {
@@ -3410,14 +4065,25 @@ export class IrrigateConfigurator extends LitElement {
 
   private renderAreaSvg(area: Area, color: string, index: number): TemplateResult {
     const title = area.name || area.id;
+    const subareas = area.subareas ?? [];
     const cutouts = area.cutouts ?? [];
     const outerStyle = `fill:${color};fill-opacity:0.22;stroke:${color};stroke-width:0.05;vector-effect:non-scaling-stroke`;
     const cutoutStyle = `fill:none;stroke:${color};stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke`;
     const outer = this.renderShapeSvg(area.shape, outerStyle, title);
+    const subareaEls = subareas.map((subarea, subareaIndex) => {
+      const subareaFill = subareaColor(subarea, index, subareaIndex);
+      const subareaTitle = `${title} · ${subarea.name || `Subarea ${subareaIndex + 1}`}`;
+      return this.renderShapeSvg(
+        subarea.shape,
+        `fill:${subareaFill};fill-opacity:0.65;stroke:${subareaFill};stroke-width:0.05;vector-effect:non-scaling-stroke`,
+        subareaTitle,
+      );
+    });
+    const fill = svg`${outer}${subareaEls}`;
     return svg`<g>
       ${cutouts.length > 0
-        ? svg`<g mask="url(#${`area-cutout-mask-${index}`})">${outer}</g>`
-        : outer}
+        ? svg`<g mask="url(#${`area-cutout-mask-${index}`})">${fill}</g>`
+        : fill}
       ${cutouts.map((cutout, cutoutIndex) =>
         this.renderShapeSvg(cutout, cutoutStyle, `${title} · cutout ${cutoutIndex + 1}`),
       )}
@@ -3759,17 +4425,37 @@ export class IrrigateConfigurator extends LitElement {
           </div>`
         : nothing}
       <div class="step-group-body">
-        <div class="step-group-head">
+        <div
+          class="step-group-head"
+          @click=${(event: MouseEvent) => {
+            if ((event.target as Element | null)?.closest("button")) {
+              return;
+            }
+            this.toggleSectionCollapsed(collapseKey);
+          }}
+        >
           ${this.renderSectionCollapseButton(collapseKey, `${node.kind} group`)}
-          <span class="step-badge ${node.kind}">${node.kind === "serial" ? "Serial" : "Parallel"}</span>
-          ${selectInput(
-            node.kind,
-            [
-              { value: "serial", label: "Serial — one after another" },
-              { value: "parallel", label: "Parallel — at the same time" },
-            ],
-            (value) => this.setField([...base, "kind"], value),
-          )}
+          <button
+            class="step-badge step-kind-toggle ${node.kind}"
+            title=${
+              node.kind === "serial"
+                ? "Serial — runs one after another. Click to switch to parallel."
+                : "Parallel — runs at the same time. Click to switch to serial."
+            }
+            aria-label=${
+              node.kind === "serial"
+                ? "Group type serial. Switch to parallel."
+                : "Group type parallel. Switch to serial."
+            }
+            @click=${(event: Event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              this.setField([...base, "kind"], node.kind === "serial" ? "parallel" : "serial");
+            }}
+          >
+            <span>${node.kind === "serial" ? "Serial" : "Parallel"}</span>
+            ${stepKindToggleIcon(node.kind)}
+          </button>
           <span class="chip">${formatDuration(stepDuration(node))}</span>
           <div class="spacer"></div>
           ${canDelete
@@ -3825,6 +4511,9 @@ export class IrrigateConfigurator extends LitElement {
           </p>
         </div>
         <div class="row">
+          ${this.renderActionButton("paste", "Paste schedule", () => void this.pasteSchedule(), {
+            disabled: config.sequences.length === 0,
+          })}
           ${this.renderActionButton("add", "Add schedule", () => this.addSchedule(), {
             primary: true,
             disabled: config.sequences.length === 0,
@@ -3852,10 +4541,13 @@ export class IrrigateConfigurator extends LitElement {
 
     const collapseKey = `schedule:${schedule.id}`;
     const summaryText = scheduleSummary(config, schedule);
+    const reorderList: ReorderList = { kind: "schedules" };
     return html`<details
-      class="card collapsible"
+      class="card collapsible ${this.reorderClasses(reorderList, index)}"
       ?open=${!this.collapsed.has(collapseKey)}
       @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+      @dragover=${(event: DragEvent) => this.handleReorderDragOver(event, reorderList, index)}
+      @drop=${(event: DragEvent) => this.handleReorderDrop(event, reorderList, index)}
     >
       <summary class="card-head">
         ${itemTitle(
@@ -3867,8 +4559,11 @@ export class IrrigateConfigurator extends LitElement {
             </span>`,
           ],
           summaryText,
+          this.renderReorderHandle(reorderList, index),
         )}
         <div class="row">
+          ${this.renderActionButton("copy", "Copy schedule", () => this.copySchedule(index))}
+          ${this.renderActionButton("cut", "Cut schedule", () => this.cutSchedule(index))}
           <button
             class="small"
             ?disabled=${!config.sequences.some((sequence) => sequence.id === schedule.sequence_id)}
@@ -5396,18 +6091,30 @@ export class IrrigateConfigurator extends LitElement {
     }
 
     .step-leaf.dragging,
-    .step-group.dragging {
+    .step-group.dragging,
+    .card.dragging,
+    .subcard.dragging {
       opacity: 0.55;
     }
 
     .step-leaf.drop-before,
-    .step-group.drop-before {
+    .step-group.drop-before,
+    .card.drop-before,
+    .subcard.drop-before {
       box-shadow: 0 -4px 0 -1px var(--primary-color, #03a9f4);
     }
 
     .step-leaf.drop-after,
-    .step-group.drop-after {
+    .step-group.drop-after,
+    .card.drop-after,
+    .subcard.drop-after {
       box-shadow: 0 4px 0 -1px var(--primary-color, #03a9f4);
+    }
+
+    .card-title > .reorder-handle {
+      width: 14px;
+      height: 18px;
+      margin-left: -2px;
     }
 
     .step-leaf.drop-inside,
@@ -5495,11 +6202,34 @@ export class IrrigateConfigurator extends LitElement {
       gap: 8px;
       flex-wrap: wrap;
       margin-bottom: 8px;
+      cursor: pointer;
+      user-select: none;
     }
 
-    .step-group-head select {
-      width: auto;
-      min-width: 210px;
+    .step-kind-toggle {
+      gap: 8px;
+      min-height: 28px;
+      padding: 4px 12px;
+      border: 1px solid transparent;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .step-kind-toggle:hover {
+      filter: brightness(0.94);
+    }
+
+    .step-kind-toggle:focus-visible {
+      outline: 2px solid var(--primary-color, #03a9f4);
+      outline-offset: 2px;
+    }
+
+    .step-kind-toggle svg {
+      display: block;
+      flex: 0 0 auto;
     }
 
     .step-list {

@@ -179,6 +179,68 @@ def test_area_rect_rotation() -> None:
     assert defaulted["areas"][0]["shape"]["rotation_deg"] == 0
 
 
+def test_area_subareas_preserve_order_and_color() -> None:
+    """Subareas are validated, normalised and kept in declaration order."""
+    config = validate_config(
+        {
+            "areas": [
+                {
+                    "id": "garden",
+                    "shape": {"type": "rect", "x": 0, "y": 0, "width": 10, "height": 6},
+                    "subareas": [
+                        {
+                            "name": "Left bed",
+                            "color": "#263238",
+                            "shape": {
+                                "type": "rect",
+                                "x": 0,
+                                "y": 0,
+                                "width": 2,
+                                "height": 6,
+                            },
+                        },
+                        {
+                            "name": "Right bed",
+                            "color": "#455A64",
+                            "shape": {
+                                "type": "polygon",
+                                "points": [[8, 0], [10, 0], [10, 6], [8, 6]],
+                            },
+                        },
+                    ],
+                }
+            ]
+        }
+    )
+    area = config["areas"][0]
+    assert [subarea["name"] for subarea in area["subareas"]] == [
+        "Left bed",
+        "Right bed",
+    ]
+    assert area["subareas"][0]["color"] == "#263238"
+    assert area["subareas"][1]["color"] == "#455a64"
+    assert validate_config(config) == config
+
+    with pytest.raises(probatio.Invalid) as exc_info:
+        validate_config(
+            {
+                "areas": [
+                    {
+                        "id": "garden",
+                        "shape": {"type": "rect", "width": 10, "height": 6},
+                        "subareas": [
+                            {
+                                "shape": {"type": "rect", "width": 2, "height": 2},
+                                "extra": 1,
+                            }
+                        ],
+                    }
+                ]
+            }
+        )
+    assert exc_info.value.path == ["areas", "0", "subareas", "0", "extra"]
+
+
 def test_area_circle_sector_and_cutouts() -> None:
     """Circular areas support sweep/azimuth and areas support cutout shapes."""
     config = validate_config(
