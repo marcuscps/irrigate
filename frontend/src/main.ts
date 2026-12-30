@@ -3970,11 +3970,11 @@ export class IrrigateConfigurator extends LitElement {
 
         <div class="grid">
           <div class="field">
-            <span class="label">Months ${schedule.months === undefined ? "(all year)" : ""}</span>
+            <span class="label">Months ${schedule.months == null ? "(all year)" : ""}</span>
             <div class="check-grid">
               ${MONTH_LABELS.map((label, monthIndex) => {
                 const value = monthIndex + 1;
-                const checked = schedule.months === undefined || schedule.months.includes(value);
+                const checked = schedule.months == null || schedule.months.includes(value);
                 return html`<label class="check compact">
                   <input
                     type="checkbox"
@@ -3987,10 +3987,10 @@ export class IrrigateConfigurator extends LitElement {
             </div>
           </div>
           <div class="field">
-            <span class="label">Weekdays ${schedule.weekdays === undefined ? "(every day)" : ""}</span>
+            <span class="label">Weekdays ${schedule.weekdays == null ? "(every day)" : ""}</span>
             <div class="check-grid">
               ${WEEKDAY_LABELS.map((label, weekday) => {
-                const checked = schedule.weekdays === undefined || schedule.weekdays.includes(weekday);
+                const checked = schedule.weekdays == null || schedule.weekdays.includes(weekday);
                 return html`<label class="check compact">
                   <input
                     type="checkbox"

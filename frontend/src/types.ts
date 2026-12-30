@@ -106,8 +106,8 @@ export interface Schedule {
   enabled?: boolean;
   sequence_id: string;
   when?: ScheduleWhen;
-  months?: number[];
-  weekdays?: number[];
+  months?: number[] | null;
+  weekdays?: number[] | null;
   anchor?: "start" | "finish";
   runtime?: RuntimePolicy;
 }

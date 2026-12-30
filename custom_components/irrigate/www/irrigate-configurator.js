@@ -2811,14 +2811,14 @@ var rs = class extends N {
 
         <div class="grid">
           <div class="field">
-            <span class="label">Months ${e.months === void 0 ? "(all year)" : ""}</span>
+            <span class="label">Months ${e.months == null ? "(all year)" : ""}</span>
             <div class="check-grid">
               ${ir.map((n, r) => {
 			let i = r + 1;
 			return E`<label class="check compact">
                   <input
                     type="checkbox"
-                    .checked=${e.months === void 0 || e.months.includes(i)}
+                    .checked=${e.months == null || e.months.includes(i)}
                     @change=${() => this.toggleScheduleValue(t, "months", i, or)}
                   />
                   <span>${n}</span>
@@ -2827,12 +2827,12 @@ var rs = class extends N {
             </div>
           </div>
           <div class="field">
-            <span class="label">Weekdays ${e.weekdays === void 0 ? "(every day)" : ""}</span>
+            <span class="label">Weekdays ${e.weekdays == null ? "(every day)" : ""}</span>
             <div class="check-grid">
               ${ar.map((n, r) => E`<label class="check compact">
                   <input
                     type="checkbox"
-                    .checked=${e.weekdays === void 0 || e.weekdays.includes(r)}
+                    .checked=${e.weekdays == null || e.weekdays.includes(r)}
                     @change=${() => this.toggleScheduleValue(t, "weekdays", r, sr)}
                   />
                   <span>${n}</span>
