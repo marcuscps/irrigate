@@ -1222,7 +1222,7 @@ function $(e, t, n, r) {
 }
 var uc = class extends cn {
 	constructor(...e) {
-		super(...e), this.hass = null, this.config = null, this.loading = !0, this.saving = !1, this.dirty = !1, this.error = null, this.status = null, this.warnings = [], this.entryId = null, this.tab = "areas", this.plan = null, this.previewSeq = "", this.previewMode = "scale", this.previewScale = 1, this.previewDurationMin = 10, this.previewLoading = !1, this.previewError = null, this.runtimeStatus = null, this.runtimeHistory = [], this.runtimeError = null, this.runtimeAction = null, this.loadStarted = !1, this.runtimePollTimer = null, this.historyLoaded = !1, this.manualMinutes = {}, this.collapsed = /* @__PURE__ */ new Set(), this.hiddenSchematicKinds = /* @__PURE__ */ new Set(), this.clipboardItem = null, this.dragStep = null, this.dropTarget = null, this.reorderDrag = null, this.reorderDropTarget = null, this.layoutViews = {}, this.layoutPanDrag = null;
+		super(...e), this.hass = null, this.config = null, this.loading = !0, this.saving = !1, this.dirty = !1, this.error = null, this.status = null, this.warnings = [], this.entryId = null, this.tab = "areas", this.plan = null, this.previewSeq = "", this.previewMode = "scale", this.previewScale = 1, this.previewDurationMin = 10, this.previewLoading = !1, this.previewError = null, this.runtimeStatus = null, this.runtimeHistory = [], this.runtimeError = null, this.runtimeAction = null, this.runDialogZoneId = null, this.runDialogError = null, this.loadStarted = !1, this.runtimePollTimer = null, this.historyLoaded = !1, this.manualMinutes = {}, this.collapsed = /* @__PURE__ */ new Set(), this.hiddenSchematicKinds = /* @__PURE__ */ new Set(), this.clipboardItem = null, this.dragStep = null, this.dropTarget = null, this.reorderDrag = null, this.reorderDropTarget = null, this.layoutViews = {}, this.layoutPanDrag = null;
 	}
 	connectedCallback() {
 		super.connectedCallback(), this.maybeLoad(), this.loadStarted && (this.refreshRuntime(), this.scheduleRuntimePoll(1e3));
@@ -1234,7 +1234,16 @@ var uc = class extends cn {
 		this.maybeLoad();
 	}
 	updated() {
-		this.syncEntityPickerHeights();
+		this.syncEntityPickerHeights(), this.syncRunDialog();
+	}
+	syncRunDialog() {
+		if (this.runDialogZoneId === null) return;
+		let e = this.renderRoot.querySelector("dialog.run-dialog");
+		if (e && !e.open) {
+			e.showModal();
+			let t = e.querySelector("input[type=number]");
+			t?.focus(), t?.select();
+		}
 	}
 	syncEntityPickerHeights() {
 		for (let e of this.renderRoot.querySelectorAll("ha-entity-picker")) ic(e);
@@ -1250,7 +1259,7 @@ var uc = class extends cn {
 		this.loading = !0, this.error = null;
 		try {
 			let e = await this.callWS({ type: "irrigate/config/get" });
-			this.entryId = e.entry_id, this.config = e.config, this.warnings = e.warnings ?? [], this.dirty = !1, this.status = null, this.plan = null, this.previewError = null, this.layoutViews = {}, this.layoutPanDrag = null, this.initializeCollapsedLists(), this.ensurePreviewSequence(), this.runtimeHistory = [], this.historyLoaded = !1, this.runtimeError = null, this.refreshRuntime(), this.scheduleRuntimePoll(1e3);
+			this.entryId = e.entry_id, this.config = e.config, this.warnings = e.warnings ?? [], this.dirty = !1, this.status = null, this.plan = null, this.previewError = null, this.layoutViews = {}, this.layoutPanDrag = null, this.initializeCollapsedLists(), this.ensurePreviewSequence(), this.runtimeHistory = [], this.historyLoaded = !1, this.runtimeError = null, this.closeRunDialog(), this.refreshRuntime(), this.scheduleRuntimePoll(1e3);
 		} catch (e) {
 			this.error = G(e);
 		} finally {
@@ -1357,36 +1366,51 @@ var uc = class extends cn {
 	}
 	manualMinutesFor(e) {
 		let t = this.manualMinutes[e.id];
-		return t !== void 0 && Number.isFinite(t) ? t : e.max_runtime_s !== void 0 && e.max_runtime_s > 0 ? Math.max(.1, Math.min(5, Math.round(e.max_runtime_s / 60 * 100) / 100)) : 5;
+		return t !== void 0 && Number.isFinite(t) ? t : e.max_runtime_s !== void 0 && e.max_runtime_s !== null && e.max_runtime_s > 0 ? Math.max(.01, Math.min(5, Math.floor(e.max_runtime_s / 60 * 100) / 100)) : 5;
 	}
 	setManualMinutes(e, t) {
 		let n = ln(t);
-		n !== void 0 && n >= 0 && (this.manualMinutes[e] = n);
+		n !== void 0 && n > 0 && (this.manualMinutes[e] = n);
+	}
+	manualRunError(e) {
+		if (this.dirty) return "Save configuration changes before starting a run.";
+		if (e.allow_manual === !1) return "Manual runs are disabled for this zone.";
+		if (!e.entity_id) return "Assign a valve entity before starting a run.";
+		if (this.runtimeAction !== null) return "Another run action is in progress.";
+		let t = this.manualMinutesFor(e), n = Math.round(t * 60 * 1e3) / 1e3;
+		return !Number.isFinite(n) || n <= 0 ? "Enter a duration greater than zero." : e.max_runtime_s !== void 0 && e.max_runtime_s !== null && n > e.max_runtime_s + 1e-6 ? `Duration exceeds the zone maximum of ${L(e.max_runtime_s)}.` : this.runtimeStatus?.active_runs.some((t) => t.kind === "zone" && t.zone_id === e.id) ? "This zone already has an active manual run." : null;
+	}
+	openRunDialog(e) {
+		this.runDialogError = null, this.runDialogZoneId = e.id;
+	}
+	closeRunDialog() {
+		let e = this.renderRoot.querySelector("dialog.run-dialog");
+		e?.open && e.close(), this.runDialogZoneId = null, this.runDialogError = null;
+	}
+	submitZoneRun(e) {
+		let t = this.manualRunError(e);
+		t ? this.runDialogError = t : (this.closeRunDialog(), this.startZoneRun(e));
 	}
 	async startZoneRun(e) {
-		if (this.dirty) {
-			this.runtimeError = "Save configuration changes before starting a run.";
+		let t = this.manualRunError(e);
+		if (t) {
+			this.runtimeError = t;
 			return;
 		}
-		let t = `start_zone:${e.id}`;
-		if (this.runtimeAction) return;
-		let n = this.manualMinutesFor(e), r = Math.round(n * 60 * 1e3) / 1e3;
-		if (!Number.isFinite(r) || r <= 0) this.runtimeError = "Enter a duration greater than zero.";
-		else {
-			this.runtimeAction = t, this.runtimeError = null;
-			try {
-				let t = await this.callWS({
-					type: "irrigate/runtime/start_zone",
-					entry_id: this.entryId ?? void 0,
-					zone_id: e.id,
-					duration_s: r
-				}), n = t.run.zone_name || e.name || e.id, i = t.warnings?.length ?? 0;
-				this.status = `Started ${n}${i ? ` (${i} warning${i === 1 ? "" : "s"})` : ""}`, await this.refreshRuntime(), await this.refreshHistory();
-			} catch (e) {
-				this.runtimeError = G(e);
-			} finally {
-				this.runtimeAction = null;
-			}
+		let n = `start_zone:${e.id}`, r = this.manualMinutesFor(e), i = Math.round(r * 60 * 1e3) / 1e3;
+		this.runtimeAction = n, this.runtimeError = null;
+		try {
+			let t = await this.callWS({
+				type: "irrigate/runtime/start_zone",
+				entry_id: this.entryId ?? void 0,
+				zone_id: e.id,
+				duration_s: i
+			}), n = t.run.zone_name || e.name || e.id, r = t.warnings?.length ?? 0;
+			this.status = `Started ${n}${r ? ` (${r} warning${r === 1 ? "" : "s"})` : ""}`, await this.refreshRuntime(), await this.refreshHistory();
+		} catch (e) {
+			this.runtimeError = G(e);
+		} finally {
+			this.runtimeAction = null;
 		}
 	}
 	ensurePreviewSequence() {
@@ -1492,7 +1516,7 @@ var uc = class extends cn {
 		return r.primary && i.push("primary"), r.danger && i.push("danger"), D`<button
       class=${i.join(" ")}
       ?disabled=${r.disabled === !0}
-      title=${t}
+      title=${r.tooltip ?? t}
       aria-label=${t}
       @click=${(e) => {
 			e.preventDefault(), e.stopPropagation(), n();
@@ -1506,6 +1530,8 @@ var uc = class extends cn {
       <path d="M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm0 12c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3z" />
     </svg>` : e === "delete" ? O`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+    </svg>` : e === "play" ? O`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M8 5v14l11-7z" />
     </svg>` : O`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M19 2h-4.18C14.4.84 13.3 0 12 0S9.6.84 9.18 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 16H5V4h2v3h10V4h2v14z" />
   </svg>`}
@@ -2336,6 +2362,7 @@ var uc = class extends cn {
             </button>`)}
         </nav>
         <main>${this.renderActiveTab()}</main>
+        ${this.renderZoneRunDialog()}
       </div>
     ` : D`<div class="page">
         <div class="card empty">
@@ -2344,6 +2371,57 @@ var uc = class extends cn {
           <button class="primary" @click=${() => this.load()}>Retry</button>
         </div>
       </div>`;
+	}
+	renderZoneRunDialog() {
+		let e = this.config?.zones.find((e) => e.id === this.runDialogZoneId);
+		if (!e) return A;
+		let t = this.manualMinutesFor(e);
+		return D`<dialog
+      class="run-dialog"
+      aria-label="Run ${e.name || e.id} manually"
+      @close=${() => {
+			this.runDialogZoneId !== null && (this.runDialogZoneId = null, this.runDialogError = null);
+		}}
+      @click=${(e) => {
+			e.target === e.currentTarget && this.closeRunDialog();
+		}}
+    >
+      <form
+        class="dialog-body"
+        @submit=${(t) => {
+			t.preventDefault(), this.submitZoneRun(e);
+		}}
+      >
+        <div>
+          <h3>Run ${e.name || e.id}</h3>
+          <p class="muted small">
+            Ad-hoc manual run of this zone. Sequence durations are unchanged and nothing is saved to the
+            configuration.
+          </p>
+        </div>
+        <label class="field">
+          <span class="label">Duration (min)</span>
+          <input
+            type="number"
+            required
+            min="0.01"
+            step="any"
+            .value=${String(t)}
+            @input=${(t) => {
+			this.setManualMinutes(e.id, t.target.value), this.runDialogError = null;
+		}}
+          />
+        </label>
+        ${e.max_runtime_s !== void 0 && e.max_runtime_s !== null ? D`<span class="hint">Zone maximum runtime: ${L(e.max_runtime_s)}.</span>` : A}
+        ${this.runDialogError ? D`<div class="error-text small">${this.runDialogError}</div>` : A}
+        <div class="dialog-actions">
+          <button type="button" @click=${() => this.closeRunDialog()}>Cancel</button>
+          <button class="primary" type="submit">
+            ${this.runtimeAction === `start_zone:${e.id}` ? "Starting…" : "Start run"}
+          </button>
+        </div>
+      </form>
+    </dialog>`;
 	}
 	renderTopbar() {
 		return D`<header class="topbar">
@@ -2525,7 +2603,7 @@ var uc = class extends cn {
 		})), o = n.areas.map((e) => ({
 			value: e.id,
 			label: e.name || e.id
-		})), s = e.emitters ?? [], c = `zone:${e.id}`, l = di(n, e, this.hass), u = { kind: "zones" };
+		})), s = e.emitters ?? [], c = `zone:${e.id}`, l = di(n, e, this.hass), u = { kind: "zones" }, d = e.allow_manual === !1 ? "Manual runs are disabled for this zone" : e.entity_id ? this.dirty ? "Save configuration changes first" : this.runtimeAction === null ? this.runtimeStatus?.active_runs.some((t) => t.kind === "zone" && t.zone_id === e.id) ? "This zone already has an active manual run" : null : "Another run action is in progress" : "Assign a valve entity first";
 		return D`<details
       class="card collapsible reorderable ${this.reorderClasses(u, t)}"
       ?open=${!this.collapsed.has(c)}
@@ -2535,7 +2613,14 @@ var uc = class extends cn {
     >
       <summary class="card-head">
         ${$(D`<h3>${e.name || e.id}</h3>`, [D`<code class="id-chip">${e.id}</code>`], l, this.renderReorderHandle(u, t))}
-        ${this.renderActionButton("delete", "Delete zone", () => this.removeZone(t), { danger: !0 })}
+        <div class="row">
+          ${this.renderActionButton("play", "Run zone manually", () => this.openRunDialog(e), {
+			primary: d === null,
+			disabled: d !== null,
+			tooltip: d ?? "Run zone manually"
+		})}
+          ${this.renderActionButton("delete", "Delete zone", () => this.removeZone(t), { danger: !0 })}
+        </div>
       </summary>
       <div class="grid">
         ${Q("Name", Y(e.name, (e) => this.setField([...r, "name"], e || void 0), { placeholder: "e.g. Back lawn" }))}
@@ -2555,28 +2640,6 @@ var uc = class extends cn {
           <span class="label">Manual runs</span>
           ${oc(e.allow_manual !== !1, (e) => this.setField([...r, "allow_manual"], e), "Allow manual / ad-hoc runs")}
         </div>
-      </div>
-
-      <div class="runtime-row">
-        <label class="inline-field">
-          <span>Duration (min)</span>
-          <input
-            type="number"
-            min="0.1"
-            step="0.5"
-            .value=${String(this.manualMinutesFor(e))}
-            @change=${(t) => this.setManualMinutes(e.id, t.target.value)}
-          />
-        </label>
-        <button
-          class="small primary"
-          ?disabled=${this.dirty || e.allow_manual === !1 || this.runtimeAction !== null || this.runtimeStatus?.active_runs.some((t) => t.zone_id === e.id && t.kind === "zone")}
-          title=${this.dirty ? "Save configuration changes first" : "Start a manual run of this zone"}
-          @click=${() => void this.startZoneRun(e)}
-        >
-          ${this.runtimeAction === `start_zone:${e.id}` ? "Starting…" : "Start zone"}
-        </button>
-        ${e.allow_manual === !1 ? D`<span class="hint">Manual runs are disabled for this zone.</span>` : D`<span class="hint">Runs use the saved configuration.</span>`}
       </div>
 
       <div class="subsection">
@@ -4322,7 +4385,9 @@ or = uc, or.properties = {
 	runtimeStatus: { state: !0 },
 	runtimeHistory: { state: !0 },
 	runtimeError: { state: !0 },
-	runtimeAction: { state: !0 }
+	runtimeAction: { state: !0 },
+	runDialogZoneId: { state: !0 },
+	runDialogError: { state: !0 }
 }, or.styles = e`
     :host {
       display: block;
@@ -5018,12 +5083,42 @@ or = uc, or.properties = {
       padding-left: 18px;
     }
 
-    .runtime-row {
+    dialog.run-dialog {
+      border: none;
+      border-radius: 12px;
+      padding: 0;
+      width: min(420px, calc(100vw - 32px));
+      max-width: none;
+      background: var(--card-background-color, #fff);
+      color: var(--primary-text-color, #212121);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    dialog.run-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.45);
+    }
+
+    .dialog-body {
       display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin: 12px 0 4px;
+      flex-direction: column;
+      gap: 12px;
+      padding: 18px 20px;
+    }
+
+    .dialog-body h3 {
+      margin: 0 0 4px;
+      font-size: 18px;
+    }
+
+    .dialog-body p {
+      margin: 0;
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
     }
 
     .history-run {

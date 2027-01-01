@@ -196,7 +196,7 @@ function shapeSummaryIcon(shape: AreaShape): TemplateResult {
   </svg>`;
 }
 
-type ActionIconName = "add" | "copy" | "cut" | "delete" | "paste";
+type ActionIconName = "add" | "copy" | "cut" | "delete" | "paste" | "play";
 
 function layoutControlIcon(name: "zoom-in" | "zoom-out" | "reset"): TemplateResult {
   if (name === "reset") {
@@ -230,6 +230,11 @@ function actionIcon(name: ActionIconName): TemplateResult {
   if (name === "delete") {
     return svg`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+    </svg>`;
+  }
+  if (name === "play") {
+    return svg`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M8 5v14l11-7z" />
     </svg>`;
   }
   return svg`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -1577,6 +1582,8 @@ export class IrrigateConfigurator extends LitElement {
     runtimeHistory: { state: true },
     runtimeError: { state: true },
     runtimeAction: { state: true },
+    runDialogZoneId: { state: true },
+    runDialogError: { state: true },
   };
 
   hass: any = null;
@@ -1600,6 +1607,8 @@ export class IrrigateConfigurator extends LitElement {
   runtimeHistory: RuntimeRunRecord[] = [];
   runtimeError: string | null = null;
   runtimeAction: string | null = null;
+  runDialogZoneId: string | null = null;
+  runDialogError: string | null = null;
 
   private loadStarted = false;
   private runtimePollTimer: number | null = null;
@@ -1643,6 +1652,20 @@ export class IrrigateConfigurator extends LitElement {
 
   protected updated(): void {
     this.syncEntityPickerHeights();
+    this.syncRunDialog();
+  }
+
+  private syncRunDialog(): void {
+    if (this.runDialogZoneId === null) {
+      return;
+    }
+    const dialog = this.renderRoot.querySelector<HTMLDialogElement>("dialog.run-dialog");
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      const input = dialog.querySelector<HTMLInputElement>("input[type=number]");
+      input?.focus();
+      input?.select();
+    }
   }
 
   private syncEntityPickerHeights(): void {
@@ -1684,6 +1707,7 @@ export class IrrigateConfigurator extends LitElement {
       this.runtimeHistory = [];
       this.historyLoaded = false;
       this.runtimeError = null;
+      this.closeRunDialog();
       void this.refreshRuntime();
       this.scheduleRuntimePoll(1000);
     } catch (err) {
@@ -1877,34 +1901,94 @@ export class IrrigateConfigurator extends LitElement {
     if (stored !== undefined && Number.isFinite(stored)) {
       return stored;
     }
-    if (zone.max_runtime_s !== undefined && zone.max_runtime_s > 0) {
-      return Math.max(0.1, Math.min(5, Math.round((zone.max_runtime_s / 60) * 100) / 100));
+    if (
+      zone.max_runtime_s !== undefined &&
+      zone.max_runtime_s !== null &&
+      zone.max_runtime_s > 0
+    ) {
+      return Math.max(
+        0.01,
+        Math.min(5, Math.floor((zone.max_runtime_s / 60) * 100) / 100),
+      );
     }
     return 5;
   }
 
   private setManualMinutes(zoneId: string, raw: string): void {
     const parsed = parseNumber(raw);
-    if (parsed !== undefined && parsed >= 0) {
+    if (parsed !== undefined && parsed > 0) {
       this.manualMinutes[zoneId] = parsed;
     }
   }
 
-  private async startZoneRun(zone: Zone): Promise<void> {
+  private manualRunError(zone: Zone): string | null {
     if (this.dirty) {
-      this.runtimeError = "Save configuration changes before starting a run.";
-      return;
+      return "Save configuration changes before starting a run.";
     }
-    const key = `start_zone:${zone.id}`;
-    if (this.runtimeAction) {
-      return;
+    if (zone.allow_manual === false) {
+      return "Manual runs are disabled for this zone.";
+    }
+    if (!zone.entity_id) {
+      return "Assign a valve entity before starting a run.";
+    }
+    if (this.runtimeAction !== null) {
+      return "Another run action is in progress.";
     }
     const minutes = this.manualMinutesFor(zone);
     const duration = Math.round(minutes * 60 * 1000) / 1000;
     if (!Number.isFinite(duration) || duration <= 0) {
-      this.runtimeError = "Enter a duration greater than zero.";
+      return "Enter a duration greater than zero.";
+    }
+    if (
+      zone.max_runtime_s !== undefined &&
+      zone.max_runtime_s !== null &&
+      duration > zone.max_runtime_s + 1e-6
+    ) {
+      return `Duration exceeds the zone maximum of ${formatDuration(zone.max_runtime_s)}.`;
+    }
+    if (
+      this.runtimeStatus?.active_runs.some(
+        (run) => run.kind === "zone" && run.zone_id === zone.id,
+      )
+    ) {
+      return "This zone already has an active manual run.";
+    }
+    return null;
+  }
+
+  private openRunDialog(zone: Zone): void {
+    this.runDialogError = null;
+    this.runDialogZoneId = zone.id;
+  }
+
+  private closeRunDialog(): void {
+    const dialog = this.renderRoot.querySelector<HTMLDialogElement>("dialog.run-dialog");
+    if (dialog?.open) {
+      dialog.close();
+    }
+    this.runDialogZoneId = null;
+    this.runDialogError = null;
+  }
+
+  private submitZoneRun(zone: Zone): void {
+    const error = this.manualRunError(zone);
+    if (error) {
+      this.runDialogError = error;
       return;
     }
+    this.closeRunDialog();
+    void this.startZoneRun(zone);
+  }
+
+  private async startZoneRun(zone: Zone): Promise<void> {
+    const error = this.manualRunError(zone);
+    if (error) {
+      this.runtimeError = error;
+      return;
+    }
+    const key = `start_zone:${zone.id}`;
+    const minutes = this.manualMinutesFor(zone);
+    const duration = Math.round(minutes * 60 * 1000) / 1000;
     this.runtimeAction = key;
     this.runtimeError = null;
     try {
@@ -2094,7 +2178,7 @@ export class IrrigateConfigurator extends LitElement {
     icon: ActionIconName,
     label: string,
     onClick: () => void,
-    options: { danger?: boolean; disabled?: boolean; primary?: boolean } = {},
+    options: { danger?: boolean; disabled?: boolean; primary?: boolean; tooltip?: string } = {},
   ): TemplateResult {
     const classes = ["small", "icon-button"];
     if (options.primary) {
@@ -2106,7 +2190,7 @@ export class IrrigateConfigurator extends LitElement {
     return html`<button
       class=${classes.join(" ")}
       ?disabled=${options.disabled === true}
-      title=${label}
+      title=${options.tooltip ?? label}
       aria-label=${label}
       @click=${(event: Event) => {
         event.preventDefault();
@@ -3581,8 +3665,74 @@ export class IrrigateConfigurator extends LitElement {
           )}
         </nav>
         <main>${this.renderActiveTab()}</main>
+        ${this.renderZoneRunDialog()}
       </div>
     `;
+  }
+
+  private renderZoneRunDialog(): TemplateResult | typeof nothing {
+    const zone = this.config?.zones.find((item) => item.id === this.runDialogZoneId);
+    if (!zone) {
+      return nothing;
+    }
+    const minutes = this.manualMinutesFor(zone);
+    return html`<dialog
+      class="run-dialog"
+      aria-label="Run ${zone.name || zone.id} manually"
+      @close=${() => {
+        if (this.runDialogZoneId !== null) {
+          this.runDialogZoneId = null;
+          this.runDialogError = null;
+        }
+      }}
+      @click=${(event: MouseEvent) => {
+        if (event.target === event.currentTarget) {
+          this.closeRunDialog();
+        }
+      }}
+    >
+      <form
+        class="dialog-body"
+        @submit=${(event: Event) => {
+          event.preventDefault();
+          this.submitZoneRun(zone);
+        }}
+      >
+        <div>
+          <h3>Run ${zone.name || zone.id}</h3>
+          <p class="muted small">
+            Ad-hoc manual run of this zone. Sequence durations are unchanged and nothing is saved to the
+            configuration.
+          </p>
+        </div>
+        <label class="field">
+          <span class="label">Duration (min)</span>
+          <input
+            type="number"
+            required
+            min="0.01"
+            step="any"
+            .value=${String(minutes)}
+            @input=${(event: Event) => {
+              this.setManualMinutes(zone.id, (event.target as HTMLInputElement).value);
+              this.runDialogError = null;
+            }}
+          />
+        </label>
+        ${zone.max_runtime_s !== undefined && zone.max_runtime_s !== null
+          ? html`<span class="hint">Zone maximum runtime: ${formatDuration(zone.max_runtime_s)}.</span>`
+          : nothing}
+        ${this.runDialogError
+          ? html`<div class="error-text small">${this.runDialogError}</div>`
+          : nothing}
+        <div class="dialog-actions">
+          <button type="button" @click=${() => this.closeRunDialog()}>Cancel</button>
+          <button class="primary" type="submit">
+            ${this.runtimeAction === `start_zone:${zone.id}` ? "Starting…" : "Start run"}
+          </button>
+        </div>
+      </form>
+    </dialog>`;
   }
 
   private renderTopbar(): TemplateResult {
@@ -3824,6 +3974,20 @@ export class IrrigateConfigurator extends LitElement {
     const summaryText = zoneSummary(config, zone, this.hass);
 
     const reorderList: ReorderList = { kind: "zones" };
+    const manualRunBlocked =
+      zone.allow_manual === false
+        ? "Manual runs are disabled for this zone"
+        : !zone.entity_id
+          ? "Assign a valve entity first"
+          : this.dirty
+            ? "Save configuration changes first"
+            : this.runtimeAction !== null
+              ? "Another run action is in progress"
+              : this.runtimeStatus?.active_runs.some(
+                    (run) => run.kind === "zone" && run.zone_id === zone.id,
+                  )
+                ? "This zone already has an active manual run"
+                : null;
     return html`<details
       class="card collapsible reorderable ${this.reorderClasses(reorderList, index)}"
       ?open=${!this.collapsed.has(collapseKey)}
@@ -3838,9 +4002,16 @@ export class IrrigateConfigurator extends LitElement {
           summaryText,
           this.renderReorderHandle(reorderList, index),
         )}
-        ${this.renderActionButton("delete", "Delete zone", () => this.removeZone(index), {
-          danger: true,
-        })}
+        <div class="row">
+          ${this.renderActionButton("play", "Run zone manually", () => this.openRunDialog(zone), {
+            primary: manualRunBlocked === null,
+            disabled: manualRunBlocked !== null,
+            tooltip: manualRunBlocked ?? "Run zone manually",
+          })}
+          ${this.renderActionButton("delete", "Delete zone", () => this.removeZone(index), {
+            danger: true,
+          })}
+        </div>
       </summary>
       <div class="grid">
         ${field(
@@ -3906,34 +4077,6 @@ export class IrrigateConfigurator extends LitElement {
             "Allow manual / ad-hoc runs",
           )}
         </div>
-      </div>
-
-      <div class="runtime-row">
-        <label class="inline-field">
-          <span>Duration (min)</span>
-          <input
-            type="number"
-            min="0.1"
-            step="0.5"
-            .value=${String(this.manualMinutesFor(zone))}
-            @change=${(event: Event) =>
-              this.setManualMinutes(zone.id, (event.target as HTMLInputElement).value)}
-          />
-        </label>
-        <button
-          class="small primary"
-          ?disabled=${this.dirty ||
-          zone.allow_manual === false ||
-          this.runtimeAction !== null ||
-          this.runtimeStatus?.active_runs.some((run) => run.zone_id === zone.id && run.kind === "zone")}
-          title=${this.dirty ? "Save configuration changes first" : "Start a manual run of this zone"}
-          @click=${() => void this.startZoneRun(zone)}
-        >
-          ${this.runtimeAction === `start_zone:${zone.id}` ? "Starting…" : "Start zone"}
-        </button>
-        ${zone.allow_manual === false
-          ? html`<span class="hint">Manual runs are disabled for this zone.</span>`
-          : html`<span class="hint">Runs use the saved configuration.</span>`}
       </div>
 
       <div class="subsection">
@@ -6968,12 +7111,42 @@ export class IrrigateConfigurator extends LitElement {
       padding-left: 18px;
     }
 
-    .runtime-row {
+    dialog.run-dialog {
+      border: none;
+      border-radius: 12px;
+      padding: 0;
+      width: min(420px, calc(100vw - 32px));
+      max-width: none;
+      background: var(--card-background-color, #fff);
+      color: var(--primary-text-color, #212121);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    dialog.run-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.45);
+    }
+
+    .dialog-body {
       display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin: 12px 0 4px;
+      flex-direction: column;
+      gap: 12px;
+      padding: 18px 20px;
+    }
+
+    .dialog-body h3 {
+      margin: 0 0 4px;
+      font-size: 18px;
+    }
+
+    .dialog-body p {
+      margin: 0;
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
     }
 
     .history-run {

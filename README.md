@@ -31,8 +31,9 @@ Implemented:
   and persisted structured run history with safe restart/shutdown recovery.
 - A Lit configurator panel with forms for zones, areas, controllers,
   sequences, schedules and hydraulics, an interactive zoom/pan layout preview
-  with reset, read-only hydraulic schematics, a timeline preview and live run
-  controls with recorded-run timeline cards (`frontend/`).
+  with reset, read-only hydraulic schematics, a timeline preview, live run
+  controls (sequence Start buttons and a zone header play dialog for ad-hoc
+  zone runs) and recorded-run timeline cards (`frontend/`).
 
 Not yet implemented: schedule triggering, weather/ET runtime calculation,
 coverage heatmaps, pressure/friction calculations, reservoir level prediction
