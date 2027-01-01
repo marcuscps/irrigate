@@ -13,3 +13,15 @@ PANEL_ELEMENT = "irrigate-configurator"
 PANEL_MODULE = "irrigate-configurator.js"
 PANEL_TITLE = "Irrigate"
 PANEL_ICON = "mdi:sprinkler-variant"
+
+EVENT_RUN_STARTED = "irrigate_run_started"
+EVENT_RUN_STATE_CHANGED = "irrigate_run_state_changed"
+EVENT_RUN_FINISHED = "irrigate_run_finished"
+
+SERVICE_START_SEQUENCE = "start_sequence"
+SERVICE_START_ZONE = "start_zone"
+SERVICE_PAUSE_RUN = "pause_run"
+SERVICE_RESUME_RUN = "resume_run"
+SERVICE_CANCEL_RUN = "cancel_run"
+
+DATA_SERVICES_REGISTERED = f"{DOMAIN}_services_registered"

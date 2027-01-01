@@ -14,7 +14,7 @@ Irrigate aims to be a simpler, more flexible alternative to
 
 ## Status
 
-Phase 1 foundation is in place:
+Implemented:
 
 - A backend configuration schema with validation, normalisation and
   consistency warnings (`schema.py`).
@@ -24,14 +24,20 @@ Phase 1 foundation is in place:
   `panel.py`).
 - A minimal single-instance config flow; configuration is edited in the panel
   (`config_flow.py`).
+- A runtime engine (`runtime.py`) that executes sequences and manual zone runs,
+  controls zone valves, controller master valves and hydraulic pumps with
+  shared reference-counted actuators, and supports pause, resume and cancel.
+- Native sequence run-state sensors (`sensor.py`), run services (`services.py`)
+  and persisted structured run history with safe restart/shutdown recovery.
 - A Lit configurator panel with forms for zones, areas, controllers,
   sequences, schedules and hydraulics, an interactive zoom/pan layout preview
-  with reset, read-only hydraulic schematics and a timeline preview (`frontend/`).
+  with reset, read-only hydraulic schematics, a timeline preview and live run
+  controls with recorded-run timeline cards (`frontend/`).
 
-Not yet implemented: executing runs on valve entities, schedule triggering,
-weather/ET runtime calculation, coverage heatmaps, pressure/friction
-calculations and runtime telemetry. Schedules and hydraulics are currently
-configuration and analysis data only.
+Not yet implemented: schedule triggering, weather/ET runtime calculation,
+coverage heatmaps, pressure/friction calculations, reservoir level prediction
+and HACS/release packaging. Schedules and hydraulic analysis remain
+configuration and planning data only.
 
 The integration targets Home Assistant `dev` (2027.1 at the time of writing).
 It uses `probatio` for validation, which replaces `voluptuous` in that
@@ -76,7 +82,8 @@ A minimal configuration is just a zone bound to a valve entity:
 The normalized document contains these top-level sections:
 
 - `zones` — `id`, `name`, `entity_id`, optional `controller_id`,
-  `supply_node`, `allow_manual`, `max_runtime_s`, `flow_lpm` and `emitters`.
+  `supply_node`, `allow_manual`, `max_runtime_s`, `flow_lpm`,
+  `flow_entity_id` (optional measured-flow sensor) and `emitters`.
   An emitter is `sector` (`position`, `radius`, `sweep_deg`, `azimuth_deg`),
   `rect` (`position`, `width`, `length`, `rotation_deg`) or `drip` (`position`,
   defaulting to `[0, 0]` for configs saved before drippers had coordinates, and
@@ -114,9 +121,10 @@ The normalized document contains these top-level sections:
   `duration` with `duration_s`). Schedules can be copied, cut and pasted with
   **Copy**/**Cut** and **Paste schedule** using a versioned clipboard payload.
 - `hydraulics` — `nodes` (`source`, `rainwater`, `reservoir`, `pump` or
-  `manifold`, with optional `max_flow_lpm`, `pressure_bar`, `max_pressure_bar`,
-  `volume_l`) and directed `edges` (`from`, `to`, optional `max_flow_lpm`,
-  `length_m`, `diameter_mm`). The `rainwater` node represents a rainwater
+  `manifold`, with optional `entity_id`, `max_flow_lpm`, `pressure_bar`,
+  `max_pressure_bar`, `volume_l`) and directed `edges` (`from`, `to`, optional
+  `max_flow_lpm`, `length_m`, `diameter_mm`). A `pump` node's `entity_id` is
+  actuated by runs; other node entities are reserved for future monitoring. The `rainwater` node represents a rainwater
   harvesting system; `rainwater` and `reservoir` nodes accept an optional
   `volume_l`. The network must be acyclic; nodes may have multiple
   incoming edges so feeds can merge (for example mains and rainwater into a
@@ -124,6 +132,62 @@ The normalized document contains these top-level sections:
   connected from its resolved supply point (zone `supply_node`, else its
   controller's `supply_node`, else the single network root), with its emitters
   branching below it as dashed derived links.
+
+## Runtime
+
+The runtime executes saved configuration only; unsaved panel changes do not
+affect saved runs. Each configured sequence gets a sensor entity
+(`sensor.<sequence>` with unique id `<entry_id>_<sequence_id>`) whose enum
+state is `idle`, `running` or `paused`. Attributes expose the active run id,
+started time, elapsed and remaining seconds, progress, active/open zones,
+design and measured flow, volume, warnings, and the last run summary, so
+native Home Assistant history and Timeline Preview can chart run state.
+
+Run behaviour:
+
+- A run acquires its zone valves plus any upstream hydraulic pump entities and
+  controller master valves. Pumps open first, then master valves, then zone
+  valves; zone valves close first, then master valves, then pumps.
+- Shared actuators (pumps and master valves used by more than one run or zone)
+  are reference-counted: they open on the first acquisition and close only
+  when the last holder releases them.
+- Controller `preamble_s` opens shared hardware before the zone and
+  `postamble_s` keeps it open after the zone closes. The run total length
+  includes preamble and postamble.
+- Pause immediately closes all valves/pumps for the run and freezes the
+  remaining time. Resume reopens the currently active valves and continues
+  with the remaining durations; pause time is recorded as wall-clock pause
+  bands. Cancel closes everything and records the run as `cancelled`.
+- Runs reject overlapping use of the same zone, repeated runs of the same
+  sequence, `max_runtime_s` overruns, zones with `allow_manual: false`, and
+  controller `max_parallel_zones` violations.
+- On Home Assistant shutdown or unload, active runs are marked `interrupted`
+  and all configured and active actuators are force-closed in close order. A
+  stored active run found on startup (for example after a crash) is recorded as
+  `interrupted` and its actuators are force-closed before new runs are accepted.
+  Runs are never auto-resumed.
+- When a zone has `flow_entity_id`, the current sensor value is read and
+  converted to L/min (L/min, L/h, m³/h, mL/min and gal/min are supported) for
+  live measured flow. Designed volume is integrated from zone flow rates and
+  actual valve-open wall time. Both are exposed in run status, sensor
+  attributes and history.
+- The latest 100 finished/interrupted runs are persisted in Home Assistant
+  storage with actual wall-clock zone intervals and pause bands, and exposed
+  through the panel and WebSocket API.
+
+Services (all responses are optional; omit `run_id` to control all applicable
+runs):
+
+| Service | Fields | Purpose |
+| --- | --- | --- |
+| `irrigate.start_sequence` | `sequence_id`, optional `scale` or `duration_s` | Start a configured sequence. |
+| `irrigate.start_zone` | `zone_id`, `duration_s` | Start a manual zone run. |
+| `irrigate.pause_run` | optional `run_id` | Pause and close valves, preserving remaining time. |
+| `irrigate.resume_run` | optional `run_id` | Resume paused runs with remaining durations. |
+| `irrigate.cancel_run` | optional `run_id` | Cancel and close all valves. |
+
+Runtime events `irrigate_run_started`, `irrigate_run_state_changed` and
+`irrigate_run_finished` are fired on the Home Assistant event bus.
 
 ## Panel and WebSocket API
 
@@ -139,6 +203,13 @@ entry is used when omitted):
 | `irrigate/config/get` | Return the stored config, entry id and config warnings. |
 | `irrigate/config/save` | Validate, persist and return the normalized config. |
 | `irrigate/timeline/preview` | Build and analyse a timeline for a sequence without saving. |
+| `irrigate/runtime/status` | Return active runs and per-sequence sensor state. |
+| `irrigate/runtime/history` | Return recent finished/interrupted runs (optional `sequence_id`, `limit`). |
+| `irrigate/runtime/start_sequence` | Start a saved sequence (optional `scale` or `duration_s`). |
+| `irrigate/runtime/start_zone` | Start a saved zone manually for `duration_s`. |
+| `irrigate/runtime/pause` | Pause a run by `run_id`, or all running runs. |
+| `irrigate/runtime/resume` | Resume a run by `run_id`, or all paused runs. |
+| `irrigate/runtime/cancel` | Cancel a run by `run_id`, or all active runs. |
 
 On setup, stored configurations are normalized and saved back when fields were
 defaulted, such as missing point-dripper coordinates. If a stored configuration
@@ -185,9 +256,12 @@ ruff format --check custom_components/irrigate tests
 ```
 
 The repository ships `pytest.ini` enabling Home Assistant's `pytest-homeassistant`
-fixtures. Integration tests live in `tests/test_integration.py` and exercise the
-config flow, panel registration, options flow, admin check and WebSocket
-commands against a real test Home Assistant instance.
+fixtures. Integration tests live in `tests/test_integration.py` (config flow,
+panel registration, options flow, admin check and config/preview WebSocket
+commands) and `tests/test_runtime.py` (actuator ordering, shared refcounting,
+pause/resume/cancel, flow conversion, validation, crash/shutdown recovery,
+sequence sensors, services and runtime WebSocket commands) against a real test
+Home Assistant instance.
 
 Build the panel bundle after changing anything under `frontend/src`:
 

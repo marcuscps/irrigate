@@ -1,0 +1,65 @@
+start_sequence:
+  fields:
+    sequence_id:
+      required: true
+      example: "seq_morning"
+      selector:
+        text:
+    scale:
+      required: false
+      example: 0.5
+      selector:
+        number:
+          min: 0.0001
+          max: 1000
+          step: 0.01
+          mode: box
+    duration_s:
+      required: false
+      example: 600
+      selector:
+        number:
+          min: 0
+          max: 604800
+          step: 1
+          unit_of_measurement: s
+          mode: box
+
+start_zone:
+  fields:
+    zone_id:
+      required: true
+      example: "zone_1"
+      selector:
+        text:
+    duration_s:
+      required: true
+      example: 300
+      selector:
+        number:
+          min: 0.0001
+          max: 604800
+          step: 1
+          unit_of_measurement: s
+          mode: box
+
+pause_run:
+  fields:
+    run_id:
+      required: false
+      selector:
+        text:
+
+resume_run:
+  fields:
+    run_id:
+      required: false
+      selector:
+        text:
+
+cancel_run:
+  fields:
+    run_id:
+      required: false
+      selector:
+        text:

@@ -33,6 +33,7 @@ import {
   shapeBounds,
 } from "./geometry";
 import type {
+  ActiveRunStatus,
   Area,
   AreaShape,
   Config,
@@ -44,6 +45,13 @@ import type {
   HydraulicKind,
   HydraulicNode,
   PlanLeaf,
+  RunPause,
+  RunZoneInterval,
+  RuntimeControlResponse,
+  RuntimeHistoryResponse,
+  RuntimeRunRecord,
+  RuntimeStartResponse,
+  RuntimeStatus,
   SaveConfigResponse,
   Schedule,
   ScheduleWhen,
@@ -1565,6 +1573,10 @@ export class IrrigateConfigurator extends LitElement {
     previewDurationMin: { state: true },
     previewLoading: { state: true },
     previewError: { state: true },
+    runtimeStatus: { state: true },
+    runtimeHistory: { state: true },
+    runtimeError: { state: true },
+    runtimeAction: { state: true },
   };
 
   hass: any = null;
@@ -1584,8 +1596,15 @@ export class IrrigateConfigurator extends LitElement {
   previewDurationMin = 10;
   previewLoading = false;
   previewError: string | null = null;
+  runtimeStatus: RuntimeStatus | null = null;
+  runtimeHistory: RuntimeRunRecord[] = [];
+  runtimeError: string | null = null;
+  runtimeAction: string | null = null;
 
   private loadStarted = false;
+  private runtimePollTimer: number | null = null;
+  private historyLoaded = false;
+  private manualMinutes: Record<string, number> = {};
   private collapsed = new Set<string>();
   private hiddenSchematicKinds = new Set<SchematicKind>();
   private clipboardItem: ClipboardItem | null = null;
@@ -1604,6 +1623,18 @@ export class IrrigateConfigurator extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     this.maybeLoad();
+    if (this.loadStarted) {
+      void this.refreshRuntime();
+      this.scheduleRuntimePoll(1000);
+    }
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    if (this.runtimePollTimer !== null) {
+      window.clearTimeout(this.runtimePollTimer);
+      this.runtimePollTimer = null;
+    }
   }
 
   protected willUpdate(): void {
@@ -1650,6 +1681,11 @@ export class IrrigateConfigurator extends LitElement {
       this.layoutPanDrag = null;
       this.initializeCollapsedLists();
       this.ensurePreviewSequence();
+      this.runtimeHistory = [];
+      this.historyLoaded = false;
+      this.runtimeError = null;
+      void this.refreshRuntime();
+      this.scheduleRuntimePoll(1000);
     } catch (err) {
       this.error = errorMessage(err);
     } finally {
@@ -1686,6 +1722,207 @@ export class IrrigateConfigurator extends LitElement {
       this.error = errorMessage(err);
     } finally {
       this.saving = false;
+    }
+  }
+
+  private scheduleRuntimePoll(delay: number): void {
+    if (this.runtimePollTimer !== null) {
+      window.clearTimeout(this.runtimePollTimer);
+      this.runtimePollTimer = null;
+    }
+    if (!this.isConnected || !this.hass) {
+      return;
+    }
+    this.runtimePollTimer = window.setTimeout(async () => {
+      this.runtimePollTimer = null;
+      await this.refreshRuntime();
+      this.scheduleRuntimePoll(this.runtimeStatus?.active_runs.length ? 1000 : 5000);
+    }, delay);
+  }
+
+  private async refreshRuntime(): Promise<void> {
+    if (!this.hass || typeof this.hass.callWS !== "function") {
+      return;
+    }
+    try {
+      const status = await this.callWS<RuntimeStatus>({
+        type: "irrigate/runtime/status",
+        entry_id: this.entryId ?? undefined,
+      });
+      const previous = this.runtimeStatus;
+      const previousIds = new Set((previous?.active_runs ?? []).map((run) => run.run_id));
+      const currentIds = new Set(status.active_runs.map((run) => run.run_id));
+      let changed = previousIds.size !== currentIds.size || !this.historyLoaded;
+      for (const runId of currentIds) {
+        if (!previousIds.has(runId)) {
+          changed = true;
+        }
+      }
+      for (const runId of previousIds) {
+        if (!currentIds.has(runId)) {
+          changed = true;
+        }
+      }
+      if (previous) {
+        for (const run of status.active_runs) {
+          const old = previous.active_runs.find((item) => item.run_id === run.run_id);
+          if (old && old.state !== run.state) {
+            changed = true;
+          }
+        }
+      }
+      this.runtimeStatus = status;
+      if (changed) {
+        void this.refreshHistory();
+      }
+    } catch (err) {
+      console.debug("Irrigate runtime status poll failed", err);
+    }
+  }
+
+  private async refreshHistory(): Promise<void> {
+    if (!this.hass || typeof this.hass.callWS !== "function") {
+      return;
+    }
+    try {
+      const response = await this.callWS<RuntimeHistoryResponse>({
+        type: "irrigate/runtime/history",
+        entry_id: this.entryId ?? undefined,
+        limit: 50,
+      });
+      const runs = response.runs ?? [];
+      const known = new Set(this.runtimeHistory.map((run) => run.run_id));
+      if (!this.historyLoaded) {
+        if (runs.length > INITIAL_EXPANDED_LIST_LIMIT) {
+          for (const run of runs) {
+            this.collapsed.add(`history:${run.run_id}`);
+          }
+        }
+        this.historyLoaded = true;
+      } else {
+        for (const run of runs) {
+          if (!known.has(run.run_id)) {
+            this.collapsed.delete(`history:${run.run_id}`);
+          }
+        }
+      }
+      this.runtimeHistory = runs;
+    } catch (err) {
+      console.debug("Irrigate run history fetch failed", err);
+    }
+  }
+
+  private async controlRun(
+    action: "pause" | "resume" | "cancel",
+    runId?: string,
+  ): Promise<void> {
+    const key = `${action}:${runId ?? "all"}`;
+    if (this.runtimeAction) {
+      return;
+    }
+    this.runtimeAction = key;
+    this.runtimeError = null;
+    try {
+      await this.callWS<RuntimeControlResponse>({
+        type: `irrigate/runtime/${action}`,
+        entry_id: this.entryId ?? undefined,
+        run_id: runId,
+      });
+      this.status =
+        action === "pause"
+          ? "Paused run. All zone valves were closed."
+          : action === "resume"
+            ? "Resumed run with the remaining durations."
+            : "Cancelled run and closed all valves.";
+      await this.refreshRuntime();
+      await this.refreshHistory();
+    } catch (err) {
+      this.runtimeError = errorMessage(err);
+    } finally {
+      this.runtimeAction = null;
+    }
+  }
+
+  private async startSequenceRun(sequenceId: string): Promise<void> {
+    if (this.dirty) {
+      this.runtimeError = "Save configuration changes before starting a run.";
+      return;
+    }
+    const key = `start_sequence:${sequenceId}`;
+    if (this.runtimeAction) {
+      return;
+    }
+    this.runtimeAction = key;
+    this.runtimeError = null;
+    try {
+      const result = await this.callWS<RuntimeStartResponse>({
+        type: "irrigate/runtime/start_sequence",
+        entry_id: this.entryId ?? undefined,
+        sequence_id: sequenceId,
+      });
+      const name = result.run.sequence_name || sequenceId;
+      const warningCount = result.warnings?.length ?? 0;
+      this.status = `Started ${name}${warningCount ? ` (${warningCount} warning${warningCount === 1 ? "" : "s"})` : ""}`;
+      await this.refreshRuntime();
+      await this.refreshHistory();
+    } catch (err) {
+      this.runtimeError = errorMessage(err);
+    } finally {
+      this.runtimeAction = null;
+    }
+  }
+
+  private manualMinutesFor(zone: Zone): number {
+    const stored = this.manualMinutes[zone.id];
+    if (stored !== undefined && Number.isFinite(stored)) {
+      return stored;
+    }
+    if (zone.max_runtime_s !== undefined && zone.max_runtime_s > 0) {
+      return Math.max(0.1, Math.min(5, Math.round((zone.max_runtime_s / 60) * 100) / 100));
+    }
+    return 5;
+  }
+
+  private setManualMinutes(zoneId: string, raw: string): void {
+    const parsed = parseNumber(raw);
+    if (parsed !== undefined && parsed >= 0) {
+      this.manualMinutes[zoneId] = parsed;
+    }
+  }
+
+  private async startZoneRun(zone: Zone): Promise<void> {
+    if (this.dirty) {
+      this.runtimeError = "Save configuration changes before starting a run.";
+      return;
+    }
+    const key = `start_zone:${zone.id}`;
+    if (this.runtimeAction) {
+      return;
+    }
+    const minutes = this.manualMinutesFor(zone);
+    const duration = Math.round(minutes * 60 * 1000) / 1000;
+    if (!Number.isFinite(duration) || duration <= 0) {
+      this.runtimeError = "Enter a duration greater than zero.";
+      return;
+    }
+    this.runtimeAction = key;
+    this.runtimeError = null;
+    try {
+      const result = await this.callWS<RuntimeStartResponse>({
+        type: "irrigate/runtime/start_zone",
+        entry_id: this.entryId ?? undefined,
+        zone_id: zone.id,
+        duration_s: duration,
+      });
+      const name = result.run.zone_name || zone.name || zone.id;
+      const warningCount = result.warnings?.length ?? 0;
+      this.status = `Started ${name}${warningCount ? ` (${warningCount} warning${warningCount === 1 ? "" : "s"})` : ""}`;
+      await this.refreshRuntime();
+      await this.refreshHistory();
+    } catch (err) {
+      this.runtimeError = errorMessage(err);
+    } finally {
+      this.runtimeAction = null;
     }
   }
 
@@ -2442,6 +2679,10 @@ export class IrrigateConfigurator extends LitElement {
   private selectTab(tab: Tab): void {
     this.layoutPanDrag = null;
     this.tab = tab;
+    if (tab === "preview") {
+      void this.refreshRuntime();
+      void this.refreshHistory();
+    }
     if (tab === "preview" && this.config && this.previewSeq && !this.plan && !this.previewLoading) {
       void this.runPreview();
     }
@@ -3328,6 +3569,7 @@ export class IrrigateConfigurator extends LitElement {
       <div class="page">
         ${this.renderTopbar()}
         ${this.renderMessages()}
+        ${this.renderRuntimeBanner()}
         <nav class="tabs">
           ${TABS.map(
             (tab) => html`<button
@@ -3388,6 +3630,130 @@ export class IrrigateConfigurator extends LitElement {
           </div>`
         : nothing}
     `;
+  }
+
+  private renderRuntimeBanner(): TemplateResult | typeof nothing {
+    const active = this.runtimeStatus?.active_runs ?? [];
+    if (!this.runtimeError && active.length === 0) {
+      return nothing;
+    }
+    const runningCount = active.filter((run) => run.state === "running").length;
+    const pausedCount = active.filter((run) => run.state === "paused").length;
+    return html`
+      ${this.runtimeError
+        ? html`<div class="banner error">
+            <div><strong>Run error:</strong> ${this.runtimeError}</div>
+            <button class="small" @click=${() => (this.runtimeError = null)}>Dismiss</button>
+          </div>`
+        : nothing}
+      ${active.length === 0
+        ? nothing
+        : html`<section class="card runtime-panel">
+            <div class="runtime-head">
+              <div>
+                <h3>Active runs</h3>
+                <span class="muted small">
+                  Live status from Home Assistant.
+                  ${this.dirty ? "Save changes before starting new runs." : ""}
+                </span>
+              </div>
+              <div class="row wrap">
+                ${runningCount > 0
+                  ? html`<button
+                      class="small"
+                      ?disabled=${this.runtimeAction !== null}
+                      @click=${() => void this.controlRun("pause")}
+                    >
+                      ${this.runtimeAction === "pause:all" ? "Pausing…" : "Pause all"}
+                    </button>`
+                  : nothing}
+                ${pausedCount > 0
+                  ? html`<button
+                      class="small primary"
+                      ?disabled=${this.runtimeAction !== null}
+                      @click=${() => void this.controlRun("resume")}
+                    >
+                      ${this.runtimeAction === "resume:all" ? "Resuming…" : "Resume all"}
+                    </button>`
+                  : nothing}
+                <button
+                  class="small danger"
+                  ?disabled=${this.runtimeAction !== null}
+                  @click=${() => void this.controlRun("cancel")}
+                >
+                  ${this.runtimeAction === "cancel:all" ? "Cancelling…" : "Cancel all"}
+                </button>
+              </div>
+            </div>
+            <div class="runtime-runs">${active.map((run) => this.renderActiveRun(run))}</div>
+          </section>`}
+    `;
+  }
+
+  private renderActiveRun(run: ActiveRunStatus): TemplateResult {
+    const title =
+      run.kind === "sequence"
+        ? run.sequence_name || run.sequence_id || "Sequence"
+        : run.zone_name || run.zone_id || "Zone";
+    const zones =
+      run.state === "paused"
+        ? "Valves closed while paused"
+        : run.active_zone_names.length > 0
+          ? run.active_zone_names.join(", ")
+          : "Preamble / waiting";
+    const progress = Math.min(100, Math.max(0, run.progress_pct));
+    const busy = this.runtimeAction !== null;
+    const pauseKey = `pause:${run.run_id}`;
+    const resumeKey = `resume:${run.run_id}`;
+    const cancelKey = `cancel:${run.run_id}`;
+    return html`<div class="runtime-run ${run.state}">
+      <div class="runtime-run-top">
+        <div class="runtime-run-title">
+          <strong>${title}</strong>
+          <span class="kind-badge" style="background:${run.kind === "sequence" ? "#1565c0" : "#2e7d32"}">
+            ${run.kind === "sequence" ? "Sequence" : "Manual zone"}
+          </span>
+          <span class="chip ${run.state === "running" ? "ok" : "warn"}">
+            ${run.state === "running" ? "Running" : "Paused"}
+          </span>
+        </div>
+        <div class="row wrap">
+          ${run.state === "running"
+            ? html`<button class="small" ?disabled=${busy} @click=${() => void this.controlRun("pause", run.run_id)}>
+                ${this.runtimeAction === pauseKey ? "Pausing…" : "Pause"}
+              </button>`
+            : html`<button
+                class="small primary"
+                ?disabled=${busy}
+                @click=${() => void this.controlRun("resume", run.run_id)}
+              >
+                ${this.runtimeAction === resumeKey ? "Resuming…" : "Resume"}
+              </button>`}
+          <button class="small danger" ?disabled=${busy} @click=${() => void this.controlRun("cancel", run.run_id)}>
+            ${this.runtimeAction === cancelKey ? "Cancelling…" : "Cancel"}
+          </button>
+        </div>
+      </div>
+      <div class="progress"><div class="progress-fill ${run.state}" style="width:${progress}%"></div></div>
+      <div class="runtime-meta">
+        <span>Elapsed ${formatDuration(run.elapsed_s)} / ${formatDuration(run.total_s)}</span>
+        <span>Remaining ${formatDuration(run.remaining_s)}</span>
+        <span>Zones: ${zones}</span>
+        ${run.flow_lpm !== null ? html`<span>Design ${formatNumber(run.flow_lpm, 2)} L/min</span>` : nothing}
+        ${run.measured_flow_lpm !== null
+          ? html`<span>Measured ${formatNumber(run.measured_flow_lpm, 2)} L/min</span>`
+          : nothing}
+        ${run.volume_l !== null ? html`<span>Volume ${formatNumber(run.volume_l, 2)} L</span>` : nothing}
+      </div>
+      ${run.warnings.length > 0
+        ? html`<details class="runtime-warnings">
+            <summary>${run.warnings.length} warning${run.warnings.length === 1 ? "" : "s"}</summary>
+            <ul>
+              ${run.warnings.map((warning) => html`<li>${warning}</li>`)}
+            </ul>
+          </details>`
+        : nothing}
+    </div>`;
   }
 
   private renderActiveTab(): TemplateResult {
@@ -3495,6 +3861,17 @@ export class IrrigateConfigurator extends LitElement {
           { wide: true },
         )}
         ${field(
+          "Flow sensor entity",
+          entityPicker(
+            this.hass,
+            zone.flow_entity_id,
+            (value) => this.setField([...base, "flow_entity_id"], value),
+            { label: "Flow sensor entity", domains: ["sensor", "input_number", "number"] },
+          ),
+          "Optional measured-flow sensor. L/min, L/h and m³/h units are converted.",
+          { wide: true },
+        )}
+        ${field(
           "Controller",
           selectInput(
             zone.controller_id,
@@ -3529,6 +3906,34 @@ export class IrrigateConfigurator extends LitElement {
             "Allow manual / ad-hoc runs",
           )}
         </div>
+      </div>
+
+      <div class="runtime-row">
+        <label class="inline-field">
+          <span>Duration (min)</span>
+          <input
+            type="number"
+            min="0.1"
+            step="0.5"
+            .value=${String(this.manualMinutesFor(zone))}
+            @change=${(event: Event) =>
+              this.setManualMinutes(zone.id, (event.target as HTMLInputElement).value)}
+          />
+        </label>
+        <button
+          class="small primary"
+          ?disabled=${this.dirty ||
+          zone.allow_manual === false ||
+          this.runtimeAction !== null ||
+          this.runtimeStatus?.active_runs.some((run) => run.zone_id === zone.id && run.kind === "zone")}
+          title=${this.dirty ? "Save configuration changes first" : "Start a manual run of this zone"}
+          @click=${() => void this.startZoneRun(zone)}
+        >
+          ${this.runtimeAction === `start_zone:${zone.id}` ? "Starting…" : "Start zone"}
+        </button>
+        ${zone.allow_manual === false
+          ? html`<span class="hint">Manual runs are disabled for this zone.</span>`
+          : html`<span class="hint">Runs use the saved configuration.</span>`}
       </div>
 
       <div class="subsection">
@@ -4652,6 +5057,8 @@ export class IrrigateConfigurator extends LitElement {
     const total = stepDuration(sequence.root);
     const collapseKey = `sequence:${sequence.id}`;
     const summaryText = sequenceSummary(sequence);
+    const sequenceRuntime = this.runtimeStatus?.sequences[sequence.id];
+    const sequenceState = sequenceRuntime?.state ?? "idle";
     return html`<details
       class="card collapsible"
       ?open=${!this.collapsed.has(collapseKey)}
@@ -4663,12 +5070,37 @@ export class IrrigateConfigurator extends LitElement {
           [
             html`<code class="id-chip">${sequence.id}</code>`,
             html`<span class="chip">Total ${formatDuration(total)}</span>`,
+            ...(sequenceState === "idle"
+              ? []
+              : [
+                  html`<span class="chip ${sequenceState === "running" ? "ok" : "warn"}">
+                    ${sequenceState === "running" ? "Running" : "Paused"}
+                  </span>`,
+                ]),
           ],
           summaryText,
         )}
         <div class="row">
           ${this.renderActionButton("copy", "Copy sequence", () => this.copySequence(index))}
           ${this.renderActionButton("cut", "Cut sequence", () => this.cutSequence(index))}
+          <button
+            class="small ${sequenceState === "idle" ? "primary" : ""}"
+            ?disabled=${this.dirty || this.runtimeAction !== null || sequenceState !== "idle"}
+            title=${this.dirty ? "Save configuration changes first" : "Start this sequence"}
+            @click=${(event: Event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              void this.startSequenceRun(sequence.id);
+            }}
+          >
+            ${this.runtimeAction === `start_sequence:${sequence.id}`
+              ? "Starting…"
+              : sequenceState === "running"
+                ? "Running"
+                : sequenceState === "paused"
+                  ? "Paused"
+                  : "Start"}
+          </button>
           <button
             class="small"
             @click=${(event: Event) => {
@@ -5275,6 +5707,25 @@ export class IrrigateConfigurator extends LitElement {
           ),
         )}
         ${field(
+          node.kind === "pump" ? "Pump switch entity" : "Entity",
+          entityPicker(
+            this.hass,
+            node.entity_id,
+            (value) => this.setField([...base, "entity_id"], value),
+            {
+              label: node.kind === "pump" ? "Pump switch entity" : "Entity",
+              domains:
+                node.kind === "pump"
+                  ? ["switch", "valve", "input_boolean", "light", "fan"]
+                  : ["sensor", "input_number", "number"],
+            },
+          ),
+          node.kind === "pump"
+            ? "Entity that turns on this pump. Pumps open before and close after the valves."
+            : "Optional entity for future monitoring; not actuated by runs.",
+          { wide: true },
+        )}
+        ${field(
           "Max flow (L/min)",
           numberInput(
             node.max_flow_lpm,
@@ -5551,7 +6002,149 @@ export class IrrigateConfigurator extends LitElement {
       ${this.plan
         ? this.renderPlan(this.plan)
         : html`<div class="card empty">Choose a sequence and runtime mode, then compute the timeline.</div>`}
+      ${this.renderRunHistory(sequenceId)}
     `;
+  }
+
+  private renderRunHistory(sequenceId: string): TemplateResult {
+    const runs = this.runtimeHistory.filter((run) => run.sequence_id === sequenceId);
+    const collapseKeys = runs.map((run) => `history:${run.run_id}`);
+    const activeForSequence = (this.runtimeStatus?.active_runs ?? []).filter(
+      (run) => run.sequence_id === sequenceId,
+    );
+    return html`<div class="card">
+      <div class="card-head">
+        <div>
+          <h3>Run history</h3>
+          <p class="muted small">
+            Actual wall-clock valve intervals and pauses recorded by Home Assistant. Newest first.
+          </p>
+        </div>
+        <div class="row">
+          ${this.renderCollapseAllButton(collapseKeys, "run history")}
+          <button class="small" @click=${() => void this.refreshHistory()}>Refresh</button>
+        </div>
+      </div>
+      ${activeForSequence.map((run) => this.renderActiveRun(run))}
+      ${runs.length === 0
+        ? html`<div class="muted small">No completed or interrupted runs recorded for this sequence yet.</div>`
+        : runs.map((run) => this.renderHistoryRun(run))}
+    </div>`;
+  }
+
+  private renderHistoryRun(run: RuntimeRunRecord): TemplateResult {
+    const collapseKey = `history:${run.run_id}`;
+    const started = new Date(run.started_at);
+    const startedLabel = Number.isNaN(started.getTime()) ? run.started_at : started.toLocaleString();
+    return html`<details
+      class="history-run"
+      ?open=${!this.collapsed.has(collapseKey)}
+      @toggle=${(event: Event) => this.recordToggle(collapseKey, event)}
+    >
+      <summary>
+        <span class="collapse-caret">${disclosureTriangleIcon()}</span>
+        <span class="history-summary-main">
+          <strong>${startedLabel}</strong>
+          <span class="chip ${run.status === "completed" ? "ok" : "warn"}">${run.status}</span>
+          <span class="muted small">
+            ${formatDuration(run.active_duration_s)} active
+            ${run.wall_duration_s > run.active_duration_s + 0.5
+              ? ` · ${formatDuration(run.wall_duration_s)} wall`
+              : ""}
+            ${run.volume_l !== null ? ` · ${formatNumber(run.volume_l, 2)} L` : ""}
+            ${run.flow_lpm !== null ? ` · ${formatNumber(run.flow_lpm, 2)} L/min` : ""}
+          </span>
+        </span>
+      </summary>
+      <div class="history-body">
+        ${run.error ? html`<div class="error-text small">${run.error}</div>` : nothing}
+        ${this.renderRunTimeline(run)}
+        <div class="runtime-meta">
+          <span>Planned ${formatDuration(run.planned_duration_s)}</span>
+          <span>Active ${formatDuration(run.active_duration_s)}</span>
+          <span>Wall ${formatDuration(run.wall_duration_s)}</span>
+          ${run.scale !== null ? html`<span>Scale ×${formatNumber(run.scale, 3)}</span>` : nothing}
+          ${run.mode ? html`<span>Mode ${run.mode}</span>` : nothing}
+          ${run.pauses.length > 0 ? html`<span>${run.pauses.length} pause${run.pauses.length === 1 ? "" : "s"}</span>` : nothing}
+        </div>
+        ${run.warnings.length > 0
+          ? html`<details class="runtime-warnings">
+              <summary>${run.warnings.length} warning${run.warnings.length === 1 ? "" : "s"}</summary>
+              <ul>
+                ${run.warnings.map((warning) => html`<li>${warning}</li>`)}
+              </ul>
+            </details>`
+          : nothing}
+      </div>
+    </details>`;
+  }
+
+  private renderRunTimeline(run: RuntimeRunRecord): TemplateResult {
+    const total = Math.max(run.wall_duration_s, 1);
+    const rows = new Map<string, { name: string; intervals: RunZoneInterval[] }>();
+    for (const leaf of run.leaves) {
+      if (!rows.has(leaf.zone_id)) {
+        rows.set(leaf.zone_id, { name: leaf.zone_name || leaf.zone_id, intervals: [] });
+      }
+    }
+    for (const interval of run.zone_intervals) {
+      if (!rows.has(interval.zone_id)) {
+        rows.set(interval.zone_id, { name: interval.zone_name || interval.zone_id, intervals: [] });
+      }
+      rows.get(interval.zone_id)!.intervals.push(interval);
+    }
+    const pauses: RunPause[] = run.pauses.map((pause) => ({
+      start_s: pause.start_s,
+      end_s: pause.end_s ?? run.wall_duration_s,
+    }));
+    const ticks = [0, 0.25, 0.5, 0.75, 1];
+    return html`<div class="gantt run-gantt">
+      <div class="gantt-row gantt-axis-row">
+        <div class="gantt-label muted small">Zone</div>
+        <div class="gantt-track axis">
+          ${ticks.map(
+            (fraction) =>
+              html`<span class="tick" style="left:${fraction * 100}%">
+                ${formatDuration(total * fraction)}
+              </span>`,
+          )}
+        </div>
+      </div>
+      ${Array.from(rows.entries()).map(
+        ([zoneId, row]) => html`<div class="gantt-row">
+          <div class="gantt-label">${row.name}</div>
+          <div class="gantt-track">
+            ${pauses.map((pause) => {
+              const left = (Math.max(0, pause.start_s) / total) * 100;
+              const width = Math.max(
+                ((Math.min(total, pause.end_s ?? total) - Math.max(0, pause.start_s)) / total) * 100,
+                0,
+              );
+              return html`<div
+                class="gantt-pause"
+                style="left:${left}%;width:${width}%"
+                title="Paused ${formatDuration(pause.start_s)} → ${formatDuration(pause.end_s ?? total)}"
+              ></div>`;
+            })}
+            ${row.intervals.map((interval) => {
+              const left = (interval.start_s / total) * 100;
+              const width = Math.max(((interval.end_s - interval.start_s) / total) * 100, 0.8);
+              const label =
+                interval.end_s - interval.start_s >= total * 0.12
+                  ? formatDuration(interval.end_s - interval.start_s)
+                  : "";
+              return html`<div
+                class="gantt-bar history"
+                style="left:${left}%;width:${width}%"
+                title="${zoneId}: ${formatDuration(interval.start_s)} → ${formatDuration(interval.end_s)}"
+              >
+                ${label}
+              </div>`;
+            })}
+          </div>
+        </div>`,
+      )}
+    </div>`;
   }
 
   private renderPlan(plan: TimelinePlan): TemplateResult {
@@ -6288,6 +6881,157 @@ export class IrrigateConfigurator extends LitElement {
       background: rgba(46, 125, 50, 0.1);
       border-color: rgba(46, 125, 50, 0.3);
       color: var(--success-color, #2e7d32);
+    }
+
+    .runtime-panel {
+      border-color: rgba(3, 169, 244, 0.35);
+    }
+
+    .runtime-head,
+    .runtime-run-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .runtime-head {
+      margin-bottom: 12px;
+    }
+
+    .runtime-runs {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .runtime-run {
+      border: 1px solid var(--divider-color, #e0e0e0);
+      border-left: 3px solid var(--primary-color, #03a9f4);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--secondary-background-color, rgba(0, 0, 0, 0.02));
+      margin-bottom: 10px;
+    }
+
+    .runtime-run.paused {
+      border-left-color: var(--warning-color, #ef6c00);
+    }
+
+    .runtime-run-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .progress {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--divider-color, #e0e0e0);
+      overflow: hidden;
+      margin: 10px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--primary-color, #03a9f4), #0277bd);
+      transition: width 250ms linear;
+    }
+
+    .progress-fill.paused {
+      background: var(--warning-color, #ef6c00);
+    }
+
+    .runtime-meta {
+      display: flex;
+      gap: 6px 14px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--secondary-text-color, #616161);
+    }
+
+    .runtime-warnings {
+      margin-top: 8px;
+      font-size: 12px;
+    }
+
+    .runtime-warnings summary {
+      cursor: pointer;
+      color: #a34c00;
+    }
+
+    .runtime-warnings ul {
+      margin: 4px 0 0;
+      padding-left: 18px;
+    }
+
+    .runtime-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 12px 0 4px;
+    }
+
+    .history-run {
+      border: 1px solid var(--divider-color, #e0e0e0);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-top: 10px;
+      background: var(--secondary-background-color, rgba(0, 0, 0, 0.02));
+    }
+
+    .history-run > summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+    }
+
+    .history-run > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .history-run[open] > summary .collapse-caret {
+      transform: rotate(90deg);
+    }
+
+    .history-summary-main {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .history-body {
+      margin-top: 10px;
+    }
+
+    .gantt-pause {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: repeating-linear-gradient(
+        45deg,
+        rgba(239, 108, 0, 0.26),
+        rgba(239, 108, 0, 0.26) 4px,
+        rgba(239, 108, 0, 0.09) 4px,
+        rgba(239, 108, 0, 0.09) 8px
+      );
+      pointer-events: auto;
+    }
+
+    .gantt-bar.history {
+      top: 4px;
+      bottom: 4px;
+      z-index: 1;
+      background: linear-gradient(180deg, #2e7d32, #1b5e20);
     }
 
     .split {

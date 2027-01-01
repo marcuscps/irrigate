@@ -19,6 +19,7 @@ export interface Zone {
   id: string;
   name?: string;
   entity_id: string;
+  flow_entity_id?: string;
   controller_id?: string;
   supply_node?: string;
   allow_manual?: boolean;
@@ -125,6 +126,7 @@ export interface HydraulicNode {
   id: string;
   name?: string;
   kind: HydraulicKind;
+  entity_id?: string;
   max_flow_lpm?: number;
   pressure_bar?: number;
   max_pressure_bar?: number;
@@ -194,4 +196,100 @@ export interface TimelinePlan {
     warnings: string[];
   };
   config_warnings: string[];
+}
+
+export type RunState = "running" | "paused";
+
+export interface SequenceSensorState {
+  state: "idle" | RunState;
+  entity_id: string | null;
+  attributes: {
+    run_id: string | null;
+    last_run_id: string | null;
+    last_run_status: string | null;
+    [key: string]: unknown;
+  };
+}
+
+export interface ActiveRunStatus {
+  run_id: string;
+  kind: "sequence" | "zone";
+  state: RunState;
+  sequence_id: string | null;
+  sequence_name: string | null;
+  zone_id: string | null;
+  zone_name: string | null;
+  started_at: string;
+  elapsed_s: number;
+  remaining_s: number;
+  total_s: number;
+  planned_duration_s: number;
+  progress_pct: number;
+  active_zones: string[];
+  active_zone_names: string[];
+  open_zones: string[];
+  flow_lpm: number | null;
+  measured_flow_lpm: number | null;
+  volume_l: number | null;
+  scale: number | null;
+  mode: string | null;
+  warnings: string[];
+  error: string | null;
+  paused_at: string | null;
+}
+
+export interface RuntimeStatus {
+  active_runs: ActiveRunStatus[];
+  sequences: Record<string, SequenceSensorState>;
+  server_time: string;
+}
+
+export interface RunPause {
+  start_s: number;
+  end_s: number | null;
+}
+
+export interface RunZoneInterval {
+  zone_id: string;
+  zone_name: string;
+  start_s: number;
+  end_s: number;
+}
+
+export interface RuntimeRunRecord {
+  run_id: string;
+  kind: "sequence" | "zone";
+  sequence_id: string | null;
+  sequence_name: string | null;
+  zone_id: string | null;
+  zone_name: string | null;
+  status: string;
+  error: string | null;
+  started_at: string;
+  ended_at: string;
+  planned_duration_s: number;
+  total_s: number;
+  active_duration_s: number;
+  wall_duration_s: number;
+  scale: number | null;
+  mode: string | null;
+  leaves: PlanLeaf[];
+  zone_intervals: RunZoneInterval[];
+  pauses: RunPause[];
+  volume_l: number | null;
+  flow_lpm: number | null;
+  warnings: string[];
+}
+
+export interface RuntimeHistoryResponse {
+  runs: RuntimeRunRecord[];
+}
+
+export interface RuntimeStartResponse {
+  run: ActiveRunStatus;
+  warnings: string[];
+}
+
+export interface RuntimeControlResponse {
+  runs: (ActiveRunStatus | RuntimeRunRecord)[];
 }

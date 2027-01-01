@@ -20,5 +20,69 @@
     "abort": {
       "open_panel": "Irrigate is configured in the Irrigate panel in the sidebar."
     }
+  },
+  "services": {
+    "start_sequence": {
+      "name": "Start sequence",
+      "description": "Start a configured irrigation sequence.",
+      "fields": {
+        "sequence_id": {
+          "name": "Sequence ID",
+          "description": "Identifier of the sequence to run."
+        },
+        "scale": {
+          "name": "Scale",
+          "description": "Scale the configured durations by this factor."
+        },
+        "duration_s": {
+          "name": "Duration",
+          "description": "Scale the whole sequence to this total duration in seconds."
+        }
+      }
+    },
+    "start_zone": {
+      "name": "Start zone",
+      "description": "Open a single zone valve for a set duration.",
+      "fields": {
+        "zone_id": {
+          "name": "Zone ID",
+          "description": "Identifier of the zone to run."
+        },
+        "duration_s": {
+          "name": "Duration",
+          "description": "How long to run the zone, in seconds."
+        }
+      }
+    },
+    "pause_run": {
+      "name": "Pause run",
+      "description": "Close all valves for an active run while preserving the remaining time.",
+      "fields": {
+        "run_id": {
+          "name": "Run ID",
+          "description": "Run to pause. Omit to pause all running runs."
+        }
+      }
+    },
+    "resume_run": {
+      "name": "Resume run",
+      "description": "Reopen valves for a paused run and continue with the remaining time.",
+      "fields": {
+        "run_id": {
+          "name": "Run ID",
+          "description": "Run to resume. Omit to resume all paused runs."
+        }
+      }
+    },
+    "cancel_run": {
+      "name": "Cancel run",
+      "description": "Stop and close all valves for an active run.",
+      "fields": {
+        "run_id": {
+          "name": "Run ID",
+          "description": "Run to cancel. Omit to cancel all active runs."
+        }
+      }
+    }
   }
 }

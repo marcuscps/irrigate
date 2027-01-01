@@ -266,6 +266,7 @@ def _normalize_zone(value: Any, path: list[str]) -> dict[str, Any]:
             "id",
             "name",
             "entity_id",
+            "flow_entity_id",
             "controller_id",
             "supply_node",
             "allow_manual",
@@ -281,6 +282,9 @@ def _normalize_zone(value: Any, path: list[str]) -> dict[str, Any]:
     assert entity_id is not None
     if not _ENTITY_ID_RE.match(entity_id):
         _fail([*path, "entity_id"], "must look like domain.entity_id")
+    flow_entity_id = _string(obj, "flow_entity_id", path)
+    if flow_entity_id is not None and not _ENTITY_ID_RE.match(flow_entity_id):
+        _fail([*path, "flow_entity_id"], "must look like domain.entity_id")
 
     emitters = [
         _normalize_emitter(emitter, [*path, "emitters", str(index)])
@@ -299,6 +303,7 @@ def _normalize_zone(value: Any, path: list[str]) -> dict[str, Any]:
         "id": zone_id,
         "name": name,
         "entity_id": entity_id,
+        "flow_entity_id": flow_entity_id,
         "controller_id": _id(obj, "controller_id", path, required=False),
         "supply_node": _id(obj, "supply_node", path, required=False),
         "allow_manual": _bool(obj, "allow_manual", path, default=True),
@@ -699,6 +704,7 @@ def _normalize_hydraulics(value: Any, path: list[str]) -> dict[str, Any]:
                 "id",
                 "name",
                 "kind",
+                "entity_id",
                 "max_flow_lpm",
                 "pressure_bar",
                 "max_pressure_bar",
@@ -713,11 +719,15 @@ def _normalize_hydraulics(value: Any, path: list[str]) -> dict[str, Any]:
                 [*node_path, "kind"],
                 "must be 'source', 'rainwater', 'reservoir', 'pump' or 'manifold'",
             )
+        entity_id = _string(node, "entity_id", node_path)
+        if entity_id is not None and not _ENTITY_ID_RE.match(entity_id):
+            _fail([*node_path, "entity_id"], "must look like domain.entity_id")
         nodes.append(
             {
                 "id": node_id,
                 "name": _string(node, "name", node_path, default=node_id),
                 "kind": kind,
+                "entity_id": entity_id,
                 "max_flow_lpm": _number(
                     node, "max_flow_lpm", node_path, minimum=0, maximum=1000000
                 ),
