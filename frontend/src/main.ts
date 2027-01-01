@@ -55,6 +55,18 @@ import type {
 } from "./types";
 
 type Tab = "zones" | "areas" | "controllers" | "sequences" | "schedules" | "hydraulics" | "preview";
+type LayoutTab = "areas" | "zones";
+
+interface LayoutViewState {
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+
+const MIN_LAYOUT_ZOOM = 1;
+const MAX_LAYOUT_ZOOM = 16;
+const LAYOUT_ZOOM_STEP = 1.25;
+const INITIAL_EXPANDED_LIST_LIMIT = 3;
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "areas", label: "Areas & Layout" },
@@ -177,6 +189,19 @@ function shapeSummaryIcon(shape: AreaShape): TemplateResult {
 }
 
 type ActionIconName = "add" | "copy" | "cut" | "delete" | "paste";
+
+function layoutControlIcon(name: "zoom-in" | "zoom-out" | "reset"): TemplateResult {
+  if (name === "reset") {
+    return svg`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+    </svg>`;
+  }
+  return svg`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="10.5" cy="10.5" r="6.5" />
+    <path d="M15.5 15.5 21 21" />
+    ${name === "zoom-in" ? svg`<path d="M7.5 10.5h6M10.5 7.5v6" />` : svg`<path d="M7.5 10.5h6" />`}
+  </svg>`;
+}
 
 function actionIcon(name: ActionIconName): TemplateResult {
   if (name === "add") {
@@ -1568,6 +1593,13 @@ export class IrrigateConfigurator extends LitElement {
   private dropTarget: StepDropTarget | null = null;
   private reorderDrag: ReorderDrag | null = null;
   private reorderDropTarget: ReorderDropTarget | null = null;
+  private layoutViews: Partial<Record<LayoutTab, LayoutViewState>> = {};
+  private layoutPanDrag: {
+    tab: LayoutTab;
+    pointerId: number;
+    lastClientX: number;
+    lastClientY: number;
+  } | null = null;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -1614,6 +1646,9 @@ export class IrrigateConfigurator extends LitElement {
       this.status = null;
       this.plan = null;
       this.previewError = null;
+      this.layoutViews = {};
+      this.layoutPanDrag = null;
+      this.initializeCollapsedLists();
       this.ensurePreviewSequence();
     } catch (err) {
       this.error = errorMessage(err);
@@ -1677,6 +1712,37 @@ export class IrrigateConfigurator extends LitElement {
 
   private setField(path: (string | number)[], value: unknown): void {
     this.mutate((config) => setAt(config, path, value));
+  }
+
+  private initializeCollapsedLists(): void {
+    this.collapsed.clear();
+    const config = this.config;
+    if (!config) {
+      return;
+    }
+    const collapseIfMany = <T,>(items: T[], keyFor: (item: T, index: number) => string): void => {
+      if (items.length <= INITIAL_EXPANDED_LIST_LIMIT) {
+        return;
+      }
+      items.forEach((item, index) => this.collapsed.add(keyFor(item, index)));
+    };
+    collapseIfMany(config.zones, (zone) => `zone:${zone.id}`);
+    for (const zone of config.zones) {
+      collapseIfMany(zone.emitters ?? [], (_, index) => `emitter:${zone.id}:${index}`);
+    }
+    collapseIfMany(config.areas, (area) => `area:${area.id}`);
+    for (const area of config.areas) {
+      collapseIfMany(area.subareas ?? [], (_, index) => `subarea:${area.id}:${index}`);
+      collapseIfMany(area.cutouts ?? [], (_, index) => `cutout:${area.id}:${index}`);
+    }
+    collapseIfMany(config.controllers, (controller) => `controller:${controller.id}`);
+    collapseIfMany(config.sequences, (sequence) => `sequence:${sequence.id}`);
+    collapseIfMany(config.schedules, (schedule) => `schedule:${schedule.id}`);
+    collapseIfMany(config.hydraulics.nodes ?? [], (node) => `node:${node.id}`);
+    collapseIfMany(
+      config.hydraulics.edges ?? [],
+      (edge, index) => `edge:${edge.from}:${edge.to}:${index}`,
+    );
   }
 
   private recordToggle(key: string, event: Event): void {
@@ -2374,6 +2440,7 @@ export class IrrigateConfigurator extends LitElement {
   }
 
   private selectTab(tab: Tab): void {
+    this.layoutPanDrag = null;
     this.tab = tab;
     if (tab === "preview" && this.config && this.previewSeq && !this.plan && !this.previewLoading) {
       void this.runPreview();
@@ -2420,6 +2487,9 @@ export class IrrigateConfigurator extends LitElement {
           hydraulics: parsed.hydraulics ?? { nodes: [], edges: [] },
         });
       });
+      this.layoutViews = {};
+      this.layoutPanDrag = null;
+      this.initializeCollapsedLists();
       this.ensurePreviewSequence();
       this.status = "Imported; review and Save to validate";
     } catch (err) {
@@ -2460,6 +2530,11 @@ export class IrrigateConfigurator extends LitElement {
     this.mutate((config) => {
       config.zones.push(newZone(config));
     });
+    const zones = this.config?.zones ?? [];
+    const zone = zones[zones.length - 1];
+    if (zone) {
+      this.collapsed.delete(`zone:${zone.id}`);
+    }
   }
 
   private removeZone(index: number): void {
@@ -2510,6 +2585,12 @@ export class IrrigateConfigurator extends LitElement {
       zone.emitters.push(emitter);
       delete zone.flow_lpm;
     });
+    const emitters = this.config?.zones[zoneIndex]?.emitters ?? [];
+    const pastedIndex = emitters.length - 1;
+    const zoneId = this.config?.zones[zoneIndex]?.id;
+    if (zoneId && pastedIndex >= 0) {
+      this.collapsed.delete(`emitter:${zoneId}:${pastedIndex}`);
+    }
   }
 
   private async writeClipboardItem(item: ClipboardItem): Promise<void> {
@@ -2644,6 +2725,11 @@ export class IrrigateConfigurator extends LitElement {
     this.mutate((config) => {
       config.areas.push(newArea(config));
     });
+    const areas = this.config?.areas ?? [];
+    const area = areas[areas.length - 1];
+    if (area) {
+      this.collapsed.delete(`area:${area.id}`);
+    }
   }
 
   private removeArea(index: number): void {
@@ -2683,6 +2769,11 @@ export class IrrigateConfigurator extends LitElement {
       area.subareas = area.subareas ?? [];
       area.subareas.push(newSubarea(shapeTopLeft(area.shape)));
     });
+    const area = this.config?.areas[areaIndex];
+    const subareaIndex = (area?.subareas?.length ?? 0) - 1;
+    if (area && subareaIndex >= 0) {
+      this.collapsed.delete(`subarea:${area.id}:${subareaIndex}`);
+    }
   }
 
   private removeSubarea(areaIndex: number, subareaIndex: number): void {
@@ -2764,6 +2855,11 @@ export class IrrigateConfigurator extends LitElement {
       area.cutouts = area.cutouts ?? [];
       area.cutouts.push(newShape("rect", shapeTopLeft(area.shape)));
     });
+    const area = this.config?.areas[areaIndex];
+    const cutoutIndex = (area?.cutouts?.length ?? 0) - 1;
+    if (area && cutoutIndex >= 0) {
+      this.collapsed.delete(`cutout:${area.id}:${cutoutIndex}`);
+    }
   }
 
   private copyCutout(areaIndex: number, cutoutIndex: number): void {
@@ -2840,6 +2936,11 @@ export class IrrigateConfigurator extends LitElement {
     this.mutate((config) => {
       config.controllers.push(newController(config));
     });
+    const controllers = this.config?.controllers ?? [];
+    const controller = controllers[controllers.length - 1];
+    if (controller) {
+      this.collapsed.delete(`controller:${controller.id}`);
+    }
   }
 
   private deleteController(index: number): void {
@@ -2866,6 +2967,7 @@ export class IrrigateConfigurator extends LitElement {
     this.mutate((config) => {
       config.sequences.push(sequence);
     });
+    this.collapsed.delete(`sequence:${sequence.id}`);
     if (!this.previewSeq) {
       this.previewSeq = sequence.id;
     }
@@ -3007,6 +3109,7 @@ export class IrrigateConfigurator extends LitElement {
     this.mutate((config) => {
       config.schedules.push(schedule);
     });
+    this.collapsed.delete(`schedule:${schedule.id}`);
   }
 
   private copySchedule(index: number): void {
@@ -3152,6 +3255,11 @@ export class IrrigateConfigurator extends LitElement {
     this.mutate((config) => {
       config.hydraulics.nodes.push(newNode(config));
     });
+    const nodes = this.config?.hydraulics.nodes ?? [];
+    const node = nodes[nodes.length - 1];
+    if (node) {
+      this.collapsed.delete(`node:${node.id}`);
+    }
   }
 
   private removeNode(index: number): void {
@@ -3186,6 +3294,12 @@ export class IrrigateConfigurator extends LitElement {
     this.mutate((config) => {
       config.hydraulics.edges.push(edge);
     });
+    const edges = this.config?.hydraulics.edges ?? [];
+    const edgeIndex = edges.length - 1;
+    const addedEdge = edges[edgeIndex];
+    if (addedEdge) {
+      this.collapsed.delete(`edge:${addedEdge.from}:${addedEdge.to}:${edgeIndex}`);
+    }
   }
 
   private removeEdge(index: number): void {
@@ -3319,9 +3433,9 @@ export class IrrigateConfigurator extends LitElement {
         <div class="card preview-card">
           <h3>Layout preview</h3>
           <p class="muted small">
-            Areas and emitter positions while editing zones. Units are metres.
+            Areas and emitter positions while editing zones. Units are metres. Scroll to zoom, drag to pan.
           </p>
-          <div class="svg-wrap layout-wrap">${this.renderLayoutSvg()}</div>
+          ${this.renderLayoutPreview()}
         </div>
       </div>
     `;
@@ -3615,8 +3729,10 @@ export class IrrigateConfigurator extends LitElement {
         </div>
         <div class="card preview-card">
           <h3>Layout preview</h3>
-          <p class="muted small">Read-only schematic of areas and emitters. Units are metres.</p>
-          <div class="svg-wrap layout-wrap">${this.renderLayoutSvg()}</div>
+          <p class="muted small">
+            Read-only schematic of areas and emitters. Units are metres. Scroll to zoom, drag to pan.
+          </p>
+          ${this.renderLayoutPreview()}
         </div>
       </div>
     `;
@@ -3958,6 +4074,206 @@ export class IrrigateConfigurator extends LitElement {
     </label>`;
   }
 
+  private currentLayoutTab(): LayoutTab {
+    return this.tab === "zones" ? "zones" : "areas";
+  }
+
+  private layoutView(tab: LayoutTab): LayoutViewState {
+    const existing = this.layoutViews[tab];
+    if (existing) {
+      return existing;
+    }
+    const created: LayoutViewState = { zoom: 1, panX: 0, panY: 0 };
+    this.layoutViews[tab] = created;
+    return created;
+  }
+
+  private layoutPaddedBounds(config: Config): Bounds {
+    const bounds = this.layoutBounds(config);
+    const spanX = Math.max(bounds.maxX - bounds.minX, 1);
+    const spanY = Math.max(bounds.maxY - bounds.minY, 1);
+    return expandBounds(bounds, Math.max(spanX, spanY) * 0.02 + 0.05);
+  }
+
+  private renderLayoutPreview(): TemplateResult {
+    const tab = this.currentLayoutTab();
+    const view = this.layoutView(tab);
+    const zoomed = view.zoom > MIN_LAYOUT_ZOOM + 1e-6;
+    const atFit = !zoomed && Math.abs(view.panX) < 1e-6 && Math.abs(view.panY) < 1e-6;
+    const panning = this.layoutPanDrag?.tab === tab;
+    return html`<div
+      class="svg-wrap layout-wrap ${zoomed ? "zoomed" : ""} ${panning ? "panning" : ""}"
+    >
+      ${this.renderLayoutSvg()}
+      <div class="layout-toolbar" role="group" aria-label="Layout preview controls">
+        <button
+          class="small icon-button"
+          title="Zoom out"
+          aria-label="Zoom out"
+          ?disabled=${view.zoom <= MIN_LAYOUT_ZOOM + 1e-6}
+          @click=${() => this.zoomLayout(1 / LAYOUT_ZOOM_STEP)}
+        >
+          ${layoutControlIcon("zoom-out")}
+        </button>
+        <span class="layout-zoom-label" aria-live="polite">${Math.round(view.zoom * 100)}%</span>
+        <button
+          class="small icon-button"
+          title="Zoom in"
+          aria-label="Zoom in"
+          ?disabled=${view.zoom >= MAX_LAYOUT_ZOOM - 1e-6}
+          @click=${() => this.zoomLayout(LAYOUT_ZOOM_STEP)}
+        >
+          ${layoutControlIcon("zoom-in")}
+        </button>
+        <button
+          class="small icon-button"
+          title="Reset layout view"
+          aria-label="Reset layout view"
+          ?disabled=${atFit}
+          @click=${() => this.resetLayoutView()}
+        >
+          ${layoutControlIcon("reset")}
+        </button>
+      </div>
+    </div>`;
+  }
+
+  private zoomLayout(factor: number): void {
+    const view = this.layoutView(this.currentLayoutTab());
+    const nextZoom = Math.max(
+      MIN_LAYOUT_ZOOM,
+      Math.min(MAX_LAYOUT_ZOOM, view.zoom * factor),
+    );
+    if (Math.abs(nextZoom - view.zoom) < 1e-6) {
+      return;
+    }
+    view.zoom = nextZoom;
+    if (nextZoom <= MIN_LAYOUT_ZOOM + 1e-6) {
+      view.panX = 0;
+      view.panY = 0;
+    }
+    this.requestUpdate();
+  }
+
+  private resetLayoutView(): void {
+    const tab = this.currentLayoutTab();
+    this.layoutViews[tab] = { zoom: 1, panX: 0, panY: 0 };
+    this.layoutPanDrag = null;
+    this.requestUpdate();
+  }
+
+  private handleLayoutWheel(event: WheelEvent): void {
+    if (!this.config || event.deltaY === 0) {
+      return;
+    }
+    const tab = this.currentLayoutTab();
+    const view = this.layoutView(tab);
+    const padded = this.layoutPaddedBounds(this.config);
+    const svg = event.currentTarget as SVGSVGElement;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      return;
+    }
+    const baseWidth = padded.maxX - padded.minX;
+    const baseHeight = padded.maxY - padded.minY;
+    const viewWidth = baseWidth / view.zoom;
+    const viewHeight = baseHeight / view.zoom;
+    const scale = Math.min(rect.width / viewWidth, rect.height / viewHeight);
+    if (!Number.isFinite(scale) || scale <= 0) {
+      return;
+    }
+    event.preventDefault();
+    const offsetX = (rect.width - viewWidth * scale) / 2;
+    const offsetY = (rect.height - viewHeight * scale) / 2;
+    const baseCenterX = (padded.minX + padded.maxX) / 2;
+    const baseCenterY = (padded.minY + padded.maxY) / 2;
+    const centerX = baseCenterX + view.panX;
+    const centerY = baseCenterY + view.panY;
+    const anchorX = centerX - viewWidth / 2 + (event.clientX - rect.left - offsetX) / scale;
+    const anchorY = centerY - viewHeight / 2 + (event.clientY - rect.top - offsetY) / scale;
+    const factor = Math.exp(-event.deltaY * 0.0015);
+    const nextZoom = Math.max(
+      MIN_LAYOUT_ZOOM,
+      Math.min(MAX_LAYOUT_ZOOM, view.zoom * factor),
+    );
+    if (Math.abs(nextZoom - view.zoom) < 1e-6) {
+      return;
+    }
+    const ratio = nextZoom / view.zoom;
+    view.zoom = nextZoom;
+    view.panX = anchorX - (anchorX - centerX) / ratio - baseCenterX;
+    view.panY = anchorY - (anchorY - centerY) / ratio - baseCenterY;
+    if (nextZoom <= MIN_LAYOUT_ZOOM + 1e-6) {
+      view.panX = 0;
+      view.panY = 0;
+    }
+    this.requestUpdate();
+  }
+
+  private startLayoutPan(event: PointerEvent): void {
+    if (event.button !== 0 || !event.isPrimary || !this.config) {
+      return;
+    }
+    const tab = this.currentLayoutTab();
+    const view = this.layoutView(tab);
+    if (view.zoom <= MIN_LAYOUT_ZOOM + 1e-6) {
+      return;
+    }
+    event.preventDefault();
+    const svg = event.currentTarget as SVGSVGElement;
+    svg.setPointerCapture?.(event.pointerId);
+    this.layoutPanDrag = {
+      tab,
+      pointerId: event.pointerId,
+      lastClientX: event.clientX,
+      lastClientY: event.clientY,
+    };
+    this.requestUpdate();
+  }
+
+  private moveLayoutPan(event: PointerEvent): void {
+    const drag = this.layoutPanDrag;
+    if (
+      !drag ||
+      drag.pointerId !== event.pointerId ||
+      drag.tab !== this.currentLayoutTab() ||
+      !this.config
+    ) {
+      return;
+    }
+    event.preventDefault();
+    const svg = event.currentTarget as SVGSVGElement;
+    const rect = svg.getBoundingClientRect();
+    const padded = this.layoutPaddedBounds(this.config);
+    const view = this.layoutView(drag.tab);
+    const baseWidth = padded.maxX - padded.minX;
+    const baseHeight = padded.maxY - padded.minY;
+    const viewWidth = baseWidth / view.zoom;
+    const viewHeight = baseHeight / view.zoom;
+    const scale = Math.min(rect.width / viewWidth, rect.height / viewHeight);
+    if (!Number.isFinite(scale) || scale <= 0) {
+      return;
+    }
+    view.panX -= (event.clientX - drag.lastClientX) / scale;
+    view.panY -= (event.clientY - drag.lastClientY) / scale;
+    drag.lastClientX = event.clientX;
+    drag.lastClientY = event.clientY;
+    this.requestUpdate();
+  }
+
+  private endLayoutPan(event: PointerEvent): void {
+    const drag = this.layoutPanDrag;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+    const svg = event.currentTarget as SVGSVGElement;
+    if (svg.hasPointerCapture?.(event.pointerId)) {
+      svg.releasePointerCapture(event.pointerId);
+    }
+    this.layoutPanDrag = null;
+    this.requestUpdate();
+  }
+
   private layoutBounds(config: Config): Bounds {
     let bounds: Bounds | null = null;
     for (const area of config.areas) {
@@ -3994,16 +4310,32 @@ export class IrrigateConfigurator extends LitElement {
     const bounds = this.layoutBounds(config);
     const spanX = Math.max(bounds.maxX - bounds.minX, 1);
     const spanY = Math.max(bounds.maxY - bounds.minY, 1);
-    const padded = expandBounds(bounds, Math.max(spanX, spanY) * 0.02 + 0.05);
-    const width = padded.maxX - padded.minX;
-    const height = padded.maxY - padded.minY;
-    const viewBox = `${padded.minX} ${padded.minY} ${width} ${height}`;
+    const padded = this.layoutPaddedBounds(config);
+    const baseWidth = padded.maxX - padded.minX;
+    const baseHeight = padded.maxY - padded.minY;
+    const view = this.layoutView(this.currentLayoutTab());
+    const width = baseWidth / view.zoom;
+    const height = baseHeight / view.zoom;
+    const centerX = (padded.minX + padded.maxX) / 2 + view.panX;
+    const centerY = (padded.minY + padded.maxY) / 2 + view.panY;
+    const viewBox = `${centerX - width / 2} ${centerY - height / 2} ${width} ${height}`;
     const markerRadius = Math.max(spanX, spanY) * 0.018;
     const areaColors = new Map(
       config.areas.map((area, index) => [area.id, areaColor(area, index)]),
     );
 
-    return html`<svg viewBox=${viewBox} preserveAspectRatio="xMidYMid meet" class="layout-svg">
+    return html`<svg
+      viewBox=${viewBox}
+      preserveAspectRatio="xMidYMid meet"
+      class="layout-svg"
+      @pointerdown=${(event: PointerEvent) => this.startLayoutPan(event)}
+      @pointermove=${(event: PointerEvent) => this.moveLayoutPan(event)}
+      @pointerup=${(event: PointerEvent) => this.endLayoutPan(event)}
+      @pointercancel=${(event: PointerEvent) => this.endLayoutPan(event)}
+      @lostpointercapture=${(event: PointerEvent) => this.endLayoutPan(event)}
+      @wheel=${(event: WheelEvent) => this.handleLayoutWheel(event)}
+      @dblclick=${() => this.resetLayoutView()}
+    >
       <defs>
         <pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">
           <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#9e9e9e" stroke-width="0.02" opacity="0.35" />
@@ -4018,8 +4350,8 @@ export class IrrigateConfigurator extends LitElement {
             maskUnits="userSpaceOnUse"
             x=${padded.minX}
             y=${padded.minY}
-            width=${width}
-            height=${height}
+            width=${baseWidth}
+            height=${baseHeight}
           >
             ${this.renderShapeSvg(area.shape, "fill:#fff;stroke:none")}
             ${cutouts.map((cutout) =>
@@ -4031,8 +4363,8 @@ export class IrrigateConfigurator extends LitElement {
       <rect
         x=${padded.minX}
         y=${padded.minY}
-        width=${width}
-        height=${height}
+        width=${baseWidth}
+        height=${baseHeight}
         fill="url(#grid)"
       />
       ${config.areas.map((area, index) =>
@@ -5979,13 +6311,59 @@ export class IrrigateConfigurator extends LitElement {
     }
 
     .layout-wrap {
-      max-height: 520px;
+      position: relative;
+      height: clamp(300px, 50vh, 520px);
+      padding: 0;
+      overflow: hidden;
+      touch-action: none;
     }
 
     .layout-svg {
       display: block;
       width: 100%;
-      height: auto;
+      height: 100%;
+      cursor: default;
+      user-select: none;
+    }
+
+    .layout-wrap.zoomed .layout-svg {
+      cursor: grab;
+    }
+
+    .layout-wrap.panning .layout-svg {
+      cursor: grabbing;
+    }
+
+    .layout-toolbar {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border: 1px solid var(--divider-color, #e0e0e0);
+      border-radius: 8px;
+      background: var(--card-background-color, #fff);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    }
+
+    .layout-toolbar button {
+      border-color: transparent;
+      background: transparent;
+    }
+
+    .layout-toolbar button:hover:not(:disabled) {
+      border-color: transparent;
+      background: var(--secondary-background-color, #f5f5f5);
+    }
+
+    .layout-zoom-label {
+      min-width: 38px;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      color: var(--secondary-text-color, #616161);
     }
 
     .hydraulic-svg {

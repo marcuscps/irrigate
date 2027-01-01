@@ -25,8 +25,8 @@ Phase 1 foundation is in place:
 - A minimal single-instance config flow; configuration is edited in the panel
   (`config_flow.py`).
 - A Lit configurator panel with forms for zones, areas, controllers,
-  sequences, schedules and hydraulics, read-only layout/hydraulic schematics
-  and a timeline preview (`frontend/`).
+  sequences, schedules and hydraulics, an interactive zoom/pan layout preview
+  with reset, read-only hydraulic schematics and a timeline preview (`frontend/`).
 
 Not yet implemented: executing runs on valve entities, schedule triggering,
 weather/ET runtime calculation, coverage heatmaps, pressure/friction
