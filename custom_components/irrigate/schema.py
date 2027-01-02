@@ -55,6 +55,15 @@ def empty_config() -> dict[str, Any]:
         "sequences": [],
         "schedules": [],
         "hydraulics": {"nodes": [], "edges": []},
+        "weather": {
+            "enabled": True,
+            "weather_entity": None,
+            "reference_et_entity": None,
+            "min_temperature_entity": None,
+            "max_temperature_entity": None,
+            "rainfall_entity": None,
+            "rainfall_effectiveness": 0.8,
+        },
     }
 
 
@@ -645,6 +654,9 @@ def _normalize_schedule(value: Any, path: list[str]) -> dict[str, Any]:
     if runtime_type == "fixed":
         _check_keys(runtime_obj, {"type"}, [*path, "runtime"])
         runtime: dict[str, Any] = {"type": "fixed"}
+    elif runtime_type == "et":
+        _check_keys(runtime_obj, {"type"}, [*path, "runtime"])
+        runtime = {"type": "et"}
     elif runtime_type == "scale":
         _check_keys(runtime_obj, {"type", "factor"}, [*path, "runtime"])
         runtime = {
@@ -672,7 +684,10 @@ def _normalize_schedule(value: Any, path: list[str]) -> dict[str, Any]:
             ),
         }
     else:
-        _fail([*path, "runtime", "type"], "must be 'fixed', 'scale' or 'duration'")
+        _fail(
+            [*path, "runtime", "type"],
+            "must be 'fixed', 'scale', 'duration' or 'et'",
+        )
 
     return {
         "id": schedule_id,
@@ -768,6 +783,52 @@ def _normalize_hydraulics(value: Any, path: list[str]) -> dict[str, Any]:
     return {"nodes": nodes, "edges": edges}
 
 
+def _optional_entity_id(obj: dict[str, Any], key: str, path: list[str]) -> str | None:
+    value = _string(obj, key, path)
+    if value is not None and not _ENTITY_ID_RE.match(value):
+        _fail([*path, key], "must look like domain.entity_id")
+    return value
+
+
+def _normalize_weather(value: Any, path: list[str]) -> dict[str, Any]:
+    if value is None:
+        value = {}
+    obj = _object(value, path)
+    _check_keys(
+        obj,
+        {
+            "enabled",
+            "weather_entity",
+            "reference_et_entity",
+            "min_temperature_entity",
+            "max_temperature_entity",
+            "rainfall_entity",
+            "rainfall_effectiveness",
+        },
+        path,
+    )
+    return {
+        "enabled": _bool(obj, "enabled", path, default=True),
+        "weather_entity": _optional_entity_id(obj, "weather_entity", path),
+        "reference_et_entity": _optional_entity_id(obj, "reference_et_entity", path),
+        "min_temperature_entity": _optional_entity_id(
+            obj, "min_temperature_entity", path
+        ),
+        "max_temperature_entity": _optional_entity_id(
+            obj, "max_temperature_entity", path
+        ),
+        "rainfall_entity": _optional_entity_id(obj, "rainfall_entity", path),
+        "rainfall_effectiveness": _number(
+            obj,
+            "rainfall_effectiveness",
+            path,
+            default=0.8,
+            minimum=0,
+            maximum=1,
+        ),
+    }
+
+
 def validate_config(data: Any) -> dict[str, Any]:  # noqa: C901
     """Validate and normalise a configuration document.
 
@@ -784,6 +845,7 @@ def validate_config(data: Any) -> dict[str, Any]:  # noqa: C901
             "sequences",
             "schedules",
             "hydraulics",
+            "weather",
         },
         [],
     )
@@ -812,6 +874,7 @@ def validate_config(data: Any) -> dict[str, Any]:  # noqa: C901
         for i, s in enumerate(_list(obj.get("schedules"), ["schedules"]))
     ]
     hydraulics = _normalize_hydraulics(obj.get("hydraulics"), ["hydraulics"])
+    weather = _normalize_weather(obj.get("weather"), ["weather"])
 
     def _unique(items: list[dict[str, Any]], prefix: str) -> dict[str, dict[str, Any]]:
         seen: dict[str, dict[str, Any]] = {}
@@ -920,6 +983,7 @@ def validate_config(data: Any) -> dict[str, Any]:  # noqa: C901
         "sequences": sequences,
         "schedules": schedules,
         "hydraulics": hydraulics,
+        "weather": weather,
     }
 
 

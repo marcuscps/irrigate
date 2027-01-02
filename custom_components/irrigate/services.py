@@ -34,6 +34,7 @@ START_SEQUENCE_SCHEMA = probatio.Schema(
         probatio.Optional("duration_s"): probatio.All(
             probatio.Coerce(float), probatio.Range(min=0, max=604800)
         ),
+        probatio.Optional("use_weather"): bool,
     },
     extra=probatio.PREVENT_EXTRA,
 )
@@ -41,9 +42,10 @@ START_SEQUENCE_SCHEMA = probatio.Schema(
 START_ZONE_SCHEMA = probatio.Schema(
     {
         probatio.Required("zone_id"): cv.string,
-        probatio.Required("duration_s"): probatio.All(
+        probatio.Optional("duration_s"): probatio.All(
             probatio.Coerce(float), probatio.Range(min=0.0001, max=604800)
         ),
+        probatio.Optional("use_weather"): bool,
     },
     extra=probatio.PREVENT_EXTRA,
 )
@@ -80,12 +82,17 @@ async def _async_start_sequence(call: ServiceCall) -> ServiceResponse:
         call.data["sequence_id"],
         scale=call.data.get("scale"),
         duration_s=call.data.get("duration_s"),
+        use_weather=bool(call.data.get("use_weather", False)),
     )
 
 
 async def _async_start_zone(call: ServiceCall) -> ServiceResponse:
     runtime = _get_runtime(call.hass)
-    return await runtime.async_start_zone(call.data["zone_id"], call.data["duration_s"])
+    return await runtime.async_start_zone(
+        call.data["zone_id"],
+        call.data.get("duration_s"),
+        use_weather=bool(call.data.get("use_weather", False)),
+    )
 
 
 async def _async_pause_run(call: ServiceCall) -> ServiceResponse:

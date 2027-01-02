@@ -166,18 +166,20 @@ async def websocket_preview_timeline(
     }
 )
 @websocket_api.require_admin
-@callback
-def websocket_runtime_status(
+@websocket_api.async_response
+async def websocket_runtime_status(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Return active runs and sequence run states."""
+    """Return active runs, sequence states, schedules and weather status."""
     entry = _get_entry(hass, msg)
     if entry is None:
         connection.send_error(
             msg["id"], websocket_api.ERR_NOT_FOUND, "Config entry not found"
         )
         return
-    connection.send_result(msg["id"], entry.runtime_data.runtime.status_payload())
+    connection.send_result(
+        msg["id"], await entry.runtime_data.runtime.async_status_payload()
+    )
 
 
 @websocket_api.websocket_command(
@@ -221,6 +223,7 @@ def websocket_runtime_history(
         probatio.Optional("duration_s"): probatio.All(
             probatio.Coerce(float), probatio.Range(min=0, max=604800)
         ),
+        probatio.Optional("use_weather"): bool,
     }
 )
 @websocket_api.require_admin
@@ -240,6 +243,7 @@ async def websocket_runtime_start_sequence(
             msg["sequence_id"],
             scale=msg.get("scale"),
             duration_s=msg.get("duration_s"),
+            use_weather=bool(msg.get("use_weather", False)),
         )
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "invalid_request", str(err))
@@ -252,9 +256,10 @@ async def websocket_runtime_start_sequence(
         probatio.Required("type"): "irrigate/runtime/start_zone",
         probatio.Optional("entry_id"): str,
         probatio.Required("zone_id"): str,
-        probatio.Required("duration_s"): probatio.All(
+        probatio.Optional("duration_s"): probatio.All(
             probatio.Coerce(float), probatio.Range(min=0.0001, max=604800)
         ),
+        probatio.Optional("use_weather"): bool,
     }
 )
 @websocket_api.require_admin
@@ -271,7 +276,9 @@ async def websocket_runtime_start_zone(
         return
     try:
         result = await entry.runtime_data.runtime.async_start_zone(
-            msg["zone_id"], msg["duration_s"]
+            msg["zone_id"],
+            msg.get("duration_s"),
+            use_weather=bool(msg.get("use_weather", False)),
         )
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "invalid_request", str(err))

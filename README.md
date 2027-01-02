@@ -33,16 +33,21 @@ Implemented:
 - A schedule execution engine (`scheduler.py`) for local clock times and
   sunrise/sunset events with offsets, start or finish anchors, month/weekday
   filters and fixed/scale/duration runtime policies.
+- Weather / evapotranspiration calculations (`weather.py`) using an ET sensor
+  or Hargreaves reference ET from daily forecast temperatures or temperature
+  sensors, daily rainfall sensor/forecast with effectiveness, area-weighted
+  `target_mm_per_day` caps and per-zone precipitation-rate runtimes.
 - A Lit configurator panel with forms for zones, areas, controllers,
-  sequences, schedules and hydraulics, an interactive zoom/pan layout preview
-  with reset, read-only hydraulic schematics, a timeline preview, live run
-  controls (sequence Start buttons and a zone header play dialog for ad-hoc
+  sequences, schedules, hydraulics and weather/ET, an interactive zoom/pan
+  layout preview with reset, read-only hydraulic schematics, a timeline
+  preview, live weather calculations, live run controls (sequence Start
+  buttons and a zone header play dialog for manual or weather-derived ad-hoc
   zone runs), schedule next-run status and recorded-run timeline cards
   (`frontend/`).
 
-Not yet implemented: weather/ET runtime calculation, coverage heatmaps,
-pressure/friction calculations, reservoir level prediction and HACS/release
-packaging. Hydraulic analysis remains configuration and planning data only.
+Not yet implemented: coverage heatmaps, pressure/friction calculations,
+reservoir level prediction and HACS/release packaging. Hydraulic analysis
+remains configuration and planning data only.
 
 The integration targets Home Assistant `dev` (2027.1 at the time of writing).
 It uses `probatio` for validation, which replaces `voluptuous` in that
@@ -122,9 +127,10 @@ The normalized document contains these top-level sections:
 - `schedules` — `id`, `name`, `enabled`, `sequence_id`, `when` (`time` with
   `HH:MM`, or `sun` with `sunrise`/`sunset` and `offset_s`), optional `months`
   (1–12 or `jan`–`dec`), `weekdays` (0–6 or `mon`–`sun`), `anchor`
-  (`start` or `finish`) and `runtime` (`fixed`, `scale` with `factor`, or
-  `duration` with `duration_s`). Schedules can be copied, cut and pasted with
-  **Copy**/**Cut** and **Paste schedule** using a versioned clipboard payload.
+  (`start` or `finish`) and `runtime` (`fixed`, `scale` with `factor`,
+  `duration` with `duration_s`, or `et` for weather/ET-derived durations).
+  Schedules can be copied, cut and pasted with **Copy**/**Cut** and
+  **Paste schedule** using a versioned clipboard payload.
 - `hydraulics` — `nodes` (`source`, `rainwater`, `reservoir`, `pump` or
   `manifold`, with optional `entity_id`, `max_flow_lpm`, `pressure_bar`,
   `max_pressure_bar`, `volume_l`) and directed `edges` (`from`, `to`, optional
@@ -137,6 +143,48 @@ The normalized document contains these top-level sections:
   connected from its resolved supply point (zone `supply_node`, else its
   controller's `supply_node`, else the single network root), with its emitters
   branching below it as dashed derived links.
+- `weather` — `enabled`, optional `weather_entity` (daily forecast source),
+  optional `reference_et_entity` (ET₀ depth in mm/day or in/day),
+  optional `min_temperature_entity` and `max_temperature_entity`,
+  optional `rainfall_entity` (daily rainfall total in mm or in), and
+  `rainfall_effectiveness` (0–1, default 0.8). All weather fields are optional
+  and a zone without geometry or flow simply reports a weather error rather
+  than blocking non-weather runs.
+
+## Weather and ET
+
+Weather calculations are read-only runtime inputs; saved zones, areas and
+schedules remain the source of truth. ET-driven runtimes require a zone with a
+known design flow and at least one emitter linked to an area, because the
+runtime is derived from the zone's precipitation rate (`60 × flow_lpm /
+area_m2` mm/h) and required irrigation depth:
+
+1. Reference ET (`et0`) comes from `reference_et_entity` when it is available,
+   otherwise from Hargreaves-Samani using daily minimum/maximum temperatures
+   (temperature sensors override forecast values) and Home Assistant latitude.
+2. Daily rainfall comes from `rainfall_entity` when available, otherwise from
+   the weather entity's daily forecast precipitation, otherwise 0 mm.
+   Effective rainfall is `rainfall × rainfall_effectiveness`.
+3. Each mapped area's required depth is `max(0, min(et0,
+   target_mm_per_day) - effective_rain)` when `target_mm_per_day` is set, or
+   `max(0, et0 - effective_rain)` otherwise. Multiple areas linked to one zone
+   are combined by area-weighted average.
+4. Required zone runtime is `required_depth / precip_mm_h × 3600` seconds.
+   Zero-demand zones are not opened. Warnings report missing geometry/flow and
+   runtimes exceeding `max_runtime_s`.
+
+The panel's **Weather / ET** tab shows the latest snapshot (ET source, rainfall
+source, temperatures, warnings and per-zone calculated runtimes). Saving a
+configuration or reloading invalidates the cached forecast; live sensor values
+are re-read on each status poll and daily forecasts are cached for 15 minutes.
+The runtime status payload includes the latest `weather` snapshot and each
+zone's calculated duration/error/warning.
+
+ET-derived runs use the same actuator, conflict, pause/resume/cancel, flow and
+history machinery as other runs. The zone run dialog offers a **Weather / ET
+calculated** duration source, and sequence runs accept `use_weather: true`.
+Zero-demand zone runs are rejected with a clear "No irrigation needed" error,
+and geometry/flow/ET errors are surfaced before opening any valve.
 
 ## Runtime
 
@@ -171,6 +219,9 @@ Run behaviour:
   stored active run found on startup (for example after a crash) is recorded as
   `interrupted` and its actuators are force-closed before new runs are accepted.
   Runs are never auto-resumed.
+- Weather/ET runtime policies and ad-hoc runs replace each zone's configured
+  step duration with its weather-calculated duration; sequence structure,
+  controller preamble/postamble and shared actuators are unchanged.
 - When a zone has `flow_entity_id`, the current sensor value is read and
   converted to L/min (L/min, L/h, m³/h, mL/min and gal/min are supported) for
   live measured flow. Designed volume is integrated from zone flow rates and
@@ -185,8 +236,8 @@ runs):
 
 | Service | Fields | Purpose |
 | --- | --- | --- |
-| `irrigate.start_sequence` | `sequence_id`, optional `scale` or `duration_s` | Start a configured sequence. |
-| `irrigate.start_zone` | `zone_id`, `duration_s` | Start a manual zone run. |
+| `irrigate.start_sequence` | `sequence_id`, optional `scale`, `duration_s` or `use_weather` | Start a configured sequence. |
+| `irrigate.start_zone` | `zone_id`, optional `duration_s` or `use_weather` | Start a manual or weather-derived zone run. |
 | `irrigate.pause_run` | optional `run_id` | Pause and close valves, preserving remaining time. |
 | `irrigate.resume_run` | optional `run_id` | Resume paused runs with remaining durations. |
 | `irrigate.cancel_run` | optional `run_id` | Cancel and close all valves. |
@@ -214,8 +265,12 @@ Schedule timing:
   the target time. The finish calculation includes shared actuator tails such
   as controller `postamble_s`.
 - `runtime` is passed to the runtime when triggering: `fixed` uses the saved
-  sequence durations, `scale` multiplies them by `factor`, and `duration` fits
-  the whole sequence into `duration_s`.
+  sequence durations, `scale` multiplies them by `factor`, `duration` fits
+  the whole sequence into `duration_s`, and `et` derives each zone duration
+  from the current weather/ET calculation. For `anchor: finish`, an ET policy
+  also recalculates when pending timers are armed; if ET inputs are
+  unavailable, `next_error` records the problem and no timer is armed until
+  the configuration is saved or Home Assistant restarts.
 - `months` and `weekdays` filter the local calendar day of the configured
   target time or sun event. Disabled schedules never trigger automatically.
 
@@ -246,10 +301,10 @@ entry is used when omitted):
 | `irrigate/config/get` | Return the stored config, entry id and config warnings. |
 | `irrigate/config/save` | Validate, persist and return the normalized config. |
 | `irrigate/timeline/preview` | Build and analyse a timeline for a sequence without saving. |
-| `irrigate/runtime/status` | Return active runs, per-sequence sensor state and per-schedule next/last run state. |
+| `irrigate/runtime/status` | Return active runs, per-sequence state, per-schedule next/last state and the weather/ET snapshot. |
 | `irrigate/runtime/history` | Return recent finished/interrupted runs (optional `sequence_id`, `limit`). |
-| `irrigate/runtime/start_sequence` | Start a saved sequence (optional `scale` or `duration_s`). |
-| `irrigate/runtime/start_zone` | Start a saved zone manually for `duration_s`. |
+| `irrigate/runtime/start_sequence` | Start a saved sequence (optional `scale`, `duration_s` or `use_weather`). |
+| `irrigate/runtime/start_zone` | Start a saved zone manually (optional `duration_s` or `use_weather`). |
 | `irrigate/runtime/pause` | Pause a run by `run_id`, or all running runs. |
 | `irrigate/runtime/resume` | Resume a run by `run_id`, or all paused runs. |
 | `irrigate/runtime/cancel` | Cancel a run by `run_id`, or all active runs. |
@@ -306,7 +361,10 @@ pause/resume/cancel, flow conversion, validation, crash/shutdown recovery,
 sequence sensors, services and runtime WebSocket commands) and
 `tests/test_scheduler.py` (time/sun anchors, offsets, finish-at-target timing,
 runtime policies, filters, failures, config rescheduling, schedule sensors and
-manual schedule triggers) against a real test Home Assistant instance.
+manual schedule triggers) and `tests/test_weather.py` (FAO/Hargreaves math,
+unit conversion, area-weighted ET targets, forecast/sensor precedence and
+weather-driven zone/sequence/ET-schedule runs) against a real test Home
+Assistant instance.
 
 Build the panel bundle after changing anything under `frontend/src`:
 

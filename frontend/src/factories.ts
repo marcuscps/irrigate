@@ -11,6 +11,7 @@ import type {
   Sequence,
   Step,
   SubArea,
+  WeatherConfig,
   Zone,
 } from "./types";
 
@@ -165,6 +166,18 @@ export function emitterTotal(zone: Zone): number {
   return (zone.emitters ?? []).reduce((total, emitter) => total + (Number(emitter.flow_lpm) || 0), 0);
 }
 
+export function defaultWeatherConfig(): WeatherConfig {
+  return {
+    enabled: true,
+    weather_entity: null,
+    reference_et_entity: null,
+    min_temperature_entity: null,
+    max_temperature_entity: null,
+    rainfall_entity: null,
+    rainfall_effectiveness: 0.8,
+  };
+}
+
 export function emptyConfig(): Config {
   return {
     version: 1,
@@ -174,6 +187,7 @@ export function emptyConfig(): Config {
     sequences: [],
     schedules: [],
     hydraulics: { nodes: [], edges: [] },
+    weather: defaultWeatherConfig(),
   };
 }
 

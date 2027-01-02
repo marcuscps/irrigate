@@ -4,6 +4,7 @@ import {
   areaNetSize,
   areaSize,
   clone,
+  defaultWeatherConfig,
   emitterTotal,
   formatDuration,
   formatNumber,
@@ -62,7 +63,15 @@ import type {
   Zone,
 } from "./types";
 
-type Tab = "zones" | "areas" | "controllers" | "sequences" | "schedules" | "hydraulics" | "preview";
+type Tab =
+  | "zones"
+  | "areas"
+  | "controllers"
+  | "sequences"
+  | "schedules"
+  | "hydraulics"
+  | "weather"
+  | "preview";
 type LayoutTab = "areas" | "zones";
 
 interface LayoutViewState {
@@ -83,6 +92,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "sequences", label: "Sequences" },
   { id: "schedules", label: "Schedules" },
   { id: "hydraulics", label: "Hydraulics" },
+  { id: "weather", label: "Weather / ET" },
   { id: "preview", label: "Timeline Preview" },
 ];
 
@@ -420,6 +430,8 @@ function scheduleSummary(config: Config, schedule: Schedule): string {
     parts.push(`×${formatNumber(runtime.factor ?? 1, 2)}`);
   } else if (runtime.type === "duration") {
     parts.push(formatDuration(runtime.duration_s));
+  } else if (runtime.type === "et") {
+    parts.push("ET runtime");
   }
   return parts.join(" · ");
 }
@@ -1130,6 +1142,9 @@ function isClipboardScheduleRuntime(value: unknown): boolean {
   if (runtime.type === "duration") {
     return runtime.duration_s === undefined || isSetNumber(runtime.duration_s);
   }
+  if (runtime.type === "et") {
+    return true;
+  }
   return false;
 }
 
@@ -1591,6 +1606,7 @@ export class IrrigateConfigurator extends LitElement {
     runtimeError: { state: true },
     runtimeAction: { state: true },
     runDialogZoneId: { state: true },
+    runDialogMode: { state: true },
     runDialogError: { state: true },
   };
 
@@ -1616,6 +1632,7 @@ export class IrrigateConfigurator extends LitElement {
   runtimeError: string | null = null;
   runtimeAction: string | null = null;
   runDialogZoneId: string | null = null;
+  runDialogMode: "manual" | "weather" = "manual";
   runDialogError: string | null = null;
 
   private loadStarted = false;
@@ -1750,6 +1767,7 @@ export class IrrigateConfigurator extends LitElement {
       this.dirty = false;
       this.status = "Configuration saved";
       this.ensurePreviewSequence();
+      void this.refreshRuntime();
     } catch (err) {
       this.error = errorMessage(err);
     } finally {
@@ -1929,7 +1947,15 @@ export class IrrigateConfigurator extends LitElement {
     }
   }
 
-  private manualRunError(zone: Zone): string | null {
+  private zoneRunWeather(zone: Zone) {
+    const weather = this.runtimeStatus?.weather;
+    if (!weather) {
+      return null;
+    }
+    return weather.zones[zone.id] ?? null;
+  }
+
+  private zoneRunError(zone: Zone, mode: "manual" | "weather"): string | null {
     if (this.dirty) {
       return "Save configuration changes before starting a run.";
     }
@@ -1942,10 +1968,42 @@ export class IrrigateConfigurator extends LitElement {
     if (this.runtimeAction !== null) {
       return "Another run action is in progress.";
     }
-    const minutes = this.manualMinutesFor(zone);
-    const duration = Math.round(minutes * 60 * 1000) / 1000;
-    if (!Number.isFinite(duration) || duration <= 0) {
-      return "Enter a duration greater than zero.";
+    if (
+      this.runtimeStatus?.active_runs.some(
+        (run) => run.kind === "zone" && run.zone_id === zone.id,
+      )
+    ) {
+      return "This zone already has an active manual run.";
+    }
+    let duration: number;
+    if (mode === "weather") {
+      const weather = this.runtimeStatus?.weather;
+      if (!weather) {
+        return "Weather calculation status has not loaded yet.";
+      }
+      if (!weather.available) {
+        return weather.error ?? "Weather and ET calculations are unavailable.";
+      }
+      const info = this.zoneRunWeather(zone);
+      if (!info) {
+        return "No weather calculation is available for this zone.";
+      }
+      if (info.error) {
+        return info.error;
+      }
+      if (info.duration_s === null) {
+        return "Weather runtime could not be calculated for this zone.";
+      }
+      duration = info.duration_s;
+      if (duration <= 1e-6) {
+        return "No irrigation is needed with the current weather and rainfall.";
+      }
+    } else {
+      const minutes = this.manualMinutesFor(zone);
+      duration = Math.round(minutes * 60 * 1000) / 1000;
+      if (!Number.isFinite(duration) || duration <= 0) {
+        return "Enter a duration greater than zero.";
+      }
     }
     if (
       zone.max_runtime_s !== undefined &&
@@ -1954,18 +2012,16 @@ export class IrrigateConfigurator extends LitElement {
     ) {
       return `Duration exceeds the zone maximum of ${formatDuration(zone.max_runtime_s)}.`;
     }
-    if (
-      this.runtimeStatus?.active_runs.some(
-        (run) => run.kind === "zone" && run.zone_id === zone.id,
-      )
-    ) {
-      return "This zone already has an active manual run.";
-    }
     return null;
+  }
+
+  private manualRunError(zone: Zone): string | null {
+    return this.zoneRunError(zone, "manual");
   }
 
   private openRunDialog(zone: Zone): void {
     this.runDialogError = null;
+    this.runDialogMode = "manual";
     this.runDialogZoneId = zone.id;
   }
 
@@ -1979,33 +2035,38 @@ export class IrrigateConfigurator extends LitElement {
   }
 
   private submitZoneRun(zone: Zone): void {
-    const error = this.manualRunError(zone);
+    const error = this.zoneRunError(zone, this.runDialogMode);
     if (error) {
       this.runDialogError = error;
       return;
     }
+    const mode = this.runDialogMode;
     this.closeRunDialog();
-    void this.startZoneRun(zone);
+    void this.startZoneRun(zone, mode);
   }
 
-  private async startZoneRun(zone: Zone): Promise<void> {
-    const error = this.manualRunError(zone);
+  private async startZoneRun(zone: Zone, mode: "manual" | "weather" = "manual"): Promise<void> {
+    const error = this.zoneRunError(zone, mode);
     if (error) {
       this.runtimeError = error;
       return;
     }
     const key = `start_zone:${zone.id}`;
-    const minutes = this.manualMinutesFor(zone);
-    const duration = Math.round(minutes * 60 * 1000) / 1000;
+    const message: Record<string, unknown> = {
+      type: "irrigate/runtime/start_zone",
+      entry_id: this.entryId ?? undefined,
+      zone_id: zone.id,
+    };
+    if (mode === "weather") {
+      message.use_weather = true;
+    } else {
+      const minutes = this.manualMinutesFor(zone);
+      message.duration_s = Math.round(minutes * 60 * 1000) / 1000;
+    }
     this.runtimeAction = key;
     this.runtimeError = null;
     try {
-      const result = await this.callWS<RuntimeStartResponse>({
-        type: "irrigate/runtime/start_zone",
-        entry_id: this.entryId ?? undefined,
-        zone_id: zone.id,
-        duration_s: duration,
-      });
+      const result = await this.callWS<RuntimeStartResponse>(message);
       const name = result.run.zone_name || zone.name || zone.id;
       const warningCount = result.warnings?.length ?? 0;
       this.status = `Started ${name}${warningCount ? ` (${warningCount} warning${warningCount === 1 ? "" : "s"})` : ""}`;
@@ -2818,6 +2879,7 @@ export class IrrigateConfigurator extends LitElement {
           sequences: parsed.sequences ?? [],
           schedules: parsed.schedules ?? [],
           hydraulics: parsed.hydraulics ?? { nodes: [], edges: [] },
+          weather: parsed.weather ?? defaultWeatherConfig(),
         });
       });
       this.layoutViews = {};
@@ -3523,6 +3585,8 @@ export class IrrigateConfigurator extends LitElement {
         schedule.runtime = { type: "scale", factor: 1 };
       } else if (type === "duration") {
         schedule.runtime = { type: "duration", duration_s: 600 };
+      } else if (type === "et") {
+        schedule.runtime = { type: "et" };
       } else {
         schedule.runtime = { type: "fixed" };
       }
@@ -3684,9 +3748,13 @@ export class IrrigateConfigurator extends LitElement {
       return nothing;
     }
     const minutes = this.manualMinutesFor(zone);
+    const mode = this.runDialogMode;
+    const weather = this.runtimeStatus?.weather;
+    const weatherZone = this.zoneRunWeather(zone);
+    const dialogError = this.zoneRunError(zone, mode);
     return html`<dialog
       class="run-dialog"
-      aria-label="Run ${zone.name || zone.id} manually"
+      aria-label="Run ${zone.name || zone.id}"
       @close=${() => {
         if (this.runDialogZoneId !== null) {
           this.runDialogZoneId = null;
@@ -3709,33 +3777,69 @@ export class IrrigateConfigurator extends LitElement {
         <div>
           <h3>Run ${zone.name || zone.id}</h3>
           <p class="muted small">
-            Ad-hoc manual run of this zone. Sequence durations are unchanged and nothing is saved to the
+            Ad-hoc run of this zone. Sequence durations are unchanged and nothing is saved to the
             configuration.
           </p>
         </div>
         <label class="field">
-          <span class="label">Duration (min)</span>
-          <input
-            type="number"
-            required
-            min="0.01"
-            step="any"
-            .value=${String(minutes)}
-            @input=${(event: Event) => {
-              this.setManualMinutes(zone.id, (event.target as HTMLInputElement).value);
+          <span class="label">Duration source</span>
+          <select
+            @change=${(event: Event) => {
+              this.runDialogMode =
+                (event.target as HTMLSelectElement).value === "weather" ? "weather" : "manual";
               this.runDialogError = null;
             }}
-          />
+          >
+            <option value="manual" ?selected=${mode === "manual"}>Manual duration</option>
+            <option value="weather" ?selected=${mode === "weather"}>Weather / ET calculated</option>
+          </select>
         </label>
+        ${mode === "manual"
+          ? html`<label class="field">
+              <span class="label">Duration (min)</span>
+              <input
+                type="number"
+                required
+                min="0.01"
+                step="any"
+                .value=${String(minutes)}
+                @input=${(event: Event) => {
+                  this.setManualMinutes(zone.id, (event.target as HTMLInputElement).value);
+                  this.runDialogError = null;
+                }}
+              />
+            </label>`
+          : html`<div class="card small">
+              ${weatherZone
+                ? html`
+                    <div class="runtime-meta">
+                      <span>ET₀ ${formatNumber(weather?.et0_mm, 2)} mm</span>
+                      <span>Effective rain ${formatNumber(weather?.effective_rain_mm, 2)} mm</span>
+                      <span>Required ${formatNumber(weatherZone.required_mm, 2)} mm</span>
+                      <span>Precipitation ${formatNumber(weatherZone.precip_mm_h, 2)} mm/h</span>
+                      <span>Calculated runtime ${formatDuration(weatherZone.duration_s)}</span>
+                    </div>
+                    ${weatherZone.warning
+                      ? html`<div class="error-text small">${weatherZone.warning}</div>`
+                      : nothing}
+                  `
+                : html`<span class="muted">No weather calculation is available for this zone.</span>`}
+              ${weather && !weather.available && weather.error
+                ? html`<div class="error-text small">${weather.error}</div>`
+                : nothing}
+              <span class="hint">Calculated from the saved weather configuration and current sensors.</span>
+            </div>`}
         ${zone.max_runtime_s !== undefined && zone.max_runtime_s !== null
           ? html`<span class="hint">Zone maximum runtime: ${formatDuration(zone.max_runtime_s)}.</span>`
           : nothing}
         ${this.runDialogError
           ? html`<div class="error-text small">${this.runDialogError}</div>`
-          : nothing}
+          : dialogError
+            ? html`<div class="error-text small">${dialogError}</div>`
+            : nothing}
         <div class="dialog-actions">
           <button type="button" @click=${() => this.closeRunDialog()}>Cancel</button>
-          <button class="primary" type="submit">
+          <button class="primary" type="submit" ?disabled=${this.runtimeAction !== null}>
             ${this.runtimeAction === `start_zone:${zone.id}` ? "Starting…" : "Start run"}
           </button>
         </div>
@@ -3928,6 +4032,8 @@ export class IrrigateConfigurator extends LitElement {
         return this.renderSchedules();
       case "hydraulics":
         return this.renderHydraulics();
+      case "weather":
+        return this.renderWeather();
       case "preview":
         return this.renderPreview();
     }
@@ -4347,7 +4453,7 @@ export class IrrigateConfigurator extends LitElement {
               (value) => this.setField([...base, "target_mm_per_day"], value),
               { min: 0, placeholder: "Optional" },
             ),
-            "Used later for ET-driven runtime targets.",
+            "Optional cap on the daily weather/ET water target (mm/day).",
           )}
         </div>
         <div class="field-row">
@@ -5708,6 +5814,7 @@ export class IrrigateConfigurator extends LitElement {
                 { value: "fixed", label: "Fixed sequence durations" },
                 { value: "scale", label: "Scale all durations by factor" },
                 { value: "duration", label: "Fit sequence into total duration" },
+                { value: "et", label: "Weather / ET calculated durations" },
               ],
               (value) => this.setScheduleRuntimeType(index, value),
             ),
@@ -6107,6 +6214,207 @@ export class IrrigateConfigurator extends LitElement {
         </g>`;
       })}
     </svg>`;
+  }
+
+  /* ------------------------------- weather ------------------------------ */
+
+  private renderWeather(): TemplateResult {
+    const weather = this.config!.weather ?? defaultWeatherConfig();
+    const base = ["weather"] as (string | number)[];
+    const status = this.runtimeStatus?.weather;
+    const zones = Object.values(status?.zones ?? {});
+    const rainSource =
+      status?.rainfall_source === "sensor"
+        ? "rain sensor"
+        : status?.rainfall_source === "forecast"
+          ? "weather forecast"
+          : "none configured";
+    return html`
+      <div class="section-head">
+        <div>
+          <h2>Weather / ET</h2>
+          <p class="muted">
+            Derive per-zone runtimes from reference evapotranspiration, effective rainfall, mapped area
+            geometry, flow rate and precipitation rate.
+          </p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="grid">
+          <div class="field">
+            <span class="label">Weather calculations</span>
+            ${checkboxInput(
+              weather.enabled !== false,
+              (value) => this.setField([...base, "enabled"], value),
+              "Enable weather and ET calculations",
+            )}
+          </div>
+          ${field(
+            "Rainfall effectiveness",
+            numberInput(
+              weather.rainfall_effectiveness ?? 0.8,
+              (value) => this.setField([...base, "rainfall_effectiveness"], value ?? 0.8),
+              { min: 0, max: 1, step: 0.05 },
+            ),
+            "Fraction of rainfall that offsets ET (0–1).",
+          )}
+          ${field(
+            "Weather entity",
+            entityPicker(
+              this.hass,
+              weather.weather_entity ?? undefined,
+              (value) => this.setField([...base, "weather_entity"], value),
+              { label: "Weather entity", domains: ["weather"] },
+            ),
+            "Optional daily forecast for temperatures and rainfall.",
+            { wide: true },
+          )}
+          ${field(
+            "Reference ET sensor",
+            entityPicker(
+              this.hass,
+              weather.reference_et_entity ?? undefined,
+              (value) => this.setField([...base, "reference_et_entity"], value),
+              {
+                label: "Reference ET sensor",
+                domains: ["sensor", "input_number", "number"],
+              },
+            ),
+            "Optional ET₀ depth sensor (mm/day or in/day). Overrides Hargreaves when available.",
+            { wide: true },
+          )}
+          ${field(
+            "Min temperature sensor",
+            entityPicker(
+              this.hass,
+              weather.min_temperature_entity ?? undefined,
+              (value) => this.setField([...base, "min_temperature_entity"], value),
+              {
+                label: "Min temperature sensor",
+                domains: ["sensor", "input_number", "number"],
+              },
+            ),
+            "Optional daily minimum used by Hargreaves; overrides the forecast minimum.",
+          )}
+          ${field(
+            "Max temperature sensor",
+            entityPicker(
+              this.hass,
+              weather.max_temperature_entity ?? undefined,
+              (value) => this.setField([...base, "max_temperature_entity"], value),
+              {
+                label: "Max temperature sensor",
+                domains: ["sensor", "input_number", "number"],
+              },
+            ),
+            "Optional daily maximum used by Hargreaves; overrides the forecast maximum.",
+          )}
+          ${field(
+            "Rainfall sensor",
+            entityPicker(
+              this.hass,
+              weather.rainfall_entity ?? undefined,
+              (value) => this.setField([...base, "rainfall_entity"], value),
+              {
+                label: "Rainfall sensor",
+                domains: ["sensor", "input_number", "number"],
+              },
+            ),
+            "Optional daily rainfall total (mm or in). Falls back to forecast precipitation.",
+            { wide: true },
+          )}
+        </div>
+        <p class="hint">
+          Reference ET uses the ET sensor first, otherwise Hargreaves from daily minimum/maximum
+          temperatures and Home Assistant latitude. Save changes before relying on live values.
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Live calculation</h3>
+            <p class="muted small">
+              Uses the saved configuration and current sensor or forecast values.
+            </p>
+          </div>
+          <button class="small" @click=${() => void this.refreshRuntime()}>Refresh</button>
+        </div>
+        ${!status
+          ? html`<div class="muted small">Waiting for weather status…</div>`
+          : html`
+              <div class="row wrap">
+                <span class="chip ${status.available ? "ok" : "warn"}">
+                  ${status.available ? "Available" : "Unavailable"}
+                </span>
+                ${status.method
+                  ? html`<span class="muted small">Method</span>
+                      <strong>${status.method}</strong>`
+                  : nothing}
+                ${status.available
+                  ? html`<span class="muted small">ET₀</span>
+                      <strong>${formatNumber(status.et0_mm, 2)} mm/day</strong>
+                      <span class="muted small">Rain</span>
+                      <strong>${formatNumber(status.rainfall_mm, 2)} mm</strong>
+                      <span class="muted small">(${rainSource})</span>
+                      <span class="muted small">Effective</span>
+                      <strong>${formatNumber(status.effective_rain_mm, 2)} mm</strong>`
+                  : nothing}
+                <span class="muted small">Computed</span>
+                <span>${formatLocalTimestamp(status.computed_at)}</span>
+              </div>
+              ${status.error
+                ? html`<div class="error-text small">${status.error}</div>`
+                : nothing}
+              ${status.warnings.length > 0
+                ? html`<details class="runtime-warnings">
+                    <summary>
+                      ${status.warnings.length} warning${status.warnings.length === 1 ? "" : "s"}
+                    </summary>
+                    <ul>
+                      ${status.warnings.map((warning) => html`<li>${warning}</li>`)}
+                    </ul>
+                  </details>`
+                : nothing}
+              ${zones.length > 0
+                ? html`<div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Zone</th>
+                          <th>Flow (L/min)</th>
+                          <th>Area (m²)</th>
+                          <th>Precip. (mm/h)</th>
+                          <th>Required (mm)</th>
+                          <th>Calculated runtime</th>
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${zones.map(
+                          (zone) => html`<tr>
+                            <td>${zone.zone_name}</td>
+                            <td>${formatNumber(zone.flow_lpm, 2)}</td>
+                            <td>${formatNumber(zone.area_m2, 1)}</td>
+                            <td>${formatNumber(zone.precip_mm_h, 2)}</td>
+                            <td>${formatNumber(zone.required_mm, 2)}</td>
+                            <td>${formatDuration(zone.duration_s)}</td>
+                            <td>
+                              ${zone.error
+                                ? html`<span class="error-text small">${zone.error}</span>`
+                                : zone.warning
+                                  ? html`<span class="warn-text small">${zone.warning}</span>`
+                                  : html`<span class="muted small">Ready</span>`}
+                            </td>
+                          </tr>`,
+                        )}
+                      </tbody>
+                    </table>
+                  </div>`
+                : html`<div class="muted small">No zones configured for weather calculations.</div>`}
+            `}
+      </div>
+    `;
   }
 
   /* ------------------------------- preview ------------------------------ */
@@ -6566,6 +6874,10 @@ export class IrrigateConfigurator extends LitElement {
 
     .error-text {
       color: var(--error-color, #c62828);
+    }
+
+    .warn-text {
+      color: var(--warning-color, #ef6c00);
     }
 
     button {

@@ -54,13 +54,12 @@ class IrrigateScheduler:
             except Exception:
                 _LOGGER.exception("Irrigate scheduler listener failed")
 
-    @callback
-    def async_start(self) -> None:
+    async def async_start(self) -> None:
         """Start scheduling automatic triggers."""
         if self._started or self._shutdown:
             return
         self._started = True
-        self.async_reschedule()
+        await self.async_reschedule()
 
     @callback
     def async_shutdown(self) -> None:
@@ -71,8 +70,7 @@ class IrrigateScheduler:
         self._next_runs.clear()
         self._listeners.clear()
 
-    @callback
-    def async_reschedule(self) -> None:
+    async def async_reschedule(self) -> None:
         """Recompute all timers after a configuration change."""
         if not self._started or self._shutdown:
             return
@@ -88,7 +86,7 @@ class IrrigateScheduler:
                 self._next_runs.pop(schedule_id, None)
                 self._next_errors.pop(schedule_id, None)
                 continue
-            self._arm_schedule(schedule, after=dt_util.utcnow())
+            await self._arm_schedule(schedule, after=dt_util.utcnow())
         self._notify()
 
     @callback
@@ -133,15 +131,16 @@ class IrrigateScheduler:
             return {"scale": float(policy.get("factor", 1))}
         if policy_type == "duration":
             return {"duration_s": float(policy.get("duration_s", 0))}
+        if policy_type == "et":
+            return {"use_weather": True}
         return {}
 
-    def _finish_duration_s(self, schedule: dict[str, Any]) -> float:
-        return self.runtime.sequence_run_total_s(
+    async def _finish_duration_s(self, schedule: dict[str, Any]) -> float:
+        return await self.runtime.async_sequence_run_total_s(
             schedule["sequence_id"], **self._runtime_kwargs(schedule)
         )
 
-    @callback
-    def _arm_schedule(
+    async def _arm_schedule(
         self, schedule: dict[str, Any], *, after: datetime
     ) -> datetime | None:
         schedule_id = schedule["id"]
@@ -150,7 +149,7 @@ class IrrigateScheduler:
         duration_s: float | None = None
         if schedule.get("anchor", "start") == "finish":
             try:
-                duration_s = self._finish_duration_s(schedule)
+                duration_s = await self._finish_duration_s(schedule)
             except (HomeAssistantError, ValueError) as err:
                 message = str(err) or err.__class__.__name__
                 self._next_errors[schedule_id] = message
@@ -241,7 +240,9 @@ class IrrigateScheduler:
             return
         current = self._get_schedule(schedule_id)
         if current is not None and current.get("enabled", True):
-            self._arm_schedule(current, after=max(dt_util.utcnow(), scheduled_for))
+            await self._arm_schedule(
+                current, after=max(dt_util.utcnow(), scheduled_for)
+            )
         else:
             self._next_runs.pop(schedule_id, None)
         self._notify()

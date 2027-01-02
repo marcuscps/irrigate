@@ -306,7 +306,7 @@ async def test_finish_anchor_includes_controller_postamble(
     )
     runtime = entry.runtime_data.runtime
     entity_id = schedule_sensor_id(hass, runtime, "finish")
-    assert runtime.sequence_run_total_s("seq") == 65.0
+    assert await runtime.async_sequence_run_total_s("seq") == 65.0
     state = hass.states.get(entity_id)
     assert state is not None
     assert state.attributes["next_run"] == "2027-01-02T05:58:55+00:00"

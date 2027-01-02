@@ -679,3 +679,69 @@ def test_invalid_version_and_types() -> None:
                 ]
             }
         )
+
+
+def test_weather_config_defaults_and_validation() -> None:
+    """Weather defaults are normalized and invalid inputs are rejected."""
+    config = validate_config({})
+    assert config["weather"] == {
+        "enabled": True,
+        "weather_entity": None,
+        "reference_et_entity": None,
+        "min_temperature_entity": None,
+        "max_temperature_entity": None,
+        "rainfall_entity": None,
+        "rainfall_effectiveness": 0.8,
+    }
+
+    configured = validate_config(
+        {
+            "weather": {
+                "enabled": True,
+                "weather_entity": "weather.home",
+                "reference_et_entity": "sensor.et0",
+                "min_temperature_entity": "sensor.tmin",
+                "max_temperature_entity": "sensor.tmax",
+                "rainfall_entity": "sensor.rain",
+                "rainfall_effectiveness": 0.5,
+            }
+        }
+    )
+    assert configured["weather"]["weather_entity"] == "weather.home"
+    assert configured["weather"]["rainfall_effectiveness"] == 0.5
+    assert validate_config(configured) == configured
+
+    with pytest.raises(probatio.Invalid):
+        validate_config({"weather": {"rainfall_effectiveness": 1.5}})
+    with pytest.raises(probatio.Invalid):
+        validate_config({"weather": {"weather_entity": "bad entity"}})
+    with pytest.raises(probatio.Invalid):
+        validate_config({"weather": {"unknown": 1}})
+
+
+def test_et_schedule_runtime_policy_validates() -> None:
+    """Schedules accept the ET runtime policy alongside existing policies."""
+    base = {
+        "zones": [{"id": "z1", "entity_id": "switch.v1"}],
+        "sequences": [
+            {
+                "id": "seq",
+                "root": {"kind": "zone", "zone_id": "z1", "duration_s": 60},
+            }
+        ],
+    }
+    config = validate_config(
+        {
+            **base,
+            "schedules": [
+                {
+                    "id": "et",
+                    "sequence_id": "seq",
+                    "when": {"type": "time", "time": "06:00"},
+                    "runtime": {"type": "et"},
+                }
+            ],
+        }
+    )
+    assert config["schedules"][0]["runtime"] == {"type": "et"}
+    assert validate_config(config) == config

@@ -35,6 +35,7 @@ from .hydraulics import zone_flow_lpm
 from .planner import analyze_plan, build_plan
 from .scheduler import IrrigateScheduler
 from .schema import config_warnings
+from .weather import IrrigateWeather
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -216,6 +217,7 @@ class IrrigateRuntime:
         self._listeners: set[Callable[[], None]] = set()
         self._config_listeners: set[Callable[[], None]] = set()
         self.scheduler = IrrigateScheduler(hass, self)
+        self.weather = IrrigateWeather(hass, self)
         self._startup_interrupted_entities: set[str] = set()
         self._flow_unsub: Callable[[], None] | None = None
         self._stop_unsub: Callable[[], None] | None = None
@@ -231,7 +233,7 @@ class IrrigateRuntime:
         self._subscribe_flow_entities()
         if self.hass.state is CoreState.running:
             await self._async_safety_close()
-            self.scheduler.async_start()
+            await self.scheduler.async_start()
         else:
             self._started_unsub = async_at_started(
                 self.hass, self._async_on_hass_started
@@ -242,7 +244,7 @@ class IrrigateRuntime:
 
     async def _async_on_hass_started(self, _hass: HomeAssistant) -> None:
         await self._async_safety_close()
-        self.scheduler.async_start()
+        await self.scheduler.async_start()
 
     async def _async_safety_close(self) -> None:
         """Close every configured or previously active actuator once."""
@@ -265,6 +267,7 @@ class IrrigateRuntime:
                 return
             self._shutdown = True
             self.scheduler.async_shutdown()
+            self.weather.invalidate()
             self._unsubscribe_flow_entities()
             if self._stop_unsub is not None:
                 self._stop_unsub()
@@ -296,7 +299,8 @@ class IrrigateRuntime:
         async with self._lock:
             self.config = config
             self._subscribe_flow_entities()
-            self.scheduler.async_reschedule()
+            self.weather.invalidate()
+            await self.scheduler.async_reschedule()
             for listener in list(self._config_listeners):
                 try:
                     listener()
@@ -1206,27 +1210,79 @@ class IrrigateRuntime:
         self._fire_event(EVENT_RUN_STARTED, self._run_status(run))
         return run, warnings
 
-    def _prepare_sequence_plan(
+    @staticmethod
+    def _sequence_zone_ids(node: dict[str, Any]) -> set[str]:
+        if node["kind"] == "zone":
+            return {node["zone_id"]}
+        result: set[str] = set()
+        for step in node["steps"]:
+            result.update(IrrigateRuntime._sequence_zone_ids(step))
+        return result
+
+    async def _async_prepare_sequence_plan(
         self,
         sequence_id: str,
         *,
         scale: float | None = None,
         duration_s: float | None = None,
-    ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], float, float]:
-        if scale is not None and duration_s is not None:
-            raise HomeAssistantError("Specify either scale or duration_s, not both")
+        use_weather: bool = False,
+    ) -> tuple[
+        dict[str, Any],
+        dict[str, Any],
+        list[dict[str, Any]],
+        float,
+        float,
+        list[str],
+    ]:
+        policies = sum(
+            policy is not None for policy in (scale, duration_s, use_weather or None)
+        )
+        if policies > 1:
+            raise HomeAssistantError(
+                "Specify only one of scale, duration_s or use_weather"
+            )
         sequences = {
             sequence["id"]: sequence for sequence in self.config.get("sequences", [])
         }
         sequence = sequences.get(sequence_id)
         if sequence is None:
             raise HomeAssistantError(f"Unknown sequence '{sequence_id}'")
+        zone_durations: dict[str, float] | None = None
+        weather_warnings: list[str] = []
+        if use_weather:
+            snapshot = await self.weather.async_snapshot()
+            if not snapshot["available"]:
+                raise HomeAssistantError(
+                    f"Cannot calculate weather runtime: {snapshot['error']}"
+                )
+            weather_warnings.extend(snapshot.get("warnings", []))
+            zone_durations = {}
+            for zone_id in self._sequence_zone_ids(sequence["root"]):
+                info = snapshot["zones"].get(zone_id)
+                if info is None:
+                    raise HomeAssistantError(
+                        f"Cannot calculate weather runtime for zone '{zone_id}'"
+                    )
+                if info["error"]:
+                    raise HomeAssistantError(
+                        f"Cannot calculate weather runtime for zone "
+                        f"'{info['zone_name']}': {info['error']}"
+                    )
+                if info["duration_s"] is None:
+                    raise HomeAssistantError(
+                        f"Cannot calculate weather runtime for zone "
+                        f"'{info['zone_name']}'"
+                    )
+                if info.get("warning"):
+                    weather_warnings.append(info["warning"])
+                zone_durations[zone_id] = float(info["duration_s"])
         try:
             plan = build_plan(
                 self.config,
                 sequence_id,
                 scale=scale,
                 duration_s=duration_s,
+                zone_durations=zone_durations,
             )
         except ValueError as err:
             raise HomeAssistantError(str(err)) from err
@@ -1246,18 +1302,24 @@ class IrrigateRuntime:
         for intervals in shared_intervals.values():
             for _start, end in intervals:
                 total_s = max(total_s, end)
-        return sequence, plan, leaves, plan_total, total_s
+        return sequence, plan, leaves, plan_total, total_s, weather_warnings
 
-    def sequence_run_total_s(
+    async def async_sequence_run_total_s(
         self,
         sequence_id: str,
         *,
         scale: float | None = None,
         duration_s: float | None = None,
+        use_weather: bool = False,
     ) -> float:
         """Return the full run duration for a sequence and runtime policy."""
-        return self._prepare_sequence_plan(
-            sequence_id, scale=scale, duration_s=duration_s
+        return (
+            await self._async_prepare_sequence_plan(
+                sequence_id,
+                scale=scale,
+                duration_s=duration_s,
+                use_weather=use_weather,
+            )
         )[4]
 
     async def async_start_sequence(
@@ -1266,13 +1328,24 @@ class IrrigateRuntime:
         *,
         scale: float | None = None,
         duration_s: float | None = None,
+        use_weather: bool = False,
     ) -> dict[str, Any]:
         """Start a configured sequence run."""
         async with self._lock:
             if self._shutdown:
                 raise HomeAssistantError("Irrigate runtime is shutting down")
-            sequence, plan, leaves, plan_total, _total_s = self._prepare_sequence_plan(
-                sequence_id, scale=scale, duration_s=duration_s
+            (
+                sequence,
+                plan,
+                leaves,
+                plan_total,
+                _total_s,
+                weather_warnings,
+            ) = await self._async_prepare_sequence_plan(
+                sequence_id,
+                scale=scale,
+                duration_s=duration_s,
+                use_weather=use_weather,
             )
             analysis = plan["analysis"]
             if analysis["errors"]:
@@ -1286,12 +1359,17 @@ class IrrigateRuntime:
                 )
             zones_by_id = {zone["id"]: zone for zone in self.config.get("zones", [])}
             self._check_conflicts(leaves, zones_by_id, sequence_id=sequence_id)
-            warnings = list(analysis["warnings"])
+            warnings = list(weather_warnings)
+            warnings.extend(analysis["warnings"])
             warnings.extend(config_warnings(self.config))
             mode = (
-                "duration"
-                if duration_s is not None
-                else ("scale" if scale is not None else "fixed")
+                "weather"
+                if use_weather
+                else (
+                    "duration"
+                    if duration_s is not None
+                    else ("scale" if scale is not None else "fixed")
+                )
             )
             run, warnings = await self._async_start_run(
                 kind="sequence",
@@ -1305,11 +1383,21 @@ class IrrigateRuntime:
             )
             return {"run": self._run_status(run), "warnings": warnings}
 
-    async def async_start_zone(self, zone_id: str, duration_s: float) -> dict[str, Any]:
-        """Start a manual run of a single zone."""
+    async def async_start_zone(
+        self,
+        zone_id: str,
+        duration_s: float | None = None,
+        *,
+        use_weather: bool = False,
+    ) -> dict[str, Any]:
+        """Start a manual or weather-calculated run of a single zone."""
         async with self._lock:
             if self._shutdown:
                 raise HomeAssistantError("Irrigate runtime is shutting down")
+            if (duration_s is None) == (not use_weather):
+                raise HomeAssistantError(
+                    "Specify either duration_s or use_weather, not both"
+                )
             zones_by_id = {zone["id"]: zone for zone in self.config.get("zones", [])}
             zone = zones_by_id.get(zone_id)
             if zone is None:
@@ -1318,7 +1406,40 @@ class IrrigateRuntime:
                 raise HomeAssistantError(
                     f"Zone '{zone['name']}' does not allow manual runs"
                 )
-            duration = float(duration_s)
+            mode = "manual"
+            weather_warnings: list[str] = []
+            if use_weather:
+                snapshot = await self.weather.async_snapshot()
+                if not snapshot["available"]:
+                    raise HomeAssistantError(
+                        f"Cannot calculate weather runtime: {snapshot['error']}"
+                    )
+                info = snapshot["zones"].get(zone_id)
+                if info is None:
+                    raise HomeAssistantError(
+                        f"Cannot calculate weather runtime for zone '{zone['name']}'"
+                    )
+                if info["error"]:
+                    raise HomeAssistantError(
+                        f"Cannot calculate weather runtime for zone "
+                        f"'{zone['name']}': {info['error']}"
+                    )
+                if info["duration_s"] is None:
+                    raise HomeAssistantError(
+                        f"Cannot calculate weather runtime for zone '{zone['name']}'"
+                    )
+                duration = float(info["duration_s"])
+                if duration <= _EPSILON:
+                    raise HomeAssistantError(
+                        f"No irrigation needed for zone '{zone['name']}' "
+                        "with current weather and rainfall"
+                    )
+                mode = "weather"
+                weather_warnings.extend(snapshot.get("warnings", []))
+                if info.get("warning"):
+                    weather_warnings.append(info["warning"])
+            else:
+                duration = float(duration_s) if duration_s is not None else 0.0
             if not math.isfinite(duration) or duration <= 0:
                 raise HomeAssistantError("duration_s must be > 0")
             max_runtime = zone.get("max_runtime_s")
@@ -1335,13 +1456,14 @@ class IrrigateRuntime:
                 "duration_s": duration,
             }
             self._check_conflicts([leaf], zones_by_id)
-            warnings = list(analyze_plan(self.config, [leaf])["warnings"])
+            warnings = list(weather_warnings)
+            warnings.extend(analyze_plan(self.config, [leaf])["warnings"])
             run, warnings = await self._async_start_run(
                 kind="zone",
                 leaves=[leaf],
                 plan_total_s=duration,
                 scale=None,
-                mode="manual",
+                mode=mode,
                 warnings=warnings,
                 zone_id=zone_id,
                 zone_name=zone["name"],
@@ -1617,6 +1739,11 @@ class IrrigateRuntime:
         )
         return {"state": status["state"], "attributes": attrs}
 
+    async def async_status_payload(self) -> dict[str, Any]:
+        """Refresh weather inputs and return the panel runtime payload."""
+        await self.weather.async_snapshot()
+        return self.status_payload()
+
     def status_payload(self) -> dict[str, Any]:
         """Return active run status and sequence entity states for the panel."""
         now = dt_util.utcnow()
@@ -1634,6 +1761,7 @@ class IrrigateRuntime:
             "active_runs": active,
             "sequences": sequences,
             "schedules": self.scheduler.status_payload(),
+            "weather": self.weather.sync_snapshot(),
             "server_time": now.isoformat(),
         }
 

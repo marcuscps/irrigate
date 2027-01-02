@@ -24,6 +24,11 @@ start_sequence:
           step: 1
           unit_of_measurement: s
           mode: box
+    use_weather:
+      required: false
+      example: true
+      selector:
+        boolean:
 
 start_zone:
   fields:
@@ -33,7 +38,7 @@ start_zone:
       selector:
         text:
     duration_s:
-      required: true
+      required: false
       example: 300
       selector:
         number:
@@ -42,6 +47,11 @@ start_zone:
           step: 1
           unit_of_measurement: s
           mode: box
+    use_weather:
+      required: false
+      example: true
+      selector:
+        boolean:
 
 pause_run:
   fields:

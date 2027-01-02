@@ -14,7 +14,7 @@
     "step": {
       "init": {
         "title": "Irrigate",
-        "description": "Zones, sequences, schedules and hydraulics are edited in the Irrigate panel in the sidebar."
+        "description": "Zones, sequences, schedules, hydraulics and weather/ET are edited in the Irrigate panel in the sidebar."
       }
     },
     "abort": {
@@ -37,12 +37,16 @@
         "duration_s": {
           "name": "Duration",
           "description": "Scale the whole sequence to this total duration in seconds."
+        },
+        "use_weather": {
+          "name": "Use weather/ET",
+          "description": "Calculate zone runtimes from reference ET, effective rainfall and area targets."
         }
       }
     },
     "start_zone": {
       "name": "Start zone",
-      "description": "Open a single zone valve for a set duration.",
+      "description": "Open a single zone valve for a set duration or a weather/ET-derived duration.",
       "fields": {
         "zone_id": {
           "name": "Zone ID",
@@ -50,7 +54,11 @@
         },
         "duration_s": {
           "name": "Duration",
-          "description": "How long to run the zone, in seconds."
+          "description": "How long to run the zone, in seconds. Omit when using weather/ET."
+        },
+        "use_weather": {
+          "name": "Use weather/ET",
+          "description": "Calculate the zone duration from reference ET, effective rainfall and area targets."
         }
       }
     },

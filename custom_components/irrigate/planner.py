@@ -9,11 +9,17 @@ _EPSILON = 1e-6
 
 
 def _scaled_leaves(
-    node: dict[str, Any], factor: float, origin: float
+    node: dict[str, Any],
+    factor: float,
+    origin: float,
+    zone_durations: dict[str, float] | None = None,
 ) -> tuple[list[dict[str, Any]], float]:
     """Return (leaves, end) for a tree node starting at origin."""
     if node["kind"] == "zone":
-        duration = float(node["duration_s"]) * factor
+        if zone_durations is not None and node["zone_id"] in zone_durations:
+            duration = float(zone_durations[node["zone_id"]])
+        else:
+            duration = float(node["duration_s"]) * factor
         end = origin + duration
         if duration <= _EPSILON:
             return [], end
@@ -30,7 +36,7 @@ def _scaled_leaves(
         cursor = origin
         leaves: list[dict[str, Any]] = []
         for step in node["steps"]:
-            step_leaves, cursor = _scaled_leaves(step, factor, cursor)
+            step_leaves, cursor = _scaled_leaves(step, factor, cursor, zone_durations)
             leaves.extend(step_leaves)
         return leaves, cursor
 
@@ -38,7 +44,7 @@ def _scaled_leaves(
     leaves = []
     end_time = origin
     for step in node["steps"]:
-        step_leaves, step_end = _scaled_leaves(step, factor, origin)
+        step_leaves, step_end = _scaled_leaves(step, factor, origin, zone_durations)
         leaves.extend(step_leaves)
         end_time = max(end_time, step_end)
     return leaves, end_time
@@ -271,16 +277,31 @@ def build_plan(
     *,
     scale: float | None = None,
     duration_s: float | None = None,
+    zone_durations: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """Build an executable plan for a sequence.
 
-    Either multiply all leaf durations by ``scale`` or scale them uniformly so
-    the whole sequence takes exactly ``duration_s`` seconds.
+    Either multiply all leaf durations by ``scale``, scale them uniformly so
+    the whole sequence takes exactly ``duration_s`` seconds, or replace each
+    zone step duration with the value from ``zone_durations``.
     """
+    if zone_durations is not None and (scale is not None or duration_s is not None):
+        raise ValueError("zone_durations cannot be combined with scale or duration_s")
     sequences_by_id = {sequence["id"]: sequence for sequence in config["sequences"]}
     sequence = sequences_by_id.get(sequence_id)
     if sequence is None:
         raise ValueError(f"unknown sequence '{sequence_id}'")
+
+    if zone_durations is not None:
+        for zone_id, duration in zone_durations.items():
+            if (
+                isinstance(duration, bool)
+                or not isinstance(duration, int | float)
+                or duration < 0
+            ):
+                raise ValueError(
+                    f"zone_durations for '{zone_id}' must be a non-negative number"
+                )
 
     root = sequence["root"]
     base_duration = _makespan(root)
@@ -293,7 +314,7 @@ def build_plan(
         if factor <= 0:
             raise ValueError("scale must be > 0")
 
-    raw_leaves, end_time = _scaled_leaves(root, factor, 0.0)
+    raw_leaves, end_time = _scaled_leaves(root, factor, 0.0, zone_durations)
     zones_by_id = {zone["id"]: zone for zone in config["zones"]}
     leaves: list[dict[str, Any]] = []
     for leaf in sorted(raw_leaves, key=lambda item: (item["start_s"], item["zone_id"])):

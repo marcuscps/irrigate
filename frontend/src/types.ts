@@ -106,7 +106,8 @@ export type ScheduleWhen =
 export type RuntimePolicy =
   | { type: "fixed" }
   | { type: "scale"; factor?: number }
-  | { type: "duration"; duration_s?: number };
+  | { type: "duration"; duration_s?: number }
+  | { type: "et" };
 
 export interface Schedule {
   id: string;
@@ -146,6 +147,16 @@ export interface Hydraulics {
   edges: HydraulicEdge[];
 }
 
+export interface WeatherConfig {
+  enabled: boolean;
+  weather_entity?: string | null;
+  reference_et_entity?: string | null;
+  min_temperature_entity?: string | null;
+  max_temperature_entity?: string | null;
+  rainfall_entity?: string | null;
+  rainfall_effectiveness: number;
+}
+
 export interface Config {
   version: number;
   zones: Zone[];
@@ -154,6 +165,7 @@ export interface Config {
   sequences: Sequence[];
   schedules: Schedule[];
   hydraulics: Hydraulics;
+  weather: WeatherConfig;
 }
 
 export interface GetConfigResponse {
@@ -261,10 +273,52 @@ export interface RuntimeScheduleStatus {
   last_run_status: string | null;
 }
 
+export interface WeatherZoneStatus {
+  zone_id: string;
+  zone_name: string;
+  flow_lpm: number | null;
+  area_ids: string[];
+  area_m2: number | null;
+  precip_mm_h: number | null;
+  required_mm: number | null;
+  duration_s: number | null;
+  error: string | null;
+  warning: string | null;
+}
+
+export interface WeatherStatus {
+  available: boolean;
+  enabled: boolean;
+  error: string | null;
+  method: string | null;
+  computed_at: string;
+  et0_mm: number | null;
+  rainfall_mm: number | null;
+  rainfall_source: "sensor" | "forecast" | "none";
+  rainfall_effectiveness: number;
+  effective_rain_mm: number | null;
+  inputs: {
+    weather_entity: string | null;
+    reference_et_entity: string | null;
+    min_temperature_entity: string | null;
+    max_temperature_entity: string | null;
+    rainfall_entity: string | null;
+    temperature_min_c: number | null;
+    temperature_max_c: number | null;
+    temperature_mean_c: number | null;
+    latitude_deg: number | null;
+    day_of_year: number;
+    extraterrestrial_radiation_mj: number | null;
+  };
+  warnings: string[];
+  zones: Record<string, WeatherZoneStatus>;
+}
+
 export interface RuntimeStatus {
   active_runs: ActiveRunStatus[];
   sequences: Record<string, SequenceSensorState>;
   schedules: Record<string, RuntimeScheduleStatus>;
+  weather: WeatherStatus;
   server_time: string;
 }
 
