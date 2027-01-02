@@ -21,6 +21,7 @@ from .const import (
     SERVICE_RESUME_RUN,
     SERVICE_START_SEQUENCE,
     SERVICE_START_ZONE,
+    SERVICE_TRIGGER_SCHEDULE,
 )
 from .runtime import IrrigateRuntime
 
@@ -50,6 +51,13 @@ START_ZONE_SCHEMA = probatio.Schema(
 RUN_CONTROL_SCHEMA = probatio.Schema(
     {
         probatio.Optional("run_id"): cv.string,
+    },
+    extra=probatio.PREVENT_EXTRA,
+)
+
+TRIGGER_SCHEDULE_SCHEMA = probatio.Schema(
+    {
+        probatio.Required("schedule_id"): cv.string,
     },
     extra=probatio.PREVENT_EXTRA,
 )
@@ -95,6 +103,11 @@ async def _async_cancel_run(call: ServiceCall) -> ServiceResponse:
     return await runtime.async_cancel_run(call.data.get("run_id"))
 
 
+async def _async_trigger_schedule(call: ServiceCall) -> ServiceResponse:
+    runtime = _get_runtime(call.hass)
+    return await runtime.scheduler.async_trigger_now(call.data["schedule_id"])
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the Irrigate services once."""
@@ -106,6 +119,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
         (SERVICE_PAUSE_RUN, _async_pause_run, RUN_CONTROL_SCHEMA),
         (SERVICE_RESUME_RUN, _async_resume_run, RUN_CONTROL_SCHEMA),
         (SERVICE_CANCEL_RUN, _async_cancel_run, RUN_CONTROL_SCHEMA),
+        (
+            SERVICE_TRIGGER_SCHEDULE,
+            _async_trigger_schedule,
+            TRIGGER_SCHEDULE_SCHEMA,
+        ),
     ):
         hass.services.async_register(
             DOMAIN,
@@ -129,5 +147,6 @@ def async_unregister_services(hass: HomeAssistant) -> None:
         SERVICE_PAUSE_RUN,
         SERVICE_RESUME_RUN,
         SERVICE_CANCEL_RUN,
+        SERVICE_TRIGGER_SCHEDULE,
     ):
         hass.services.async_remove(DOMAIN, service)

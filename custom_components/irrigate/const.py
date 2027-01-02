@@ -17,11 +17,13 @@ PANEL_ICON = "mdi:sprinkler-variant"
 EVENT_RUN_STARTED = "irrigate_run_started"
 EVENT_RUN_STATE_CHANGED = "irrigate_run_state_changed"
 EVENT_RUN_FINISHED = "irrigate_run_finished"
+EVENT_SCHEDULE_TRIGGERED = "irrigate_schedule_triggered"
 
 SERVICE_START_SEQUENCE = "start_sequence"
 SERVICE_START_ZONE = "start_zone"
 SERVICE_PAUSE_RUN = "pause_run"
 SERVICE_RESUME_RUN = "resume_run"
 SERVICE_CANCEL_RUN = "cancel_run"
+SERVICE_TRIGGER_SCHEDULE = "trigger_schedule"
 
 DATA_SERVICES_REGISTERED = f"{DOMAIN}_services_registered"

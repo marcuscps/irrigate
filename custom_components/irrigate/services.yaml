@@ -63,3 +63,11 @@ cancel_run:
       required: false
       selector:
         text:
+
+trigger_schedule:
+  fields:
+    schedule_id:
+      required: true
+      example: "summer_mornings"
+      selector:
+        text:

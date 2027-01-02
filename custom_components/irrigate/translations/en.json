@@ -83,6 +83,16 @@
           "description": "Run to cancel. Omit to cancel all active runs."
         }
       }
+    },
+    "trigger_schedule": {
+      "name": "Trigger schedule",
+      "description": "Run an enabled schedule immediately using its runtime policy.",
+      "fields": {
+        "schedule_id": {
+          "name": "Schedule ID",
+          "description": "Identifier of the schedule to trigger."
+        }
+      }
     }
   }
 }

@@ -238,9 +238,33 @@ export interface ActiveRunStatus {
   paused_at: string | null;
 }
 
+export type ScheduleSensorState =
+  | "idle"
+  | "scheduled"
+  | "running"
+  | "paused"
+  | "disabled";
+
+export interface RuntimeScheduleStatus {
+  state: ScheduleSensorState;
+  schedule_id: string;
+  name: string | null;
+  enabled: boolean;
+  sequence_id: string | null;
+  next_run: string | null;
+  next_error: string | null;
+  last_scheduled_for: string | null;
+  last_triggered_at: string | null;
+  last_result: "started" | "failed" | null;
+  last_error: string | null;
+  last_run_id: string | null;
+  last_run_status: string | null;
+}
+
 export interface RuntimeStatus {
   active_runs: ActiveRunStatus[];
   sequences: Record<string, SequenceSensorState>;
+  schedules: Record<string, RuntimeScheduleStatus>;
   server_time: string;
 }
 

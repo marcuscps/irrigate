@@ -424,6 +424,14 @@ function scheduleSummary(config: Config, schedule: Schedule): string {
   return parts.join(" · ");
 }
 
+function formatLocalTimestamp(value: string | null | undefined): string {
+  if (!value) {
+    return "";
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
 function isSetNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -5469,6 +5477,10 @@ export class IrrigateConfigurator extends LitElement {
 
     const collapseKey = `schedule:${schedule.id}`;
     const summaryText = scheduleSummary(config, schedule);
+    const scheduleRuntime = this.runtimeStatus?.schedules?.[schedule.id];
+    const nextRunLabel = scheduleRuntime?.next_run
+      ? formatLocalTimestamp(scheduleRuntime.next_run)
+      : "";
     const reorderList: ReorderList = { kind: "schedules" };
     return html`<details
       class="card collapsible reorderable ${this.reorderClasses(reorderList, index)}"
@@ -5485,6 +5497,29 @@ export class IrrigateConfigurator extends LitElement {
             html`<span class="chip ${schedule.enabled === false ? "warn" : "ok"}">
               ${schedule.enabled === false ? "Disabled" : "Enabled"}
             </span>`,
+            ...(scheduleRuntime?.state === "running" || scheduleRuntime?.state === "paused"
+              ? [
+                  html`<span class="chip ${scheduleRuntime.state === "running" ? "ok" : "warn"}">
+                    ${scheduleRuntime.state === "running" ? "Running" : "Paused"}
+                  </span>`,
+                ]
+              : nextRunLabel
+                ? [
+                    html`<span class="chip" title="Next scheduled run: ${nextRunLabel}">
+                      Next ${nextRunLabel}
+                    </span>`,
+                  ]
+                : []),
+            ...(scheduleRuntime?.last_result === "failed"
+              ? [
+                  html`<span
+                    class="chip warn"
+                    title=${scheduleRuntime.last_error ?? "Last trigger failed"}
+                  >
+                    Last run failed
+                  </span>`,
+                ]
+              : []),
           ],
           summaryText,
           this.renderReorderHandle(reorderList, index),
@@ -5633,6 +5668,34 @@ export class IrrigateConfigurator extends LitElement {
           </div>
         </div>
       </div>
+
+      ${scheduleRuntime
+        ? html`<div class="subsection">
+            <h4>Live status</h4>
+            <div class="row wrap">
+              <span class="muted small">State:</span>
+              <strong>${scheduleRuntime.state}</strong>
+              ${nextRunLabel
+                ? html`<span class="muted small">Next run:</span>
+                    <strong>${nextRunLabel}</strong>`
+                : nothing}
+              ${scheduleRuntime.last_triggered_at
+                ? html`<span class="muted small">Last trigger:</span>
+                    <span>${formatLocalTimestamp(scheduleRuntime.last_triggered_at)}</span>`
+                : nothing}
+              ${scheduleRuntime.last_run_status
+                ? html`<span class="muted small">Last run:</span>
+                    <span>${scheduleRuntime.last_run_status}</span>`
+                : nothing}
+            </div>
+            ${scheduleRuntime.last_error
+              ? html`<div class="error-text small">${scheduleRuntime.last_error}</div>`
+              : nothing}
+            ${scheduleRuntime.next_error
+              ? html`<div class="error-text small">${scheduleRuntime.next_error}</div>`
+              : nothing}
+          </div>`
+        : nothing}
 
       <div class="subsection">
         <h4>Runtime policy</h4>

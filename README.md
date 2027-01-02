@@ -27,18 +27,22 @@ Implemented:
 - A runtime engine (`runtime.py`) that executes sequences and manual zone runs,
   controls zone valves, controller master valves and hydraulic pumps with
   shared reference-counted actuators, and supports pause, resume and cancel.
-- Native sequence run-state sensors (`sensor.py`), run services (`services.py`)
-  and persisted structured run history with safe restart/shutdown recovery.
+- Native sequence run-state sensors and schedule sensors (`sensor.py`), run
+  services (`services.py`) and persisted structured run history with safe
+  restart/shutdown recovery.
+- A schedule execution engine (`scheduler.py`) for local clock times and
+  sunrise/sunset events with offsets, start or finish anchors, month/weekday
+  filters and fixed/scale/duration runtime policies.
 - A Lit configurator panel with forms for zones, areas, controllers,
   sequences, schedules and hydraulics, an interactive zoom/pan layout preview
   with reset, read-only hydraulic schematics, a timeline preview, live run
   controls (sequence Start buttons and a zone header play dialog for ad-hoc
-  zone runs) and recorded-run timeline cards (`frontend/`).
+  zone runs), schedule next-run status and recorded-run timeline cards
+  (`frontend/`).
 
-Not yet implemented: schedule triggering, weather/ET runtime calculation,
-coverage heatmaps, pressure/friction calculations, reservoir level prediction
-and HACS/release packaging. Schedules and hydraulic analysis remain
-configuration and planning data only.
+Not yet implemented: weather/ET runtime calculation, coverage heatmaps,
+pressure/friction calculations, reservoir level prediction and HACS/release
+packaging. Hydraulic analysis remains configuration and planning data only.
 
 The integration targets Home Assistant `dev` (2027.1 at the time of writing).
 It uses `probatio` for validation, which replaces `voluptuous` in that
@@ -186,9 +190,47 @@ runs):
 | `irrigate.pause_run` | optional `run_id` | Pause and close valves, preserving remaining time. |
 | `irrigate.resume_run` | optional `run_id` | Resume paused runs with remaining durations. |
 | `irrigate.cancel_run` | optional `run_id` | Cancel and close all valves. |
+| `irrigate.trigger_schedule` | `schedule_id` | Run an enabled schedule immediately using its runtime policy. |
 
 Runtime events `irrigate_run_started`, `irrigate_run_state_changed` and
 `irrigate_run_finished` are fired on the Home Assistant event bus.
+
+## Schedules
+
+Schedules are evaluated in Home Assistant's local timezone and trigger saved
+sequence runs. Each configured schedule gets a sensor entity with unique id
+`<entry_id>_schedule_<schedule_id>`. Its enum state is `idle`, `scheduled`,
+`running`, `paused` or `disabled`, and its attributes include `next_run`,
+`next_error`, `last_scheduled_for`, `last_triggered_at`, `last_result`
+(`started`/`failed`), `last_error`, `last_run_id` and `last_run_status`.
+
+Schedule timing:
+
+- `when` is either a local clock time (`HH:MM`) or a `sunrise`/`sunset` event
+  with an `offset_s` applied to that event (negative offsets are before the
+  event).
+- `anchor: start` triggers at that target time. `anchor: finish` starts earlier
+  by the full runtime for the selected runtime policy, so the run finishes at
+  the target time. The finish calculation includes shared actuator tails such
+  as controller `postamble_s`.
+- `runtime` is passed to the runtime when triggering: `fixed` uses the saved
+  sequence durations, `scale` multiplies them by `factor`, and `duration` fits
+  the whole sequence into `duration_s`.
+- `months` and `weekdays` filter the local calendar day of the configured
+  target time or sun event. Disabled schedules never trigger automatically.
+
+Automatic triggers re-arm after each attempt, including failed attempts. If a
+trigger cannot start (for example a conflict with another active run, an
+unavailable valve, or a sequence already running), the schedule records
+`last_result: failed` with `last_error`, fires the event, logs a warning and
+continues with the next occurrence. Missed occurrences while Home Assistant is
+stopped are not caught up on startup; the next future occurrence is scheduled
+only after the runtime safety close completes. Saving a configuration change
+replaces pending timers immediately. Active runs are never auto-resumed.
+
+The `irrigate_schedule_triggered` event fires for automatic and manual
+triggers with `entry_id`, `schedule_id`, `schedule_name`, `sequence_id`,
+`scheduled_for`, `result`, `run_id`, `error` and `manual`.
 
 ## Panel and WebSocket API
 
@@ -204,7 +246,7 @@ entry is used when omitted):
 | `irrigate/config/get` | Return the stored config, entry id and config warnings. |
 | `irrigate/config/save` | Validate, persist and return the normalized config. |
 | `irrigate/timeline/preview` | Build and analyse a timeline for a sequence without saving. |
-| `irrigate/runtime/status` | Return active runs and per-sequence sensor state. |
+| `irrigate/runtime/status` | Return active runs, per-sequence sensor state and per-schedule next/last run state. |
 | `irrigate/runtime/history` | Return recent finished/interrupted runs (optional `sequence_id`, `limit`). |
 | `irrigate/runtime/start_sequence` | Start a saved sequence (optional `scale` or `duration_s`). |
 | `irrigate/runtime/start_zone` | Start a saved zone manually for `duration_s`. |
@@ -259,10 +301,12 @@ ruff format --check custom_components/irrigate tests
 The repository ships `pytest.ini` enabling Home Assistant's `pytest-homeassistant`
 fixtures. Integration tests live in `tests/test_integration.py` (config flow,
 panel registration, options flow, admin check and config/preview WebSocket
-commands) and `tests/test_runtime.py` (actuator ordering, shared refcounting,
+commands), `tests/test_runtime.py` (actuator ordering, shared refcounting,
 pause/resume/cancel, flow conversion, validation, crash/shutdown recovery,
-sequence sensors, services and runtime WebSocket commands) against a real test
-Home Assistant instance.
+sequence sensors, services and runtime WebSocket commands) and
+`tests/test_scheduler.py` (time/sun anchors, offsets, finish-at-target timing,
+runtime policies, filters, failures, config rescheduling, schedule sensors and
+manual schedule triggers) against a real test Home Assistant instance.
 
 Build the panel bundle after changing anything under `frontend/src`:
 

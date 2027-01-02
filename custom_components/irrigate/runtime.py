@@ -33,6 +33,7 @@ from .const import (
 )
 from .hydraulics import zone_flow_lpm
 from .planner import analyze_plan, build_plan
+from .scheduler import IrrigateScheduler
 from .schema import config_warnings
 
 _LOGGER = logging.getLogger(__name__)
@@ -214,6 +215,7 @@ class IrrigateRuntime:
         self._history: list[dict[str, Any]] = []
         self._listeners: set[Callable[[], None]] = set()
         self._config_listeners: set[Callable[[], None]] = set()
+        self.scheduler = IrrigateScheduler(hass, self)
         self._startup_interrupted_entities: set[str] = set()
         self._flow_unsub: Callable[[], None] | None = None
         self._stop_unsub: Callable[[], None] | None = None
@@ -229,6 +231,7 @@ class IrrigateRuntime:
         self._subscribe_flow_entities()
         if self.hass.state is CoreState.running:
             await self._async_safety_close()
+            self.scheduler.async_start()
         else:
             self._started_unsub = async_at_started(
                 self.hass, self._async_on_hass_started
@@ -239,6 +242,7 @@ class IrrigateRuntime:
 
     async def _async_on_hass_started(self, _hass: HomeAssistant) -> None:
         await self._async_safety_close()
+        self.scheduler.async_start()
 
     async def _async_safety_close(self) -> None:
         """Close every configured or previously active actuator once."""
@@ -260,6 +264,7 @@ class IrrigateRuntime:
             if self._shutdown:
                 return
             self._shutdown = True
+            self.scheduler.async_shutdown()
             self._unsubscribe_flow_entities()
             if self._stop_unsub is not None:
                 self._stop_unsub()
@@ -291,6 +296,7 @@ class IrrigateRuntime:
         async with self._lock:
             self.config = config
             self._subscribe_flow_entities()
+            self.scheduler.async_reschedule()
             for listener in list(self._config_listeners):
                 try:
                     listener()
@@ -1200,6 +1206,60 @@ class IrrigateRuntime:
         self._fire_event(EVENT_RUN_STARTED, self._run_status(run))
         return run, warnings
 
+    def _prepare_sequence_plan(
+        self,
+        sequence_id: str,
+        *,
+        scale: float | None = None,
+        duration_s: float | None = None,
+    ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], float, float]:
+        if scale is not None and duration_s is not None:
+            raise HomeAssistantError("Specify either scale or duration_s, not both")
+        sequences = {
+            sequence["id"]: sequence for sequence in self.config.get("sequences", [])
+        }
+        sequence = sequences.get(sequence_id)
+        if sequence is None:
+            raise HomeAssistantError(f"Unknown sequence '{sequence_id}'")
+        try:
+            plan = build_plan(
+                self.config,
+                sequence_id,
+                scale=scale,
+                duration_s=duration_s,
+            )
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+        leaves = [
+            {
+                "zone_id": leaf["zone_id"],
+                "zone_name": leaf["zone_name"],
+                "start_s": float(leaf["start_s"]),
+                "end_s": float(leaf["end_s"]),
+                "duration_s": float(leaf["duration_s"]),
+            }
+            for leaf in plan["leaves"]
+        ]
+        plan_total = float(plan["total_duration_s"])
+        shared_intervals, _, _ = self._build_shared_intervals(leaves)
+        total_s = plan_total
+        for intervals in shared_intervals.values():
+            for _start, end in intervals:
+                total_s = max(total_s, end)
+        return sequence, plan, leaves, plan_total, total_s
+
+    def sequence_run_total_s(
+        self,
+        sequence_id: str,
+        *,
+        scale: float | None = None,
+        duration_s: float | None = None,
+    ) -> float:
+        """Return the full run duration for a sequence and runtime policy."""
+        return self._prepare_sequence_plan(
+            sequence_id, scale=scale, duration_s=duration_s
+        )[4]
+
     async def async_start_sequence(
         self,
         sequence_id: str,
@@ -1209,41 +1269,17 @@ class IrrigateRuntime:
     ) -> dict[str, Any]:
         """Start a configured sequence run."""
         async with self._lock:
-            if scale is not None and duration_s is not None:
-                raise HomeAssistantError("Specify either scale or duration_s, not both")
-            sequences = {
-                sequence["id"]: sequence
-                for sequence in self.config.get("sequences", [])
-            }
-            sequence = sequences.get(sequence_id)
-            if sequence is None:
-                raise HomeAssistantError(f"Unknown sequence '{sequence_id}'")
-            try:
-                plan = build_plan(
-                    self.config,
-                    sequence_id,
-                    scale=scale,
-                    duration_s=duration_s,
-                )
-            except ValueError as err:
-                raise HomeAssistantError(str(err)) from err
+            if self._shutdown:
+                raise HomeAssistantError("Irrigate runtime is shutting down")
+            sequence, plan, leaves, plan_total, _total_s = self._prepare_sequence_plan(
+                sequence_id, scale=scale, duration_s=duration_s
+            )
             analysis = plan["analysis"]
             if analysis["errors"]:
                 raise HomeAssistantError(
                     f"Cannot start sequence '{sequence['name']}': "
                     + "; ".join(analysis["errors"])
                 )
-            leaves = [
-                {
-                    "zone_id": leaf["zone_id"],
-                    "zone_name": leaf["zone_name"],
-                    "start_s": float(leaf["start_s"]),
-                    "end_s": float(leaf["end_s"]),
-                    "duration_s": float(leaf["duration_s"]),
-                }
-                for leaf in plan["leaves"]
-            ]
-            plan_total = float(plan["total_duration_s"])
             if not leaves or plan_total <= _EPSILON:
                 raise HomeAssistantError(
                     f"Sequence '{sequence['name']}' has zero duration"
@@ -1272,6 +1308,8 @@ class IrrigateRuntime:
     async def async_start_zone(self, zone_id: str, duration_s: float) -> dict[str, Any]:
         """Start a manual run of a single zone."""
         async with self._lock:
+            if self._shutdown:
+                raise HomeAssistantError("Irrigate runtime is shutting down")
             zones_by_id = {zone["id"]: zone for zone in self.config.get("zones", [])}
             zone = zones_by_id.get(zone_id)
             if zone is None:
@@ -1504,6 +1542,18 @@ class IrrigateRuntime:
                 return record
         return None
 
+    def active_run_state(self, run_id: str) -> str | None:
+        """Return the state of an active run or None when it has ended."""
+        run = self._active_runs.get(run_id)
+        return run.state if run is not None else None
+
+    def history_run_by_id(self, run_id: str) -> dict[str, Any] | None:
+        """Return a finished run record by id."""
+        for record in reversed(self._history):
+            if record.get("run_id") == run_id:
+                return dict(record)
+        return None
+
     def sequence_sensor_state(self, sequence_id: str) -> dict[str, Any]:
         """Return the state and attributes for a sequence sensor."""
         run = next(
@@ -1583,6 +1633,7 @@ class IrrigateRuntime:
         return {
             "active_runs": active,
             "sequences": sequences,
+            "schedules": self.scheduler.status_payload(),
             "server_time": now.isoformat(),
         }
 
