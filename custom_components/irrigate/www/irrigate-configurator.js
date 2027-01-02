@@ -2482,7 +2482,7 @@ var el = class extends j {
                       <span>Precipitation ${L(i.precip_mm_h, 2)} mm/h</span>
                       <span>Calculated runtime ${I(i.duration_s)}</span>
                     </div>
-                    ${i.warning ? T`<div class="error-text small">${i.warning}</div>` : O}
+                    ${i.warning ? T`<div class="warn-text small">${i.warning}</div>` : O}
                   ` : T`<span class="muted">No weather calculation is available for this zone.</span>`}
               ${r && !r.available && r.error ? T`<div class="error-text small">${r.error}</div>` : O}
               <span class="hint">Calculated from the saved weather configuration and current sensors.</span>

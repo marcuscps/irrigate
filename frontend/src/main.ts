@@ -3820,7 +3820,7 @@ export class IrrigateConfigurator extends LitElement {
                       <span>Calculated runtime ${formatDuration(weatherZone.duration_s)}</span>
                     </div>
                     ${weatherZone.warning
-                      ? html`<div class="error-text small">${weatherZone.warning}</div>`
+                      ? html`<div class="warn-text small">${weatherZone.warning}</div>`
                       : nothing}
                   `
                 : html`<span class="muted">No weather calculation is available for this zone.</span>`}

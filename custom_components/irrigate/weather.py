@@ -162,9 +162,10 @@ def compute_zone_weather_targets(
             max_runtime = zone.get("max_runtime_s")
             if max_runtime is not None and duration_s > float(max_runtime) + _EPSILON:
                 warnings.append(
-                    f"Zone '{name}' weather runtime {duration_s:.0f}s exceeds "
-                    f"its maximum of {float(max_runtime):.0f}s"
+                    f"Zone '{name}' weather runtime was capped at its maximum of "
+                    f"{float(max_runtime):.0f}s (calculated {duration_s:.0f}s)"
                 )
+                duration_s = float(max_runtime)
 
         result[zone_id] = {
             "zone_id": zone_id,

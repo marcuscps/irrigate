@@ -169,9 +169,10 @@ area_m2` mm/h) and required irrigation depth:
    target_mm_per_day) - effective_rain)` when `target_mm_per_day` is set, or
    `max(0, et0 - effective_rain)` otherwise. Multiple areas linked to one zone
    are combined by area-weighted average.
-4. Required zone runtime is `required_depth / precip_mm_h × 3600` seconds.
-   Zero-demand zones are not opened. Warnings report missing geometry/flow and
-   runtimes exceeding `max_runtime_s`.
+4. Required zone runtime is `required_depth / precip_mm_h × 3600` seconds,
+   capped at the zone's `max_runtime_s` when configured (with a warning noting
+   the cap and original calculated runtime). Zero-demand zones are not opened.
+   Warnings report missing geometry/flow and capped runtimes.
 
 The panel's **Weather / ET** tab shows the latest snapshot (ET source, rainfall
 source, temperatures, warnings and per-zone calculated runtimes). Saving a

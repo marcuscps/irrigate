@@ -126,10 +126,11 @@ def test_zone_weather_targets_are_area_weighted_and_validate_geometry() -> None:
     assert z1["area_m2"] == pytest.approx(125.0)
     assert z1["precip_mm_h"] == pytest.approx(4.8)
     assert z1["required_mm"] == pytest.approx(2.6)
-    assert z1["duration_s"] == pytest.approx(1950.0)
+    assert z1["duration_s"] == pytest.approx(1000.0)
     assert z1["error"] is None
     assert "area-weighted average" in z1["warning"]
-    assert "exceeds its maximum" in z1["warning"]
+    assert "capped at its maximum of 1000s" in z1["warning"]
+    assert "calculated 1950s" in z1["warning"]
 
     z2 = targets["z2"]
     assert z2["duration_s"] is None
@@ -470,6 +471,60 @@ async def test_et_schedule_finish_anchor_and_trigger(
     assert run["sequence_id"] == "seq"
     assert run["mode"] == "weather"
     assert run["total_s"] == pytest.approx(1320.0)
+
+
+async def test_weather_runtime_is_capped_at_zone_maximum(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Weather-derived zone and sequence runtimes are capped at max_runtime_s."""
+    freezer.move_to("2027-06-21T06:00:00+00:00")
+    config = weather_config()
+    config["zones"][0]["max_runtime_s"] = 600
+    _entry, calls, _runtime = await setup_entry(
+        hass,
+        config,
+        entities=(
+            ("switch.zone_1", "off", {}),
+            ("sensor.et0", "3", {"unit_of_measurement": "mm/day"}),
+            ("sensor.rain", "1", {"unit_of_measurement": "mm"}),
+        ),
+    )
+    weather = (await _runtime.async_status_payload())["weather"]
+    zone_weather = weather["zones"]["z1"]
+    assert zone_weather["required_mm"] == pytest.approx(2.2)
+    assert zone_weather["duration_s"] == pytest.approx(600.0)
+    assert "capped at its maximum of 600s" in zone_weather["warning"]
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        "start_zone",
+        {"zone_id": "z1", "use_weather": True},
+        blocking=True,
+        return_response=True,
+    )
+    assert response is not None
+    assert response["run"]["total_s"] == pytest.approx(600.0)
+    assert "capped at its maximum of 600s" in " ".join(response["warnings"])
+    await hass.async_block_till_done()
+    assert calls == [("switch", "turn_on", "switch.zone_1")]
+
+    calls.clear()
+    await hass.services.async_call(
+        DOMAIN, "cancel_run", {"run_id": response["run"]["run_id"]}, blocking=True
+    )
+    calls.clear()
+    sequence_response = await hass.services.async_call(
+        DOMAIN,
+        "start_sequence",
+        {"sequence_id": "seq", "use_weather": True},
+        blocking=True,
+        return_response=True,
+    )
+    assert sequence_response is not None
+    assert sequence_response["run"]["total_s"] == pytest.approx(600.0)
+    await hass.async_block_till_done()
+    assert calls == [("switch", "turn_on", "switch.zone_1")]
 
 
 async def test_weather_forecast_cache_expires(
